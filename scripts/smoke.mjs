@@ -80,12 +80,12 @@ adb('shell', 'cmd', 'statusbar', 'collapse'); await sleep(1000);
 
 // Bouton d'une notification : l'action est notée sans que l'application passe au premier plan.
 start(); await sleep(2500);
-await js(`Native.R.programmer({ liste: [{ id: 4242, titre: 'Essai du bouton', corps: 'Boire 500 ml', actes: ['done', 'later'], extra: { d: ymd(), id: 'w0', ids: ['w0'] }, at: Date.now() + 9000 }] })`);
+await js(`window.__sync = Native.sync; Native.sync = async () => {}; Native.R.programmer({ liste: [{ id: 4242, titre: 'Essai du bouton', corps: 'Boire 500 ml', actes: ['done', 'later'], extra: { d: ymd(), id: 'w0', ids: ['w0'] }, at: Date.now() + 9000 }] })`);
 adb('shell', 'am', 'force-stop', 'com.android.launcher3'); adb('shell', 'input', 'keyevent', '3');
 await until('notification avec boutons', () => /Essai du bouton/.test(adb('shell', 'dumpsys', 'notification', '--noredact')), 30)
   .then(() => check('notification avec boutons', true), e => check(e.message, false));
 adb('shell', 'cmd', 'statusbar', 'expand-notifications'); await sleep(3000); shot('10-boutons');
-const tape = await until('bouton', () => toucher(/est fait/i), 6).catch(() => false);
+const tape = await until('bouton', () => toucher(/est fait/i), 6).catch(() => false); await js('void (Native.sync = window.__sync)');
 check('bouton « C’est fait » touché', tape); await sleep(2500);
 adb('shell', 'cmd', 'statusbar', 'collapse'); await sleep(1500);
 check('application restée fermée', !devant());
@@ -217,7 +217,7 @@ console.log(adb('logcat', '-d', '-s', 'Capacitor/Sante:*', 'HealthConnectManager
 const rac = adb('shell', 'cmd', 'shortcut', 'get-shortcuts', '--flags', '1', PKG) + adb('shell', 'dumpsys', 'shortcut');
 console.log(rac.split('\n').filter(l => l.includes(PKG) || /id=/.test(l)).slice(0, 12).join('\n') || `aucun raccourci dans ${rac.length} caractères`, adb('logcat', '-d', '-s', 'ShortcutService:*', 'ShortcutParser:*').split('\n').slice(-8).join('\n')); check('raccourcis déclarés', ['eclair', 'eau', 'sortie', 'souffle'].every(i => new RegExp(`id="?${i}\\b`).test(rac)));
 console.log(rac.split('\n').filter(l => /acte|rappel/.test(l)).slice(0, 4).join('\n'));
-const eau0 = await js('totals(ymd()).eau'); adb('shell', `am start -a android.intent.action.VIEW -n ${PKG}/.MainActivity --es acte eau --es rappel '{"id":0,"extra":{"raccourci":1}}'`); await sleep(2500);
+const eau0 = await js('totals(ymd()).eau'); adb('shell', `am start -a android.intent.action.VIEW -n ${PKG}/.MainActivity --es acte eau`); await sleep(2500);
 check('raccourci eau', (await js('totals(ymd()).eau')) === eau0 + 500);
 await js(`Souffle.open('calme', 3)`); await sleep(7000); shot('30-respiration'); await js('Souffle.back()'); await js(`document.querySelector('[data-t=jour]').click(); document.querySelector('.act2').scrollIntoView({ block: 'center' })`); await sleep(1500); shot('31-bouger');
 
@@ -233,7 +233,7 @@ shot('21-widget'); check('widget affiché', /Boire un essai/.test(ecran()));
 console.log('coché', toucher(/est fait/i)); await sleep(2500); shot('22-widget-apres');
 check('widget passé à la suite', /Action suivante/.test(ecran())); check('application restée derrière', !devant());
 start(); await sleep(3500); check('action du widget reprise', await js(`!!Store.day(addD(ymd(), 1)).done.w2`));
-adb('shell', 'am', 'force-stop', PKG); start(); await attach(); await sleep(3000);
+adb('shell', 'am', 'force-stop', PKG); start(); await attach(); await until('rappels programmés', () => js('Native.count > 20 && !Native.busy'), 20).catch(e => check(e.message, false));
 
 // Mise à jour de l'application : les rappels sont reprogrammés sans l'ouvrir.
 adb('shell', 'input', 'keyevent', '3'); await sleep(1500); const coupees = alarmes();

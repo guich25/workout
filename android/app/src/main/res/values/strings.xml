@@ -14,7 +14,6 @@
     <string name="rac_eau">Boire 500 ml</string>
     <string name="rac_sortie">Courir ou marcher</string>
     <string name="rac_souffle">Respirer</string>
-    <string name="rac_vide" translatable="false">{\"id\":0,\"extra\":{\"raccourci\":1}}</string>
     <string name="sante_titre">Données de santé</string>
     <string name="sante_texte">Workout lit le poids, le sommeil, la fréquence cardiaque au repos et les activités que d’autres applications ont enregistrés dans Santé Connect, pour remplir ton suivi.\n\nWorkout y écrit tes pesées, l’eau bue, tes séances et tes sorties.\n\nL’échange se fait dans ton téléphone. L’application n’envoie ces données à aucun serveur. Elles sont comprises dans le fichier de sauvegarde si tu en choisis un.\n\nTu peux retirer chaque accès dans les réglages de Santé Connect.</string>
 </resources>

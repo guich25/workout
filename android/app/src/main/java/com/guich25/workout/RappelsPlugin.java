@@ -40,12 +40,20 @@ public class RappelsPlugin extends Plugin {
     }
 
     private void ouverture(Intent i) {
-        String r = i == null ? null : i.getStringExtra(Alarmes.EXTRA);
-        if (r == null) return;
+        // Rouverte depuis les applications récentes, la page ne rejoue pas l'action qui l'avait lancée.
+        if (i == null || (i.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
+        String r = i.getStringExtra(Alarmes.EXTRA), acte = i.getStringExtra(Alarmes.ACTE);
+        if (r == null) {
+            // Raccourci de l'icône : une action, sans rappel.
+            if (acte == null || !Intent.ACTION_VIEW.equals(i.getAction())) return;
+            i.removeExtra(Alarmes.ACTE);
+            notifyListeners("ouvrir", new JSObject().put("acte", acte).put("extra", new JSObject().put("raccourci", 1)), true);
+            return;
+        }
         try {
             JSONObject o = new JSONObject(r);
             JSObject d = new JSObject();
-            d.put("acte", i.getStringExtra(Alarmes.ACTE));
+            d.put("acte", acte);
             d.put("extra", o.optJSONObject("extra"));
             getContext().getSystemService(NotificationManager.class).cancel(o.getInt("id"));
             i.removeExtra(Alarmes.EXTRA);

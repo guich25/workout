@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Android lit ce fichier avec ses propres ressources : une valeur « extra » doit être écrite ici, jamais citée par @string. -->
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
     <shortcut
         android:shortcutId="eclair"
@@ -12,9 +13,6 @@
             <extra
                 android:name="acte"
                 android:value="eclair" />
-            <extra
-                android:name="rappel"
-                android:value="@string/rac_vide" />
         </intent>
     </shortcut>
     <shortcut
@@ -29,9 +27,6 @@
             <extra
                 android:name="acte"
                 android:value="eau" />
-            <extra
-                android:name="rappel"
-                android:value="@string/rac_vide" />
         </intent>
     </shortcut>
     <shortcut
@@ -46,9 +41,6 @@
             <extra
                 android:name="acte"
                 android:value="sortie" />
-            <extra
-                android:name="rappel"
-                android:value="@string/rac_vide" />
         </intent>
     </shortcut>
     <shortcut
@@ -63,9 +55,6 @@
             <extra
                 android:name="acte"
                 android:value="souffle" />
-            <extra
-                android:name="rappel"
-                android:value="@string/rac_vide" />
         </intent>
     </shortcut>
 </shortcuts>
