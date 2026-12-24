@@ -12,23 +12,34 @@ const kgWeek=()=>S().t.deficit*7/7700;
 const real=x=>{const e=EXO[x];return e.need&&S().eq[e.need]===false&&e.alt?real(e.alt):x};
 const prog=x=>S().prog[x]||{lvl:EXO[x].lvl0||0,reps:EXO[x].start||0,slow:0};
 const EXTRA=['goblet','pushup','pullup','row','dips'];
+// Programme adapté d'une semaine (voir coach.js). withOv évalue une proposition sans l'enregistrer.
+let TRY=null;
+const ovOf=d=>{const m=mondayOf(d);return TRY&&TRY.mon===m?TRY.ov:(S().sem||{})[m]||null};
+function withOv(mon,ov,fn){const o=TRY;TRY={mon,ov};try{return fn()}finally{TRY=o}}
 function rx(x,d=ymd()){
-  const e=EXO[x],s=prog(x),w=weekNo(d),easy=(w-1)%4===3,pi=PHASES.indexOf(phaseOf(w)),r={x,e,lvl:s.lvl,name:e.lvls[s.lvl]||e.n,pose:(e.poses||[])[s.lvl]||e.pose};
+  const V=ovOf(d),o=V&&V.ex&&V.ex[x]||{},s0=prog(x),s={...s0,lvl:o.niveau??s0.lvl,reps:o.repetitions??s0.reps},e=EXO[x],w=weekNo(d),easy=(w-1)%4===3,pi=PHASES.indexOf(phaseOf(w)),r={x,e,lvl:s.lvl,name:e.lvls[s.lvl]||e.n,pose:(e.poses||[])[s.lvl]||e.pose};
   if(e.kind==='interval'){const[on,off]=e.iv[s.lvl];return{...r,on,off,sets:e.rounds,sec:e.rounds*(on+off)-off}}
   if(e.kind==='flow')return{...r,sets:e.flow.length,sec:e.flow.reduce((a,f)=>a+f[2]+5,0)};
-  let sets=e.sets+(pi>0&&EXTRA.includes(x)?1:0);if(easy||w===1)sets=Math.max(2,e.sets-1);
-  if(e.kind==='hold')return{...r,sets,reps:s.reps,rest:e.rest,sec:sets*s.reps+(sets-1)*e.rest};
+  let sets=e.sets+(pi>0&&EXTRA.includes(x)?1:0);if(easy||w===1)sets=Math.max(2,e.sets-1);sets=o.series??sets;const rest=o.repos??e.rest;
+  if(e.kind==='hold'){const sd=e.side?2:1;return{...r,sets,reps:s.reps,rest,side:sd,sec:sets*sd*s.reps+sets*(sd-1)*10+(sets-1)*rest}};
   const slow=(s.slow||0)+(pi===2?1:0),ph=e.ph.map((p,i)=>i===e.ecc?[p[0],p[1]+slow,p[2],p[3]]:p),one=ph.reduce((a,p)=>a+p[1],0),sd=e.side?2:1;
-  return{...r,sets,reps:s.reps,rest:e.rest,ph,one,side:sd,sec:sets*sd*s.reps*one+(sets*(sd-1))*10+(sets-1)*e.rest};
+  return{...r,sets,reps:s.reps,rest,ph,one,side:sd,sec:sets*sd*s.reps*one+(sets*(sd-1))*10+(sets-1)*rest};
 }
 const mins=s=>Math.max(1,Math.round(s/60));
 const num=v=>String(v).replace('.',',');
-const rxText=r=>r.on?`${r.sets} × ${r.on} s, ${r.off} s de repos`:r.e.kind==='flow'?`${r.sets} mouvements`:r.e.kind==='hold'?`${r.sets} × ${r.reps} s`:`${r.sets} × ${r.reps}${r.side>1?' par côté':''}`;
+const rxText=r=>r.on?`${r.sets} × ${r.on} s, ${r.off} s de repos`:r.e.kind==='flow'?`${r.sets} mouvements`:r.e.kind==='hold'?`${r.sets} × ${r.reps} s${r.side>1?' par côté':''}`:`${r.sets} × ${r.reps}${r.side>1?' par côté':''}`;
 const tempoText=r=>r.ph.map(p=>`${p[0].toLowerCase()} ${num(p[1])} s`).join(', ');
 
 const dayType=d=>Store.day(d).type||S().types[wd(d)];
+// Liste des blocs d'un jour : proposition validée si elle existe, sinon semaine type.
+function blocs(d){
+  const k=wd(d),ty=dayType(d),V=ovOf(d),l=V&&V.j&&V.j[k],w=WEEK[ty==='tele'?(k<5?k:(k-5)*2):k<5?k:0],reps=a=>a.filter(x=>EXO[x].kind==='reps').slice(0,2);
+  let r;
+  if(ty==='tele')r=l||w;else if(ty==='bureau')r=l?(l.length<=2?l:reps(l)):reps(w);else r=l&&l.length<=2?l:ty==='leger'?['rope','mob']:['mob'];
+  return r.slice(0,5).map(real)}
+function load(mon,ov){const f=()=>{const o={};for(const k in MUS)o[k]=0;for(let i=0;i<7;i++){const d=addD(mon,i);for(const x of blocs(d))if(EXO[x].mus)o[EXO[x].mus]+=rx(x,d).sets}return o};return ov?withOv(mon,ov,f):f()}
 function plan(d){
-  const D=Store.day(d),k=wd(d),ty=dayType(d),{start:a,lunch:l,end:z}=S().h,out=[],t=S().t;
+  const D=Store.day(d),bl=blocs(d),ty=dayType(d),{start:a,lunch:l,end:z}=S().h,out=[],t=S().t;
   const add=(id,time,type,o)=>out.push({id,time:(D.shift&&D.shift[id])??time,type,...o});
   const wk=(i,time,x)=>{const y=real((D.swap&&D.swap['b'+i])||x);add('b'+i,time,'work',{x:y})};
   add('kg',a-40,'habit',{t:'Pesée au réveil',s:'À jeun, après les toilettes',k:'scale'});
@@ -37,11 +48,11 @@ function plan(d){
   wt.slice(0,n).sort((x,y)=>x-y).forEach((m,i)=>add('w'+i,m,'water',{t:'Boire 500 ml',s:`Bouteille ${i+1} sur ${n}`}));
   const g=protT(),ft=[['Petit-déjeuner',a-20,.2],['Déjeuner',l,.3],['Collation',l+210,.2],['Dîner',z+90,.3]];
   ft.forEach(([t,m,q],i)=>add('f'+i,m,'food',{t,g:g?Math.round(g*q):0,s:g?`Vise ${Math.round(g*q)} g de protéines`:'Une source de protéines'}));
-  if(ty==='tele'){const w=WEEK[k<5?k:(k-5)*2];[a,a+75,a+150,l+120,z-60].forEach((m,i)=>wk(i,m,w[i]));add('desk',l+45,'habit',{t:'Bureau debout, 45 min',s:'Alterne assis et debout l’après-midi',k:'desk'})}
-  if(ty==='bureau')WEEK[k<5?k:0].filter(x=>EXO[x].kind==='reps').slice(0,2).forEach((x,i)=>wk(i,i?z+60:a-75,x));
-  if(ty==='leger'){wk(0,a+90,'rope');wk(1,l+240,'mob')}
-  if(ty==='repos')wk(0,a+90,'mob');
+  if(ty==='tele'){bl.forEach((x,i)=>wk(i,[a,a+75,a+150,l+120,z-60][i],x));add('desk',l+45,'habit',{t:'Bureau debout, 45 min',s:'Alterne assis et debout l’après-midi',k:'desk'})}
+  if(ty==='bureau')bl.forEach((x,i)=>wk(i,i?z+60:a-75,x));
+  if(ty==='leger'||ty==='repos')bl.forEach((x,i)=>wk(i,i?l+240:a+90,x));
   if(ty==='leger'||ty==='repos')add('walk',l+90,'habit',{t:'Marche, 30 min',s:'Allure confortable',k:'walk'});
+  for(const id in D.add||{})add(id,D.add[id].time,'work',{x:real(D.add[id].x),plus:1});
   for(const s of out){s.done=D.done[s.id];s.skip=!!(D.skip&&D.skip[s.id]);
     if(s.type==='work'){const x=s.done&&s.done.x||s.x;s.x=x;s.r=rx(x,d);s.t=EXO[x].n;s.s=`${rxText(s.r)}, ${mins(s.r.sec)} min`}
     s.pre=!s.done&&dt(d).setHours(0,s.time,0,0)<S().startAt-6e5}
@@ -54,8 +65,8 @@ function totals(d){const D=Store.day(d);let eau=0,prot=0,kcal=0;
   return{eau,prot:Math.round(prot),kcal:Math.round(kcal),crea:!!D.done.crea}}
 
 // Progression : le ressenti et les répétitions faites décident de la prochaine séance.
-function nextProg(x,sets,feel){
-  const e=EXO[x],s={slow:0,...prog(x)};
+function nextProg(x,sets,feel,from){
+  const e=EXO[x],s={slow:0,...prog(x),...from};
   if(e.kind==='flow')return s;
   if(e.kind==='interval'){if(feel==='easy')s.lvl=Math.min(e.iv.length-1,s.lvl+1);if(feel==='hard')s.lvl=Math.max(0,s.lvl-1);return s}
   const step=e.kind==='hold'?5:1,ok=sets.length&&sets.every(v=>v>=s.reps);
@@ -65,7 +76,7 @@ function nextProg(x,sets,feel){
   return s;
 }
 function saveWork(d,id,x,sets,feel,sec){
-  const r=rx(x,d),prev=clone(prog(x)),nx=feel?nextProg(x,sets,feel):prev;
+  const r=rx(x,d),prev=clone(prog(x)),nx=feel?nextProg(x,sets,feel,r.reps?{lvl:r.lvl,reps:r.reps}:{lvl:r.lvl}):prev;
   Store.edit(d,D=>{D.done[id]={at:Date.now(),x,sets,lvl:r.lvl,side:r.side||1,feel:feel||null,sec:Math.round(sec||r.sec),prev,nx};if(D.skip)delete D.skip[id]});
   if(feel)Store.set(s=>{s.prog[x]=nx});
   return nx;

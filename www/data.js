@@ -48,6 +48,64 @@ const EXO = {
     cue:['Reste dans une amplitude confortable','Respire lentement par le nez'],err:'Forcer sur une douleur vive.'},
 };
 
+/* Banque : exercices en plus de la semaine type. On les lance quand on veut, on les ajoute à une journée,
+   ou l'IA les choisit dans le programme adapté.
+   g : famille affichée ; bruit : sauts, à éviter en visio ou au-dessus d'un voisin ; st : position de l'image fixe */
+const HI=[[20,40],[30,30],[40,20]],HL=['20 s / 40 s','30 s / 30 s','40 s / 20 s'];
+Object.assign(EXO,{
+  climb:{n:'Mountain climbers',g:'cardio',kind:'interval',pose:'climb',iv:HI,lvls:HL,rounds:6,ph:[['Droite',.4,0,1],['Gauche',.4,1,0]],go:'Alterne les genoux',st:0,
+    cue:['Mains sous les épaules, bras tendus','Ramène un genou vers la poitrine, puis l’autre','Garde le bassin à hauteur des épaules'],err:'Monter les fesses pour aller plus vite.'},
+  burpee:{n:'Burpees',g:'cardio',bruit:1,kind:'interval',pose:'burpee',iv:HI,lvls:HL,rounds:5,ph:[['Descends',.8,1,2],['Planche',.5,2,3],['Ramène les pieds',.5,3,2],['Relève-toi',.6,2,1],['Saute',.4,1,0],['Retombe',.4,0,1]],go:'Enchaîne',st:0,
+    cue:['Pose les mains avant de lancer les pieds','Gaine le ventre en planche','Atterris souplement, genoux fléchis'],err:'Laisser le bas du dos se creuser en planche. Sans saut, l’exercice reste utile et silencieux.'},
+  jack:{n:'Jumping jacks',g:'cardio',bruit:1,kind:'interval',pose:'jack',iv:HI,lvls:HL,rounds:6,ph:[['Ouvre',.45,0,1],['Ferme',.45,1,0]],go:'Ouvre et ferme',st:1,
+    cue:['Petits sauts sur l’avant du pied','Bras tendus jusqu’au-dessus de la tête','Genoux souples à la réception'],err:'Atterrir jambes raides.'},
+  high:{n:'Montées de genoux',g:'cardio',bruit:1,kind:'interval',pose:'high',iv:HI,lvls:HL,rounds:6,ph:[['Droite',.35,0,1],['Gauche',.35,1,0]],go:'Alterne les genoux',st:0,
+    cue:['Genou à hauteur de hanche','Buste droit, bras actifs','Appuis légers sur l’avant du pied'],err:'Se pencher en arrière pour monter les genoux.'},
+  jsquat:{n:'Squats sautés',g:'jambes',bruit:1,mus:'jam',kind:'reps',pose:'jsquat',sets:3,lo:5,hi:15,start:6,rest:90,ecc:0,lvls:['Au poids du corps'],ph:[['Descends',1.5,1,0],['Saute',.5,0,2],['Retombe',.6,2,1]],st:2,
+    cue:['Descends jusqu’à la hauteur d’une chaise','Pousse fort dans le sol','Amortis en pliant les genoux'],err:'Enchaîner avec des genoux qui rentrent.'},
+  wallsit:{n:'Chaise contre le mur',g:'jambes',mus:'jam',kind:'hold',pose:'wallsit',sets:3,lo:20,hi:90,start:30,rest:75,lvls:['Dos au mur'],
+    cue:['Dos plaqué au mur','Genoux au-dessus des chevilles','Respire sans bloquer'],err:'Appuyer les mains sur les cuisses pour tricher.'},
+  bulg:{n:'Fentes bulgares',g:'jambes',mus:'jam',kind:'reps',pose:'bulg',kb:1,sets:3,lo:5,hi:12,start:6,rest:90,side:1,ecc:0,lvls:['Kettlebell à la poitrine'],ph:[['Descends',2,0,1],['Remonte',1,1,0]],
+    cue:['Pied arrière sur un support stable','Descends à la verticale','Pousse dans le talon avant'],err:'Utiliser une chaise à roulettes. Prends un support qui ne bouge pas.'},
+  calf:{n:'Extensions des mollets',g:'jambes',kind:'reps',pose:'calf',sets:3,lo:10,hi:30,start:15,rest:60,ecc:2,lvls:['Debout'],ph:[['Monte',1,0,1],['Tiens',1,1,1],['Descends',2,1,0]],
+    cue:['Monte le plus haut possible','Marque l’arrêt en haut','Garde une main près d’un appui'],err:'Rebondir en bas du mouvement.'},
+  bridge:{n:'Pont fessier',g:'jambes',mus:'fes',kind:'reps',pose:'bridge',sets:3,lo:10,hi:25,start:12,rest:60,ecc:2,lvls:['Deux pieds au sol'],ph:[['Monte',1,0,1],['Serre',1,1,1],['Descends',2,1,0]],
+    cue:['Talons proches des fessiers','Pousse dans les talons','Genoux, hanches et épaules alignés en haut'],err:'Cambrer le dos au lieu de serrer les fessiers.'},
+  thruster:{n:'Thruster kettlebell',g:'complet',mus:'jam',kind:'reps',pose:'thruster',kb:1,sets:3,lo:5,hi:15,start:6,rest:90,ecc:0,lvls:['Kettlebell à deux mains'],ph:[['Descends',2,1,0],['Pousse',1.2,0,2],['Ramène',1,2,1]],st:2,
+    cue:['Squat complet, dos droit','Utilise l’élan des jambes pour pousser','Ramène la charge à la poitrine avec contrôle'],err:'Pousser avec les bras avant d’avoir tendu les jambes.'},
+  inch:{n:'Inchworm (marche en planche)',g:'complet',kind:'reps',pose:'inch',sets:3,lo:4,hi:12,start:5,rest:60,ecc:0,lvls:['Debout, planche, debout'],ph:[['Penche-toi',1.5,0,1],['Avance les mains',2,1,2],['Reviens',2,2,1],['Redresse-toi',1.5,1,0]],st:1,
+    cue:['Pose les mains, genoux souples si besoin','Avance les mains jusqu’à la planche','Ventre serré pendant tout le trajet'],err:'Laisser le bassin tomber en planche.'},
+  closep:{n:'Pompes serrées',g:'poussee',mus:'pec',kind:'reps',pose:'pushup',sets:3,lo:4,hi:20,start:6,rest:90,ecc:0,lvls:['Mains sous les épaules'],ph:[['Descends',2,0,1],['Tiens',.5,1,1],['Pousse',1,1,0]],
+    cue:['Mains à largeur d’épaules ou un peu moins','Coudes le long du corps','Corps gainé'],err:'Écarter les coudes en fatigue.'},
+  pike:{n:'Pompes piquées',g:'poussee',mus:'epa',kind:'reps',pose:'pike',sets:3,lo:4,hi:15,start:5,rest:90,ecc:0,lvls:['Pieds au sol'],ph:[['Descends',2,0,1],['Pousse',1,1,0]],
+    cue:['Bassin haut, corps en V inversé','La tête descend devant les mains','Pousse le sol loin de toi'],err:'Aplatir le dos et en faire une pompe classique.'},
+  floorp:{n:'Développé au sol',g:'poussee',mus:'pec',kind:'reps',pose:'floorp',kb:1,sets:3,lo:6,hi:20,start:8,rest:75,side:1,ecc:2,lvls:['Kettlebell à un bras'],ph:[['Pousse',1,0,1],['Tiens',.5,1,1],['Descends',2,1,0]],
+    cue:['Allongé, genoux pliés','Poignet droit au-dessus du coude','Le coude touche le sol en douceur'],err:'Laisser le poignet se casser vers l’arrière.'},
+  halo:{n:'Halo kettlebell',g:'poussee',kind:'reps',pose:'halo',kb:1,sets:2,lo:5,hi:12,start:6,rest:60,lvls:['Autour de la tête'],ph:[['Passe derrière',1.5,0,2],['Reviens devant',1.5,2,0]],
+    cue:['Tiens la kettlebell par les côtés de l’anse','Fais le tour de la tête, au plus près','Change de sens à chaque répétition'],err:'Bouger la tête ou cambrer le dos. Commence lentement, 15 kg c’est lourd pour ce mouvement.'},
+  hang:{n:'Suspension à la barre',g:'tirage',kind:'hold',pose:'hang',need:'bar',alt:'superman',sets:3,lo:10,hi:60,start:15,rest:75,lvls:['Bras tendus'],
+    cue:['Prise ferme, pouces autour de la barre','Épaules légèrement abaissées','Descends en posant les pieds, sans sauter'],err:'Se laisser pendre malgré une douleur à l’épaule.'},
+  superman:{n:'Superman',g:'tirage',kind:'reps',pose:'superman',sets:3,lo:6,hi:20,start:10,rest:60,ecc:2,lvls:['Bras et jambes levés'],ph:[['Lève',1,0,1],['Tiens',1.5,1,1],['Descends',1.5,1,0]],
+    cue:['Regard vers le tapis','Lève bras et jambes de quelques centimètres','Allonge-toi au lieu de monter haut'],err:'Casser la nuque vers l’arrière.'},
+  side:{n:'Gainage latéral',g:'abdos',mus:'abd',kind:'hold',pose:'side',sets:2,lo:15,hi:60,start:20,rest:45,side:1,lvls:['Sur l’avant-bras'],
+    cue:['Coude sous l’épaule','Corps aligné des pieds à la tête','Pousse la hanche vers le plafond'],err:'Laisser la hanche s’affaisser.'},
+  bicycle:{n:'Crunch bicyclette',g:'abdos',mus:'abd',kind:'interval',pose:'bicycle',iv:HI,lvls:HL,rounds:4,ph:[['Droite',.8,0,1],['Gauche',.8,1,0]],go:'Pédale lentement',st:0,
+    cue:['Bas du dos collé au tapis','Approche l’épaule du genou opposé','Mouvement lent et complet'],err:'Tirer sur la nuque avec les mains.'},
+  legraise:{n:'Relevés de jambes au sol',g:'abdos',mus:'abd',kind:'reps',pose:'legraise',sets:3,lo:6,hi:18,start:8,rest:60,ecc:1,lvls:['Jambes presque tendues'],ph:[['Monte',1,0,1],['Descends',3,1,0]],
+    cue:['Mains le long du corps','Arrête la descente avant que le dos se creuse','Plie les genoux si c’est trop dur'],err:'Décoller le bas du dos.'},
+  twist:{n:'Russian twist',g:'abdos',mus:'abd',kind:'reps',pose:'twist',kb:1,sets:3,lo:8,hi:24,start:10,rest:60,lvls:['Avec kettlebell'],ph:[['D’un côté',1,0,1],['Reviens',1,1,0]],
+    cue:['Buste incliné, dos long','Tourne les épaules, pas seulement les bras','Change de côté à chaque répétition'],err:'Arrondir le dos. Fais-le sans charge si tu sens tes lombaires.'},
+  bear:{n:'Planche de l’ours',g:'abdos',mus:'abd',kind:'hold',pose:'bear',sets:3,lo:15,hi:60,start:20,rest:60,lvls:['Genoux à 3 cm du sol'],
+    cue:['Genoux sous les hanches, décollés du tapis','Dos plat','Respiration courte et régulière'],err:'Monter les fesses.'},
+  tap:{n:'Planche, touches d’épaules',g:'abdos',mus:'abd',kind:'reps',pose:'tap',sets:3,lo:8,hi:24,start:10,rest:60,lvls:['Pieds écartés'],ph:[['Touche',.8,0,1],['Repose',.8,1,0]],
+    cue:['Écarte les pieds pour rester stable','Touche l’épaule opposée, puis change de main','Le bassin ne bouge pas'],err:'Se balancer d’un côté à l’autre.'},
+  march:{n:'Marche valise sur place',g:'abdos',mus:'abd',kind:'hold',pose:'march',kb:1,sets:2,lo:20,hi:60,start:30,rest:60,side:1,lvls:['Kettlebell d’une main'],
+    cue:['Kettlebell d’un seul côté, bras tendu','Reste droit, sans pencher','Lève les genoux lentement'],err:'Se laisser tirer par la charge.'},
+});
+const GRP={cardio:'Cardio',jambes:'Jambes',poussee:'Poussée',tirage:'Dos et tirage',abdos:'Abdos',complet:'Corps entier',mob:'Mobilité'};
+for(const[g,l]of Object.entries({cardio:'rope',jambes:'goblet lunge rdl swing',poussee:'pushup dips press',tirage:'pullup row',abdos:'knee deadbug plank',mob:'mob'}))for(const x of l.split(' '))EXO[x].g=g;
+EXO.rope.bruit=1;
+
 // Blocs par jour de semaine (0 = lundi) en télétravail
 const WEEK = [
   ['rope','pushup','goblet','dips','plank'],

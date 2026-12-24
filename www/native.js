@@ -1,6 +1,6 @@
 // Fonctions propres à l'application Android : rappels, écran allumé, bouton retour. Sans effet dans un navigateur.
 const Native={on:!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform()),perm:'prompt',exact:'granted',count:0,again:false,busy:false,timer:0,
-  IDS:['kg','crea','desk','walk',...Array.from({length:8},(_,i)=>'w'+i),...Array.from({length:4},(_,i)=>'f'+i),...Array.from({length:6},(_,i)=>'b'+i)],
+  IDS:['kg','crea','desk','walk',...Array.from({length:8},(_,i)=>'w'+i),...Array.from({length:4},(_,i)=>'f'+i),...Array.from({length:6},(_,i)=>'b'+i),...Array.from({length:8},(_,i)=>'a'+i)],
   nid(d,id){return Math.round((dt(d)-dt('2026-01-01'))/864e5)*100+this.IDS.indexOf(id)+1},
   kind:s=>({work:'b',water:'w',crea:'c',food:'f'}[s.type]||'h'),
   // Rappels des 7 prochains jours. Les actions à moins de 10 min d'écart partagent un seul rappel (Android limite les réveils rapprochés).
@@ -12,13 +12,14 @@ const Native={on:!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNa
         if(g&&at-g.at<6e5&&!(s.type==='work'&&g.work))g.l.push(s),g.work=g.work||s.type==='work';else out.push(g={d,at,l:[s],work:s.type==='work'})}}
     const list=out.map(g=>{const m=g.l.find(s=>s.type==='work')||g.l[0],o=g.l.filter(s=>s!==m);
       return{id:this.nid(g.d,m.id),title:m.t,body:m.s+(o.length?`. Et aussi : ${o.map(s=>s.t.toLowerCase()).join(', ')}`:''),actionTypeId:g.work?'bloc':'geste',extra:{d:g.d,id:m.id,ids:g.l.map(s=>s.id)},at:g.at}});
+    if(nt.r!==false){const x=addD(ymd(new Date(now)),(6-wd(ymd(new Date(now)))+7)%7),at=dt(x).setHours(0,S().h.end,0,0);if(at>now+5000)list.push({id:99999903,title:'Prépare ta semaine',body:'Ton récap est prêt à copier dans ton IA.',extra:{recap:1},at})}
     if(list.length)list.push({id:99999901,title:'Tes rappels s’arrêtent ici',body:'Ouvre l’application pour programmer la semaine suivante.',extra:{},at:dt(addD(ymd(new Date(now)),7)).setHours(9,0,0,0)});
     return list},
   async init(){
     if(!this.on)return;
     await new Promise((r,j)=>{const s=document.createElement('script');s.src='vendor/capacitor.js';s.onload=r;s.onerror=j;document.head.append(s)});
     const reg=n=>capacitorExports.registerPlugin(n);
-    this.LN=reg('LocalNotifications');this.Screen=reg('Screen');const A=reg('App'),B=reg('SystemBars');
+    this.LN=reg('LocalNotifications');this.Screen=reg('Screen');this.Share=reg('Share');const A=reg('App'),B=reg('SystemBars');
     B.setStyle({style:'DEFAULT',bar:'NavigationBar'}).catch(()=>{});
     A.addListener('backButton',()=>{if(!App.back())A.minimizeApp()});
     A.addListener('resume',()=>{App.render();this.refresh()});
@@ -41,5 +42,6 @@ const Native={on:!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNa
       const c=Math.max(0,list.length-1);if(c!==this.count){this.count=c;App.modeChanged()}}while(this.again)}
     catch(e){console.error('Rappels',e);this.err=String(e&&e.message||e)}finally{this.busy=false}},
   test(){return this.LN.schedule({notifications:[{id:99999902,title:'Rappel d’essai',body:'Les rappels fonctionnent sur ce téléphone.',channelId:'planning',isExactNotification:this.exact==='granted',extra:{},schedule:{at:new Date(Date.now()+10000),allowWhileIdle:true}}]})},
+  share(text){return this.Share.share({title:'Récap de la semaine',text,dialogTitle:'Envoyer le récap'})},
   awake(on){if(this.Screen)this.Screen.keepOn({on}).catch(()=>{})},
 };

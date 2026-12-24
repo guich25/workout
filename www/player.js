@@ -10,9 +10,8 @@ const Player=(()=>{
     if(e.kind==='flow'){e.flow.forEach((f,i)=>{if(i)o.push({k:'rest',dur:5,l:'Change de position',short:1,pose:f[1]});o.push({k:'hold',flow:1,dur:f[2],l:f[0],tip:f[3],pose:f[1],set:i})});return o}
     for(let i=0;i<r.sets;i++){
       if(i)o.push({k:'rest',dur:r.on?r.off:r.rest,l:'Repos',pose:r.pose,adj:!r.on&&e.kind!=='hold',short:r.on?1:0});
-      if(r.on)o.push({k:'hold',jump:1,dur:r.on,l:'Saute',pose:r.pose,set:i});
-      else if(e.kind==='hold')o.push({k:'hold',dur:r.reps,l:'Tiens la position',pose:r.pose,set:i});
-      else for(let s=0;s<r.side;s++){if(s)o.push({k:'rest',dur:10,l:'Change de côté',pose:r.pose,short:1});o.push({k:'work',dur:r.reps*r.one,pose:r.pose,set:i,sd:r.side>1?(s?'côté droit':'côté gauche'):''})}
+      if(r.on)o.push({k:'hold',jump:1,dur:r.on,l:e.go||'Saute',pose:r.pose,set:i});
+      else for(let s=0;s<r.side;s++){if(s)o.push({k:'rest',dur:10,l:'Change de côté',pose:r.pose,short:1});o.push(e.kind==='hold'?{k:'hold',dur:r.reps,l:e.pose==='march'?'Marche sur place':'Tiens la position',pose:r.pose,set:i,sd:r.side>1?(s?'côté droit':'côté gauche'):''}:{k:'work',dur:r.reps*r.one,pose:r.pose,set:i,sd:r.side>1?(s?'côté droit':'côté gauche'):''})}
     }
     return o}
   function open(d,id,x,at){
@@ -23,7 +22,7 @@ const Player=(()=>{
   const cur=()=>P.st[P.i];
   function credit(full){const s=cur();if(s.set==null)return;
     if(s.k==='work'){const n=full?P.r.reps:Math.min(P.r.reps,Math.floor(P.el/P.r.one+.15));P.log[s.set]=s.sd&&s.sd.includes('droit')?Math.min(P.log[s.set],n):n}
-    else P.log[s.set]=full?s.dur:Math.round(P.el)}
+    else{const n=full?s.dur:Math.round(P.el);P.log[s.set]=s.sd&&s.sd.includes('droit')?Math.min(P.log[s.set],n):n}}
   function go(n,full){credit(full);P.i=n;P.el=0;P.tick=-1;if(P.i>=P.st.length)return finish();const k=cur().k;beep(k==='rest'?440:880,180);buzz(k==='rest'?200:[80,60,80]);draw()}
   function loop(){cancelAnimationFrame(raf);const f=()=>{if(!P||P.end)return;const n=performance.now(),dt=Math.min(1.5,(n-P.last)/1000);P.last=n;
       if(P.run){P.el+=cur().k==='rest'?Math.max(dt,0):dt;P.spent+=dt;if(P.el>=cur().dur){go(P.i+1,true);if(!P||P.end)return}}
@@ -36,7 +35,7 @@ const Player=(()=>{
     el.innerHTML=`<header><button class="ib" data-p="close" aria-label="Quitter la séance">${ico('x')}</button><div><strong>${r.e.n}</strong><span>${r.e.kind==='flow'?`Mouvement ${Math.min(r.sets,(work?s.set:nx?nx.set:0)+1)} sur ${r.sets}`:`${r.on?'Tour':'Série'} ${(work?s.set:nx?nx.set:r.sets-1)+1} sur ${r.sets}${s.sd?', '+s.sd:''}`}</span></div><button class="ib" data-p="son" aria-label="${S().son?'Couper':'Activer'} le son" aria-pressed="${S().son}">${ico(S().son?'son':'mute')}</button></header>
       <div class="dots">${sets.map(q=>`<i class="${q.set<(work?s.set:nx?nx.set:99)?'on':work&&q.set===s.set?'cur':''}"></i>`).join('')}</div>
       <div class="stage"><svg class="ring" viewBox="0 0 300 300" aria-hidden="true"><circle cx="150" cy="150" r="140"/><circle id="arc" cx="150" cy="150" r="140" pathLength="100"/></svg><svg class="fig" id="pfig" viewBox="${FIG.boxOf(s.pose)}" aria-hidden="true"></svg></div>
-      <div class="read"><div id="big" class="big"></div><div id="cue" class="cue">${s.l||''}</div>${s.k==='work'?tempo(r):`<p class="tip">${s.k==='prep'?(r.name===r.e.n?'':r.name+'. ')+r.e.cue[0]+'.':s.tip||(s.short?'':s.k==='rest'?`Ensuite : ${r.e.kind==='hold'?r.reps+' s':r.reps+' répétitions'}. ${r.e.cue[((nx?nx.set:0))%r.e.cue.length]}.`:s.jump?`Cadence ${r.e.bpm} sauts par minute, suis le bip.`:r.e.cue[s.set%r.e.cue.length]+'.')}</p>`}
+      <div class="read"><div id="big" class="big"></div><div id="cue" class="cue">${s.l||''}</div>${s.k==='work'?tempo(r):`<p class="tip">${s.k==='prep'?(r.name===r.e.n?'':r.name+'. ')+r.e.cue[0]+'.':s.tip||(s.short?'':s.k==='rest'?`Ensuite : ${r.e.kind==='hold'?r.reps+' s':r.reps+' répétitions'}. ${r.e.cue[((nx?nx.set:0))%r.e.cue.length]}.`:s.jump&&r.e.bpm?`Cadence ${r.e.bpm} sauts par minute, suis le bip.`:r.e.cue[s.set%r.e.cue.length]+'.')}</p>`}
       ${s.adj&&prevSet?`<div class="adj"><span>Répétitions faites</span><button data-p="minus" aria-label="Une répétition de moins">${ico('minus')}</button><output id="adj">${P.log[prevSet.set]}</output><button data-p="plus" aria-label="Une répétition de plus">${ico('plus')}</button></div>`:''}</div>
       <footer><button class="ib" data-p="back" aria-label="Étape précédente">${ico('prev')}</button><button class="go" data-p="pause">${P.run?'Pause':'Reprendre'}</button>${s.k==='rest'&&!s.short?`<button class="ib" data-p="more" aria-label="Ajouter 15 secondes de repos">+15</button>`:''}<button class="ib" data-p="next" aria-label="${work?'Terminer la série':'Passer'}">${ico('next')}</button></footer>`;
     paint()}
@@ -47,23 +46,24 @@ const Player=(()=>{
       if(key!==P.tick){P.tick=key;if(P.run)beep(q.i===0?760:r.ph[q.i][2]===r.ph[q.i][3]?520:620,55);document.getElementById('cue').textContent=r.ph[q.i][0]}
       el.querySelectorAll('.tempo i').forEach((n,i)=>{n.classList.toggle('on',i===q.i);n.firstChild.style.width=(i<q.i?100:i===q.i?q.f*100:0)+'%'});arc.style.strokeDashoffset=100-100*P.el/s.dur}
     else{const c=Math.ceil(left);txt=c>=60?`${Math.floor(c/60)}:${pad(c%60)}`:c+'<small>s</small>';arc.style.strokeDashoffset=100*(1-left/s.dur);
-      if(s.jump){const b=60/r.e.bpm,j=P.el/b,f=j%1;t=Math.sin(f*Math.PI);spin=f+.5;if(Math.floor(j)!==P.tick){P.tick=Math.floor(j);if(P.run)beep(c<=3?880:560,35,.1)}}
-      else{if(s.flow&&s.pose!=='hipflex'||s.k==='hold')t=.5-.5*Math.cos(P.el/(s.flow?5:3.5)*2*Math.PI);if(s.k==='hold'&&s.pose==='hipflex')t=Math.min(1,P.el/4);
+      if(s.jump&&r.e.ph){const one=r.e.ph.reduce((a,p)=>a+p[1],0),q=phaseAt(r.e.ph,one,P.el);t=q.t;const key=q.rep*9+q.i;if(key!==P.tick){P.tick=key;if(P.run)beep(c<=3?880:q.i?520:660,45,.1);document.getElementById('cue').textContent=r.e.ph[q.i][0]}}
+      else if(s.jump){const b=60/r.e.bpm,j=P.el/b,f=j%1;t=Math.sin(f*Math.PI);spin=f+.5;if(Math.floor(j)!==P.tick){P.tick=Math.floor(j);if(P.run)beep(c<=3?880:560,35,.1)}}
+      else{if(s.flow&&s.pose!=='hipflex'||s.k==='hold')t=.5-.5*Math.cos(P.el/(s.flow?5:s.pose==='march'?2:3.5)*2*Math.PI);if(s.k==='hold'&&s.pose==='hipflex')t=Math.min(1,P.el/4);
         if(c!==P.tick){P.tick=c;if(P.run&&c<=3&&c>0)beep(520,70)}}}
     if(big.innerHTML!==txt)big.innerHTML=txt;
-    if(matchMedia('(prefers-reduced-motion:reduce)').matches)t=t>.5?1:0;
+    if(matchMedia('(prefers-reduced-motion:reduce)').matches)t=Math.round(t);
     document.getElementById('pfig').innerHTML=FIG.svg(s.pose,t,spin)}
   function finish(){
     P.end=true;P.run=false;const r=P.r,e=r.e;beep(880,250);buzz([120,80,240]);
-    const tot=P.log.reduce((a,b)=>a+b,0),u=r.on||e.kind==='hold'||e.kind==='flow'?'secondes':'répétitions'+(r.side>1?' par côté':'');
+    const tot=P.log.reduce((a,b)=>a+b,0),u=r.on||e.kind==='hold'||e.kind==='flow'?'secondes'+(r.side>1?' par côté':''):'répétitions'+(r.side>1?' par côté':'');
     el.className='pl-end';
     el.innerHTML=`<header><button class="ib" data-p="close" aria-label="Quitter sans enregistrer">${ico('x')}</button><div><strong>${e.n}</strong><span>Terminé en ${mins(P.spent)} min</span></div><span class="ib"></span></header>
-      <div class="stage">${FIG.tag(r.pose,.0)}</div><div class="read"><div class="big">${tot}</div><div class="cue">${u}</div>
+      <div class="stage">${FIG.tag(r.pose,e.st||0)}</div><div class="read"><div class="big">${tot}</div><div class="cue">${u}</div>
       ${e.kind==='flow'?'<div class="feels"><button class="go" data-feel="good">Enregistrer</button></div>':`<p class="tip">${r.on?`${r.sets} tours de ${r.on} s prévus`:'Séries : '+P.log.join(', ')+`. Prévu : ${rxText(r)}`}.</p><h2>Comment c’était ?</h2><div class="feels">${[['easy','Facile','J’en avais encore 4 ou plus'],['good','Juste bien','Il m’en restait 1 à 3'],['hard','Trop dur','J’ai lutté ou coupé']].map(f=>`<button data-feel="${f[0]}"><b>${f[1]}</b><span>${r.on?{easy:'Je pouvais parler sans gêne',good:'Souffle court, mais tenable',hard:'J’ai dû m’arrêter'}[f[0]]:f[2]}</span></button>`).join('')}</div>`}</div>`}
   el.addEventListener('click',ev=>{
     const f=ev.target.closest('[data-feel]');
     if(f&&P){const q=P,b=clone(prog(q.x)),n=saveWork(q.d,q.id,q.x,q.log,f.dataset.feel,q.spent);close();
-      const e=EXO[q.x];App.toast(e.kind==='flow'?'Mobilité enregistrée.':n.lvl>b.lvl?`Niveau supérieur : ${e.lvls[n.lvl]}.`:n.reps>b.reps?`Enregistré. Prochaine fois : ${n.reps} ${e.kind==='hold'?'s':'répétitions'}.`:n.slow>(b.slow||0)?'Enregistré. Prochaine fois : descente plus lente.':n.reps<b.reps||n.lvl<b.lvl?'Enregistré. La prochaine séance sera allégée.':'Enregistré.');return}
+      const e=EXO[q.x];App.toast((ovOf(q.d)||{}).ex?.[q.x]?'Enregistré. Ton IA le verra dans le prochain récap.':e.kind==='flow'?'Mobilité enregistrée.':n.lvl>b.lvl?`Niveau supérieur : ${e.lvls[n.lvl]}.`:n.reps>b.reps?`Enregistré. Prochaine fois : ${n.reps} ${e.kind==='hold'?'s':'répétitions'}.`:n.slow>(b.slow||0)?'Enregistré. Prochaine fois : descente plus lente.':n.reps<b.reps||n.lvl<b.lvl?'Enregistré. La prochaine séance sera allégée.':'Enregistré.');return}
     const b=ev.target.closest('[data-p]');if(!b||!P)return;const a=b.dataset.p,s=!P.end&&cur();
     if(a==='close'){if(P.end||P.i===0||P.ask)return close();P.ask=1;P.run=false;draw();App.toast('Touche encore la croix pour quitter sans enregistrer.');setTimeout(()=>{if(P)P.ask=0},4000);return}
     if(a==='pause'){P.run=!P.run;beep(600,40);b.textContent=P.run?'Pause':'Reprendre'}

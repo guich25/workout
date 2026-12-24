@@ -40,8 +40,43 @@ function vJour(){
   return hero(p)+`<div class="wrap"><section class="stats" aria-label="Bilan du jour">${ring(sc.r,'Actions',`${sc.n}/${sc.of}`,'cochées','c1')}${ring(T.eau/t.eau,'Eau',num(T.eau/1000)+' L',`sur ${num(t.eau/1000)} L`,'c2')}${ring(g?T.prot/g:0,'Protéines',T.prot+' g',g?`sur ${g} g`:'à régler','c3')}</section>
   ${S().cal?'':`<button class="note" data-a="cal"><b>Règle le programme à ton niveau</b><span>Je ne connais pas encore tes maximums. Un test de 10 minutes ajuste pompes, tractions, dips et gainage.</span></button>`}
   ${Native.on&&Native.perm!=='granted'?`<button class="note" data-a="ask"><b>Active les rappels</b><span>Android a besoin de ton accord pour t’avertir à l’heure de chaque action.</span></button>`:''}
+  ${wd(today)===6&&!(S().sem||{})[addD(today,1)]&&S().start<=today?`<button class="note" data-a="ai"><b>Prépare la semaine prochaine</b><span>Copie ton récap dans ton IA, puis colle sa réponse pour adapter ton programme.</span></button>`:''}
   ${typeBar(today)}
   <div class="days">${grp.map(([n,a,b])=>{const l=p.filter(s=>s.time>=a&&s.time<b);return l.length?`<section><h2>${n}</h2><ol class="tl">${l.map(s=>row(s,today)).join('')}</ol></section>`:''}).join('')}</div></div>`}
+/* ---------- Semaine avec une IA ---------- */
+let loop=null,answer='';
+const loops=()=>{const m=mondayOf(today);return[[addD(m,-7),m],[m,addD(m,7)]]};
+function curLoop(){const l=loops();if(loop==null)loop=wd(today)<=1&&S().start<l[0][1]&&!(S().sem||{})[l[0][1]]?0:1;return l[loop]}
+const sd=(d,o={day:'numeric',month:'long'})=>fr(d,o);
+function aiCard(){const m=mondayOf(today),n=addD(m,7),s=S().sem||{},l=[m,n].filter(k=>s[k]);
+  return `<section class="card ai"><h2>Adapter avec ton IA</h2><p>Copie le récap de ta semaine dans l’IA de ton choix, puis colle sa réponse ici. Rien ne change sans ton accord.</p><div class="act"><button class="go" data-a="ai">Préparer la semaine</button></div>${l.map(k=>`<div class="line set"><span><b>Semaine du ${sd(k)} adaptée</b><small>Validée le ${new Date(s[k].at).toLocaleDateString('fr-FR',{day:'numeric',month:'long'})}</small></span><button class="gh" data-a="aiview" data-m="${k}">Voir</button></div>`).join('')}</section>`}
+function aiSheet(){const[a,b]=curLoop(),L=loops();
+  open(`<h2>Préparer la semaine du ${sd(b)}</h2>${S().start<L[0][1]?`<div class="seg two2" role="group" aria-label="Semaine à préparer">${L.map((x,i)=>`<button data-a="ailoop" data-i="${i}" aria-pressed="${i===loop}">${i?'Semaine prochaine':'Cette semaine'}</button>`).join('')}</div>`:''}
+  <h3>Copie ton récap</h3><p class="hint">Il couvre la semaine du ${sd(a)}${a===mondayOf(today)&&wd(today)<5?', encore en cours':''}.</p>
+  <label class="fd"><span>Ton commentaire : fatigue, douleur, contraintes à venir</span><textarea id="ainote" rows="3" maxlength="1500" data-m="${a}">${esc((S().notes||{})[a]||'')}</textarea></label>
+  <label class="sw"><input type="checkbox" id="aiperso" ${S().aiPerso!==false?'checked':''}><span><b>Inclure mon profil et mes mesures</b><small>Âge, taille, poids et tour de taille partiront dans l’IA où tu colles le récap</small></span></label>
+  <div class="act"><button class="go" data-a="aicopy">Copier le récap</button>${Native.on?'<button class="gh" data-a="aishare">Partager</button>':''}</div>
+  <details id="aiprev"><summary>Voir ce qui sera copié</summary><pre id="aitxt"></pre></details>
+  <h3>Colle la réponse de l’IA</h3><textarea id="aians" rows="5" aria-label="Réponse de l’IA" placeholder="Colle ici toute la réponse">${esc(answer)}</textarea><div id="aierr" role="alert"></div>
+  <div class="act"><button class="go" data-a="airead">Vérifier la réponse</button></div>`,{ai:1})}
+const aiText=()=>{const[a,b]=curLoop();return Coach.recap(a,b,{note:document.getElementById('ainote')?.value??(S().notes||{})[a],perso:document.getElementById('aiperso')?.checked!==false})};
+function keepNote(){const t=document.getElementById('ainote');if(!t)return;const p=document.getElementById('aiperso').checked;if(((S().notes||{})[t.dataset.m]||'')!==t.value||(S().aiPerso!==false)!==p)Store.set(s=>{s.notes={...s.notes,[t.dataset.m]:t.value};s.aiPerso=p});const q=document.getElementById('aians');if(q)answer=q.value}
+let prop=null;
+function aiDiff(mon,r,done){
+  const A=k=>blocs(addD(mon,k)),B=k=>withOv(mon,r.ov,()=>blocs(addD(mon,k))),nm=x=>EXO[x].n,used=new Set();let base;
+  // Pour une semaine déjà adaptée, « avant » est le programme de base.
+  const before=f=>withOv(mon,done?null:ovOf(mon),f);base=JOURS.map((_,k)=>before(()=>A(k)));const next=JOURS.map((_,k)=>B(k));next.flat().concat(base.flat()).forEach(x=>used.add(x));
+  const days=JOURS.map((j,k)=>{const same=base[k].join()===next[k].join(),gone=base[k].filter(x=>!next[k].includes(x));return`<li class="${same?'same':''}"><b>${cap(j)}</b><span>${next[k].map(x=>base[k].includes(x)?nm(x):`<ins>${nm(x)}</ins>`).join(', ')||'Aucun bloc'}${gone.length?`<br><del>${gone.map(nm).join(', ')}</del>`:''}</span></li>`}).join('');
+  const ex=[...used].filter(x=>Coach.lim(x)&&next.flat().includes(x)).map(x=>{const f=q=>q.on?`${q.on} s / ${q.off} s`:`${rxText(q)}, repos ${q.rest} s`,g=q=>EXO[x].lvls.length>1&&!q.on?`${q.name}, `:'',a=before(()=>rx(x,mon)),b=withOv(mon,r.ov,()=>rx(x,mon)),ta=g(a)+f(a),tb=g(b)+f(b);return[ta===tb,`<li class="${ta===tb?'same':''}"><b>${nm(x)}</b><span>${ta===tb?tb:`<del>${ta}</del><br><ins>${tb}</ins>`}</span></li>`]}).sort((a,b)=>a[0]-b[0]).map(z=>z[1]).join('');
+  const LA=before(()=>load(mon)),LB=load(mon,r.ov);
+  open(`<h2>Semaine du ${sd(mon)}</h2>${done?'':'<p>Voici ce que propose ton IA. Rien n’est encore appliqué.</p>'}
+  ${(r.warn||[]).length?`<div class="err"><b>À vérifier avant d’accepter</b><ul>${r.warn.map(w=>`<li>${esc(w)}</li>`).join('')}</ul></div>`:''}
+  ${r.ov.bilan?`<h3>Son bilan</h3><p>${esc(r.ov.bilan)}</p>`:''}${r.ov.conseils&&r.ov.conseils.length?`<h3>Ses conseils</h3><ul class="cues">${r.ov.conseils.map(c=>`<li>${esc(c)}</li>`).join('')}</ul>`:''}
+  <h3>Tes journées</h3><ul class="diff">${days}</ul>${r.ov.j.some(x=>!x)?'<p class="hint">Les jours passés, ou déjà entamés, ne changent pas.</p>':''}
+  <h3>Tes séries</h3><ul class="diff">${ex}</ul>
+  <h3>Séries par muscle</h3><ul class="diff">${Object.keys(MUS).map(k=>`<li class="${LA[k]===LB[k]?'same':''}"><b>${MUS[k]}</b><span>${LA[k]===LB[k]?LB[k]:`<del>${LA[k]}</del> <ins>${LB[k]}</ins>`}</span></li>`).join('')}</ul>
+  <div class="act stick">${done?`<button class="gh" data-a="aidrop" data-m="${mon}">Revenir au programme de base</button>`:'<button class="go" data-a="aiok">Appliquer</button><button class="gh" data-a="ai">Refuser</button>'}</div>`)}
+
 const typeBar=d=>`<div class="seg" role="group" aria-label="Type de journée">${Object.entries(TYPES).map(([k,v])=>`<button data-a="type" data-d="${d}" data-k="${k}" aria-pressed="${dayType(d)===k}">${v}</button>`).join('')}</div>`;
 
 /* ---------- Programme ---------- */
@@ -52,8 +87,14 @@ function vPlan(){
   return `<header class="head"><h1>Programme</h1><p>12 semaines, ${w>12?'cycle terminé, tu continues sur la dernière phase':`semaine ${w} en cours`}</p></header><div class="wrap two"><div>
   <section class="card"><div class="cm"><button class="ib" data-a="mon" data-n="-1" aria-label="Mois précédent">${ico('prev')}</button><h2>${cap(fr(month+'-01',{month:'long',year:'numeric'}))}</h2><button class="ib" data-a="mon" data-n="1" aria-label="Mois suivant">${ico('next')}</button></div><div class="cal"><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span>${c}</div><p class="hint">Le remplissage montre la part d’actions cochées.</p></section></div>
   <div><section class="card"><h2>${cap(fr(sel,{weekday:'long',day:'numeric',month:'long'}))}</h2>${sel>=today?typeBar(sel):''}${sel<start&&!mv.length?`<p class="hint">Avant le début de ton programme.</p>`:`<ol class="tl">${mv.map(s=>row(s,sel)).join('')}</ol>`}</section>
+  ${aiCard()}
   <section class="card"><h2>Les trois phases</h2>${PHASES.map(h=>`<div class="phase ${phaseOf(w)===h?'on':''}"><b>${h.n}<small>Semaines ${h.a} à ${h.b}</small></b><div class="bar"><i style="width:${Math.max(0,Math.min(1,(w-h.a+wd(today)/7)/4))*100}%"></i></div><p>${h.d}</p></div>`).join('')}</section>
-  <section class="card"><h2>Exercices</h2><div class="lib">${Object.keys(EXO).map(x=>{const r=rx(x);return`<button data-a="exo" data-x="${x}">${FIG.tag(r.pose,x==='rope'?.3:.75)}<b>${EXO[x].n}</b><small>${rxText(r)}</small></button>`}).join('')}</div></section></div></div>`}
+  <section class="card"><h2>Banque d’exercices</h2>${bank()}</section></div></div>`}
+
+const BF={g:'',seul:false,calme:false};
+function bank(){const l=Object.keys(EXO).filter(x=>{const e=EXO[x];return(!BF.g||e.g===BF.g)&&(!BF.seul||!e.kb&&!e.need)&&(!BF.calme||!e.bruit)&&real(x)===x});
+  return `<div class="chips" role="group" aria-label="Filtrer les exercices">${[['','Tous'],...Object.entries(GRP)].map(([k,v])=>`<button data-a="bg" data-k="${k}" aria-pressed="${BF.g===k}">${v}</button>`).join('')}</div><div class="chips"><button data-a="bf" data-k="seul" aria-pressed="${BF.seul}">Sans matériel</button><button data-a="bf" data-k="calme" aria-pressed="${BF.calme}">Sans saut ni bruit</button></div>
+  <p class="hint">${l.length} exercice${l.length>1?'s':''}. Touche-en un pour le faire maintenant ou l’ajouter à une journée.</p><div class="lib">${l.map(x=>{const r=rx(x);return`<button data-a="exo" data-x="${x}">${FIG.tag(r.pose,EXO[x].st??(x==='rope'?.3:.75))}<b>${EXO[x].n}</b><small>${rxText(r)}</small></button>`}).join('')}</div>`}
 
 /* ---------- Nutrition ---------- */
 function vNutri(){
@@ -115,17 +156,17 @@ function vMoi(){const s=S(),J=['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Sa
   <section class="card"><h2>Tes données</h2><div class="act"><button class="gh" data-a="export">Copier une sauvegarde</button><button class="gh" data-a="import">Restaurer</button><button class="gh" data-a="reset">Tout effacer</button></div></section></div></div>`}
 
 function remind(){if(!Native.on)return'';const n=S().nt,ok=Native.perm==='granted';
-  return `<section class="card"><h2>Rappels</h2><p>${ok?`${Native.count} rappels programmés sur les 7 prochains jours.`:'Les notifications ne sont pas autorisées.'}</p>${ok&&Native.exact!=='granted'?'<p class="hint">Android peut retarder les rappels. Autorise les alarmes pour les recevoir à l’heure.</p>':''}<div class="act">${ok?'<button class="gh" data-a="ntest">Envoyer un essai</button>':'<button class="go" data-a="ask">Autoriser</button>'}${ok&&Native.exact!=='granted'?'<button class="go" data-a="exact">Rappels à l’heure exacte</button>':''}</div>${[['b','Blocs d’exercice',''],['w','Eau',''],['c','Créatine',''],['f','Repas et protéines',''],['h','Pesée, bureau debout et marche','']].map(e=>`<label class="sw"><input type="checkbox" id="nt-${e[0]}" data-set="nt-${e[0]}" ${n[e[0]]?'checked':''}><span><b>${e[1]}</b></span></label>`).join('')}</section>`}
+  return `<section class="card"><h2>Rappels</h2><p>${ok?`${Native.count} rappels programmés sur les 7 prochains jours.`:'Les notifications ne sont pas autorisées.'}</p>${ok&&Native.exact!=='granted'?'<p class="hint">Android peut retarder les rappels. Autorise les alarmes pour les recevoir à l’heure.</p>':''}<div class="act">${ok?'<button class="gh" data-a="ntest">Envoyer un essai</button>':'<button class="go" data-a="ask">Autoriser</button>'}${ok&&Native.exact!=='granted'?'<button class="go" data-a="exact">Rappels à l’heure exacte</button>':''}</div>${[['b','Blocs d’exercice',''],['w','Eau',''],['c','Créatine',''],['f','Repas et protéines',''],['h','Pesée, bureau debout et marche',''],['r','Récap du dimanche','']].map(e=>`<label class="sw"><input type="checkbox" id="nt-${e[0]}" data-set="nt-${e[0]}" ${(n[e[0]]??true)?'checked':''}><span><b>${e[1]}</b></span></label>`).join('')}</section>`}
 
 /* ---------- Panneaux ---------- */
 function open(html,ctx){sheetCtx=ctx||null;sheet.innerHTML=`<button class="ib cl" data-a="shut" aria-label="Fermer">${ico('x')}</button>${html}`;if(!sheet.open)sheet.showModal();sheet.scrollTop=0}
-const shut=()=>{sheet.close();sheet.innerHTML='';sheetCtx=null};
+const shut=()=>{keepNote();sheet.close();sheet.innerHTML='';sheetCtx=null};
 const spec=r=>`<dl class="spec"><div><dt>${r.on?'Tours':'Séries'}</dt><dd>${r.sets}</dd></div>${r.e.kind==='flow'?'':`<div><dt>${r.on?'Effort':r.ph?(r.side>1?'Par côté':'Répétitions'):'Tenue'}</dt><dd>${r.on?r.on+' s':r.reps+(r.ph?'':' s')}</dd></div><div><dt>Repos</dt><dd>${r.on?r.off:r.rest} s</dd></div>`}<div><dt>Durée</dt><dd>${mins(r.sec)} min</dd></div></dl>`;
 const exoBody=r=>`<div class="spic">${FIG.tag(r.pose,0,'anim')}</div><h2>${r.e.n}</h2><p class="var">${r.name===r.e.n?'':r.name+'. '}${r.ph?`Rythme : ${tempoText(r)}.`:''}</p>${spec(r)}<ul class="cues">${r.e.cue.map(c=>`<li>${c}</li>`).join('')}</ul><p class="err"><b>À éviter.</b> ${r.e.err}</p>`;
 function slotSheet(d,id){const s=plan(d).find(z=>z.id===id);if(!s)return;const fut=d>today,tm=`<label class="fd rowf"><span>Heure ${d===today?'aujourd’hui':'ce jour-là'}</span><input type="time" id="stime" data-id="${id}" data-d="${d}" value="${hm(s.time)}"></label>`;
-  const more=`${s.done?`<button class="gh" data-a="chk" data-id="${id}" data-d="${d}">Décocher</button>`:s.skip?`<button class="gh" data-a="skip" data-id="${id}" data-d="${d}">Remettre au programme</button>`:`<button class="gh" data-a="skip" data-id="${id}" data-d="${d}">Passer</button>`}`;
-  if(s.type==='work'){const alt=Object.keys(EXO).filter(x=>x!==s.x&&real(x)===x&&(EXO[x].mus===EXO[s.x].mus||!EXO[s.x].mus&&!EXO[x].mus||['pushup','goblet','row','plank','swing'].includes(x)));
-    open(exoBody(s.r)+`<div class="act">${fut||s.done?'':`<button class="go" data-a="start" data-id="${id}" data-d="${d}">Commencer</button><button class="gh" data-a="chk" data-id="${id}" data-d="${d}">Déjà fait</button>`}${more}</div>${s.done?'':tm+`<label class="fd rowf"><span>Remplacer par</span><select id="sswap" data-id="${id}" data-d="${d}"><option value="">Garder ${s.t.toLowerCase()}</option>${alt.map(x=>`<option value="${x}">${EXO[x].n}</option>`).join('')}</select></label>`}`);return}
+  const more=`${s.plus&&!s.done?`<button class="gh" data-a="rmadd" data-id="${id}" data-d="${d}">Retirer</button>`:s.done?`<button class="gh" data-a="chk" data-id="${id}" data-d="${d}">Décocher</button>`:s.skip?`<button class="gh" data-a="skip" data-id="${id}" data-d="${d}">Remettre au programme</button>`:`<button class="gh" data-a="skip" data-id="${id}" data-d="${d}">Passer</button>`}`;
+  if(s.type==='work'){const alt=Object.keys(GRP).sort((a,b)=>(b===EXO[s.x].g)-(a===EXO[s.x].g)).map(g=>[GRP[g],Object.keys(EXO).filter(x=>EXO[x].g===g&&x!==s.x&&real(x)===x)]);
+    open(exoBody(s.r)+`<div class="act">${fut||s.done?'':`<button class="go" data-a="start" data-id="${id}" data-d="${d}">Commencer</button><button class="gh" data-a="chk" data-id="${id}" data-d="${d}">Déjà fait</button>`}${more}</div>${s.done?'':tm+(s.plus?'':`<label class="fd rowf"><span>Remplacer par</span><select id="sswap" data-id="${id}" data-d="${d}"><option value="">Garder ${s.t.toLowerCase()}</option>${alt.map(([g,l])=>l.length?`<optgroup label="${g}">${l.map(x=>`<option value="${x}">${EXO[x].n}</option>`).join('')}</optgroup>`:'').join('')}</select></label>`)}`);return}
   if(s.type==='food'){open(`<h2>${s.t}</h2><p>${s.s}.</p><form id="ffood" data-id="${id}" data-d="${d}"><div class="grid">${`<label class="fd"><span>Protéines, g</span><input id="mg" inputmode="decimal" value="${s.done?Math.round(s.done.g):s.g||''}"></label><label class="fd"><span>Calories, facultatif</span><input id="mk" inputmode="decimal" value="${s.done&&s.done.k||''}"></label>`}</div><div class="act">${fut?'':'<button class="go">Enregistrer</button>'}${more}</div></form>${tm}`);return}
   if(id==='kg'){open(`<h2>Pesée</h2><p>${s.s}.</p>${fut?'':`<form id="fkgs" data-d="${d}"><label class="fd"><span>Poids, kg</span><input id="skg" inputmode="decimal" autocomplete="off" placeholder="${kg(refKg())}"></label><div class="act"><button class="go">Enregistrer</button>${more}</div></form>`}${tm}`);return}
   open(`<h2>${s.t}</h2><p>${s.s}.</p><div class="act">${fut||s.done?'':`<button class="go" data-a="chk" data-id="${id}" data-d="${d}">C’est fait</button>`}${more}</div>${s.done?'':tm}`)}
@@ -152,7 +193,9 @@ const ACT={
   type:b=>{const{d,k}=b.dataset;Store.edit(d,D=>{D.type=k});render()},
   sel:b=>{sel=b.dataset.d;month=sel.slice(0,7);render()},
   mon:b=>{const m=dt(month+'-01');m.setMonth(m.getMonth()+ +b.dataset.n);month=ymd(m).slice(0,7);render()},
-  exo:b=>{const x=b.dataset.x,r=rx(x);open(exoBody(r)+`<div class="act"><button class="go" data-a="free" data-x="${x}">Faire maintenant</button></div>`)},
+  exo:b=>{const x=b.dataset.x,r=rx(x);open(exoBody(r)+`<div class="act"><button class="go" data-a="free" data-x="${x}">Faire maintenant</button></div><form id="fadd" data-x="${x}"><h3>Ajouter à une journée</h3><div class="grid"><label class="fd"><span>Jour</span><select id="ad">${Array.from({length:7},(_,i)=>addD(today,i)).map((d,i)=>`<option value="${d}">${i?cap(fr(d,{weekday:'long',day:'numeric'})):'Aujourd’hui'}</option>`).join('')}</select></label><label class="fd"><span>Heure</span><input type="time" id="at" value="${hm(Math.min(1425,Math.ceil((nowM()+10)/15)*15))}"></label></div><div class="act"><button class="gh">Ajouter</button></div></form>`)},
+  rmadd:b=>{const{id,d}=b.dataset,o=Store.day(d).add[id];Store.edit(d,D=>{delete D.add[id]});shut();render();toast('Bloc retiré.',()=>Store.edit(d,D=>{D.add[id]=o}))},
+  bg:b=>{BF.g=b.dataset.k;render()},bf:b=>{BF[b.dataset.k]=!BF[b.dataset.k];render()},
   free:b=>{shut2();Player.open(today,'x'+Date.now(),b.dataset.x)},
   eau:b=>{const v=+b.dataset.v,n=v===500&&plan(today).find(s=>s.type==='water'&&!s.done);if(n)Store.edit(today,D=>{D.done[n.id]={at:Date.now()}});else Store.edit(today,D=>{(D.eau=D.eau||[]).push({v,at:Date.now()})});render();toast(`${v} ml ajoutés.`,()=>Store.edit(today,D=>{if(n)delete D.done[n.id];else D.eau.pop()}))},
   eauundo:()=>{Store.edit(today,D=>{D.eau.pop()});render()},
@@ -162,6 +205,15 @@ const ACT={
   kgdel:b=>{Store.set(s=>{s.poids=s.poids.filter(z=>z.d!==b.dataset.d)});render()},
   export:async()=>{const j=JSON.stringify({state:Store.state,days:Store.days});try{await navigator.clipboard.writeText(j);toast('Sauvegarde copiée. Colle-la dans une note.')}catch(e){open(`<h2>Sauvegarde</h2><p>Copie ce texte et garde-le dans une note.</p><textarea id="bk" readonly rows="8">${esc(j)}</textarea>`)}},
   import:()=>open(`<h2>Restaurer une sauvegarde</h2><p>Le contenu collé remplace les données actuelles.</p><form id="fimp"><label class="fd"><span>Sauvegarde</span><textarea id="imp" rows="6"></textarea></label><div class="act"><button class="go">Restaurer</button></div></form>`),
+  ai:()=>{prop=null;aiSheet()},
+  ailoop:b=>{keepNote();loop=+b.dataset.i;aiSheet()},
+  aicopy:async()=>{keepNote();const t=aiText();try{await navigator.clipboard.writeText(t);toast('Récap copié. Colle-le dans ton IA.')}catch(e){document.getElementById('aiprev').open=true;document.getElementById('aitxt').textContent=t;toast('Copie refusée. Sélectionne le texte affiché.')}},
+  aishare:async()=>{keepNote();try{await Native.share(aiText())}catch(e){}},
+  airead:()=>{keepNote();const[,b]=curLoop(),r=Coach.read(answer,b),z=document.getElementById('aierr');if(r.err){z.innerHTML=`<div class="err"><b>Réponse refusée, rien n’a changé</b><ul>${r.err.slice(0,8).map(e=>`<li>${esc(e)}</li>`).join('')}</ul><button class="gh" data-a="aifix">Copier ces erreurs pour l’IA</button></div>`;z.scrollIntoView({block:'nearest'});prop={err:r.err};return}prop={mon:b,...r};aiDiff(b,prop)},
+  aifix:async()=>{const t='Ta réponse n’a pas pu être lue. Corrige ces points et renvoie le bloc JSON complet :\n'+prop.err.map(e=>'- '+e).join('\n');try{await navigator.clipboard.writeText(t);toast('Erreurs copiées. Colle-les dans ton IA.')}catch(e){toast('Copie refusée par le navigateur.')}},
+  aiok:()=>{const{mon,ov}=prop,old=(S().sem||{})[mon];Coach.apply(mon,ov);answer='';prop=null;shut();tab='plan';sel=mon>today?mon:today;month=sel.slice(0,7);render();toast(`Semaine du ${sd(mon)} mise à jour.`,()=>old?Coach.apply(mon,old):Coach.drop(mon))},
+  aiview:b=>{const m=b.dataset.m;aiDiff(m,{ov:S().sem[m]},true)},
+  aidrop:b=>{const m=b.dataset.m,o=S().sem[m];Coach.drop(m);shut();render();toast('Programme de base rétabli.',()=>Coach.apply(m,o))},
   ask:async()=>{const p=await Native.ask();toast(p==='granted'?'Rappels activés.':'Refusé. Tu peux les autoriser dans les réglages Android de l’application.')},
   exact:()=>Native.askExact(),
   ntest:async()=>{await Native.test();toast('Rappel d’essai dans 10 secondes. Tu peux verrouiller le téléphone.')},
@@ -170,6 +222,7 @@ const ACT={
 };
 const shut2=()=>{if(sheet.open)shut()};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&ACT[b.dataset.a]){ACT[b.dataset.a](b);return}if(e.target===sheet){const r=sheet.getBoundingClientRect();if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right)shut()}});
+document.addEventListener('toggle',e=>{if(e.target.id==='aiprev'&&e.target.open)document.getElementById('aitxt').textContent=aiText()},true);
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,v=i=>document.getElementById(i).value,bad=m=>toast(m);
   if(f.id==='fkg'||f.id==='fkgs'){const n=val(v(f.id==='fkg'?'ikg':'skg'),30,300);if(!n)return bad('Entre un poids entre 30 et 300 kg.');weigh(f.dataset.d||today,n);shut2()}
   if(f.id==='fcm'){const n=val(v('icm'),40,200);if(!n)return bad('Entre une mesure entre 40 et 200 cm.');Store.set(s=>{s.tour=s.tour.filter(z=>z.d!==today);s.tour.push({d:today,v:n})});toast('Mesure enregistrée.')}
@@ -182,6 +235,7 @@ document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,v=i=>
       if('dips'in c)c.dips<5?s.prog.dips={lvl:0,reps:5,slow:0}:put('dips',c.dips,1);
       if('plank'in c)put('plank',c.plank,0)});shut();toast('Programme réglé à ton niveau.')}
   if(f.id==='fob'){const p={sexe:v('o-sexe'),age:val(v('o-age'),14,100),taille:val(v('o-taille'),120,230),poids:val(v('o-poids'),30,300),cible:val(v('o-cible'),30,300)};if(!p.age||!p.taille||!p.poids)return bad('Il me faut ton âge, ta taille et ton poids.');Store.set(s=>{s.p=p;if(!s.poids.length)s.poids=[{d:today,v:p.poids}]});shut()}
+  if(f.id==='fadd'){const d=v('ad'),m=v('at')&&toMin(v('at'));if(m===''||m==null)return bad('Choisis une heure.');const used=Store.day(d).add||{},id=Array.from({length:8},(_,i)=>'a'+i).find(i=>!used[i]);if(!id)return bad('Huit blocs ajoutés au maximum par jour.');if(new Date(+dt(d).setHours(0,m,0,0))<Date.now()-6e4)return bad('Cette heure est déjà passée.');Store.edit(d,D=>{(D.add=D.add||{})[id]={x:f.dataset.x,time:m}});shut();toast(`${EXO[f.dataset.x].n} ajouté à ${hm(m)}.`,()=>Store.edit(d,D=>{delete D.add[id]}))}
   if(f.id==='fimp'){try{const o=JSON.parse(v('imp'));if(!o.state||!o.state.p||!o.days||!Array.isArray(o.state.poids))throw 0;for(const d in o.days)if(/^\d{4}-\d\d-\d\d$/.test(d))Store.edit(d,D=>{for(const k in D)delete D[k];Object.assign(D,o.days[d]);D.done=D.done||{}});Store.set(s=>Object.assign(s,o.state));shut();toast('Sauvegarde restaurée.')}catch(_){return bad('Ce texte n’est pas une sauvegarde valide.')}}
   render()});
 document.addEventListener('change',e=>{const t=e.target;
@@ -199,6 +253,7 @@ document.addEventListener('change',e=>{const t=e.target;
 /* ---------- Android ---------- */
 function back(){if(sheet.open)shut();else if(Player.shown)Player.back();else if(tab!=='jour'){tab='jour';render()}else return false;return true}
 function notif(act,x){
+  if(x.recap){if(!Player.active){shut2();tab='plan';render();loop=1;aiSheet()}return}
   if(!x.d||Player.active)return;today=ymd();tab='jour';const ids=(x.ids||[x.id]).filter(i=>plan(x.d).some(s=>s.id===i&&!s.done));
   if(act==='later'){Store.edit(x.d,D=>{D.shift=D.shift||{};for(const i of ids)D.shift[i]=Math.min(1435,nowM()+30)});render();toast('Reporté de 30 minutes.');return}
   if(act==='done'){for(const i of ids){const s=plan(x.d).find(z=>z.id===i);if(i!=='kg')Store.edit(x.d,D=>{D.done[i]=s.type==='food'?{at:Date.now(),g:s.g}:{at:Date.now()}})}render();toast('C’est coché.');if(ids.includes('kg'))slotSheet(x.d,'kg');return}
@@ -217,7 +272,7 @@ const rm=matchMedia('(prefers-reduced-motion:reduce)');let lastT=0;
 const anim=n=>{requestAnimationFrame(anim);if(rm.matches||document.hidden||Player.active||n-lastT<33)return;lastT=n;
   document.querySelectorAll('svg.anim').forEach(el=>{const p=el.dataset.pose,e=Object.values(EXO).find(z=>z.pose===p||(z.poses||[]).includes(p)),s=n/1000;
     if(p==='rope'){const j=s*110/60,f=j%1;el.innerHTML=FIG.svg(p,Math.sin(f*Math.PI),f+.5)}
-    else if(e&&e.ph){const ph=[...e.ph,['',.6,e.ph[0][2],e.ph[0][2]]],one=ph.reduce((a,b)=>a+b[1],0);el.innerHTML=FIG.svg(p,Player.phaseAt(ph,one,s%one).t)}
+    else if(e&&e.ph){const ph=e.kind==='interval'?e.ph:[...e.ph,['',.6,e.ph[0][2],e.ph[0][2]]],one=ph.reduce((a,b)=>a+b[1],0);el.innerHTML=FIG.svg(p,Player.phaseAt(ph,one,s%one).t)}
     else el.innerHTML=FIG.svg(p,.5-.5*Math.cos(s*1.4))})};
 new ResizeObserver(()=>{if(tab==='prog')chart()}).observe(view);
 Store.onChange=k=>{if(k==='data'&&!sheet.open&&!Player.active&&!typing())render();else if(tab==='moi'&&!typing())render()};
