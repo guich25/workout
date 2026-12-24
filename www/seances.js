@@ -12,7 +12,8 @@ const Lieu={
 };
 const BANC=['declin','pistolc','pikeup','bulg'];
 // Un exercice est possible si le lieu a son matériel et s'il n'est pas exclu.
-function possible(x,d=ymd()){const e=EXO[x],q=Lieu.eq(d);return!(S().hors||[]).includes(x)&&!(e.need&&q[e.need]===false)&&!(e.kb&&q.kb===false)&&!(x==='rope'&&q.rope===false)&&!(BANC.includes(x)&&q.banc===false)}
+const orig=x=>EXO[x].base||x;
+function possible(x,d=ymd()){const e=EXO[x],q=Lieu.eq(d);return!e.off&&!(S().hors||[]).includes(x)&&!(e.need&&q[e.need]===false)&&!(e.kb&&q.kb===false)&&!(x==='rope'&&q.rope===false)&&!(BANC.includes(orig(x))&&q.banc===false)}
 // Remplaçant : la variante prévue, puis le même groupe et le même muscle, puis le même groupe, sinon la mobilité. Sans bruit de préférence.
 function real(x,d=ymd(),pris=[]){const vu=[];let y=x;while(y&&!vu.includes(y)){if(possible(y,d)&&!pris.includes(y))return y;vu.push(y);y=EXO[y].alt}
   const e=EXO[x],ok=z=>!EXO[z].avance&&EXO[z].kind!=='flow'&&possible(z,d)&&!pris.includes(z),K=Object.keys(EXO);
@@ -24,7 +25,7 @@ function real(x,d=ymd(),pris=[]){const vu=[];let y=x;while(y&&!vu.includes(y)){i
 const Adapte={
   de:d=>Store.day(d).ad||{},
   actif(d){const a=this.de(d);return!!(a.bruit||a.seul||a.place||(a.sans||[]).length||a.dif||a.tour)},
-  va(d,x){const a=this.de(d),e=EXO[x];return!(a.bruit&&e.bruit||a.seul&&(e.kb||e.need||x==='rope')||a.place&&PLACE.includes(x)||(a.sans||[]).includes(e.g))},
+  va(d,x){const a=this.de(d),e=EXO[x];return!(a.bruit&&e.bruit||a.seul&&(e.kb||e.need||x==='rope')||a.place&&PLACE.includes(orig(x))||(a.sans||[]).includes(e.g))},
   // Autre séance : un autre exercice du même groupe, dans l'ordre de la banque.
   autre(d,x){const t=this.de(d).tour||0,e=EXO[x];if(!t||e.kind==='flow')return x;const l=Object.keys(EXO).filter(y=>EXO[y].g===e.g&&EXO[y].kind!=='flow'&&!EXO[y].avance&&real(y,d)===y);return l.length?l[(Math.max(0,l.indexOf(x))+t)%l.length]:x},
   dose(d,r){const k=this.de(d).dif;if(!k)return r;if(r.on){const n=Math.max(3,r.sets+(k>0?2:-2));return{...r,sets:n,sec:n*(r.on+r.off)-r.off}}
@@ -57,7 +58,7 @@ const Figure={
   // Trois jours par semaine, l'étape prend la place d'un bloc du même groupe.
   poser(d,l){const c=this.courante();if(!c||d<(S().figD||'')||![0,2,4].includes(wd(d))||l.includes(c.x)||real(c.x,d)!==c.x)return l;
     const i=l.findIndex(x=>EXO[x].g===FIGURES[c.k].g),r=[...l];if(i>=0)r[i]=c.x;else if(r.length>1)r[r.length-1]=c.x;else r.push(c.x);return r},
-  texte([x,l,n]){const e=EXO[x];return`${e.n}${e.lvls.length>1?`, ${e.lvls[l].replace(/ \(.*/,'').toLowerCase()}`:''} : 3 × ${n}${e.kind==='hold'?' s':''}${e.side?' par côté':''}`},
+  texte([x,l,n]){const e=EXO[x];return`${e.n}${e.lvls.length>1&&e.lvls[l]!==e.n?`, ${e.lvls[l].replace(/ \(.*/,'').toLowerCase()}`:''} : 3 × ${n}${e.kind==='hold'?' s':''}${e.side?' par côté':''}`},
   // Choisir une figure règle le niveau de l'exercice de l'étape en cours.
   regler(){const c=this.courante();if(!c)return;const p=prog(c.x);if(p.lvl!==c.lvl)Store.set(s=>{s.prog[c.x]={lvl:c.lvl,reps:EXO[c.x].lo,slow:0}})},
 };
@@ -107,7 +108,7 @@ const Chrono=(()=>{
     // Chaque exercice compte dans le suivi des muscles et des totaux ; la corde et les intervalles sont notés en secondes.
     const T={};C.l.forEach((q,i)=>{const z=T[q.x]=T[q.x]||{sets:[],sec:0},u=C.sp[i]-(C.sp[i-1]||0);z.sec+=u;z.sets.push(EXO[q.x].kind==='interval'?Math.max(1,Math.round(u)):q.n)});
     const at=Date.now();Object.entries(T).forEach(([x,z],i)=>{saveWork(C.d,'x'+(at+i),x,z.sets,null,z.sec)});
-    Voix.dire(rec&&b?'Nouveau record !':'Terminé.');
+    Voix.dire(rec&&b?'Nouveau record !':ton('fin'));
     el.className='pl-end';el.innerHTML=`<header><button class="ib" data-c="close" aria-label="Fermer">${App.ico('x')}</button><div><strong>${App.esc(C.c.n)}</strong><span>${C.c.perso?'':VERSIONS[C.v][0]}</span></div><span class="ib"></span></header>
       <div class="stage">${FIG.tag(cours().x?rx(cours().x).pose:'reach',0)}</div><div class="read"><div class="big">${mmss(s)}</div><div class="cue">${!b?'Premier temps enregistré':rec?`Record battu de ${mmss(b.s-s)}`:`${mmss(s-b.s)} de plus que ton record`}</div><p class="tip">${C.c.t>1?'Tours : '+Array.from({length:C.c.t},(_,t)=>{const n=C.c.l.length;return mmss(C.sp[(t+1)*n-1]-(t?C.sp[t*n-1]:0))}).join(', ')+'.':''} Séance ajoutée à ta journée.</p></div><footer>${S().chauf===false?'':'<button class="ch2" data-c="calme">Retour au calme</button>'}<button class="go" data-c="close">Terminé</button></footer>`;FIG.stills()}
   function fermer(){Native.awake(false);Voix.taire();cancelAnimationFrame(raf);C=null;el.hidden=true;document.body.classList.remove('lock');App.render()}

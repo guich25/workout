@@ -22,7 +22,15 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/raccourcis" />
         </activity>
+
+        <service
+            android:name=".TrajetService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
 
         <receiver
             android:name=".RappelReceiver"
@@ -81,4 +89,15 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <!-- Demandée seulement si l'on active le décalage des rappels selon l'agenda -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <!-- Demandées seulement au départ d'une sortie mesurée par le GPS -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-feature
+        android:name="android.hardware.location.gps"
+        android:required="false" />
+    <!-- Demandée seulement si l'on active le compteur de pas -->
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
 </manifest>

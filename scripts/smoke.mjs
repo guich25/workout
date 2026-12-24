@@ -45,7 +45,7 @@ start(); await attach(); await sleep(2000); shot('1-profil');
 check('profil demandé au premier lancement', await js(`document.querySelector('#sheet').open`));
 await js(`(() => { for (const [k, v] of Object.entries({ age: 40, taille: 175, poids: 75, cible: 73 })) document.getElementById('o-' + k).value = v; document.querySelector('#fob').requestSubmit(); })()`);
 await sleep(1500); shot('2-accueil');
-await js('Store.set(s => { s.chauf = false; })');
+await js('Store.set(s => { s.chauf = false; })'); await sleep(7000); // le stockage de la WebView écrit sur le disque avec retard
 adb('shell', 'pm', 'grant', PKG, 'android.permission.POST_NOTIFICATIONS');
 adb('shell', 'appops', 'set', PKG, 'SCHEDULE_EXACT_ALARM', 'allow');
 adb('shell', 'am', 'force-stop', PKG); start(); await attach();
@@ -178,6 +178,37 @@ await js(`Player.open(ymd(), 'x1', 'pushup')`); await sleep(1000); await js(`doc
 for (let i = 0; i < 3; i++) { adb('emu', 'sensor', 'set', 'proximity', '0'); await sleep(700); adb('emu', 'sensor', 'set', 'proximity', '8'); await sleep(700); }
 check('pompes comptées', (await js('Capteur.n')) === 3, `${await js('Capteur.n')} pompes, ${await js('Capteur.vu')} mesures`);
 await js(`Player.back(); Player.back()`); await sleep(1500);
+
+// Sortie par GPS : positions simulées, écran éteint, puis application arrêtée en pleine sortie.
+for (const p of ['ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION', 'ACTIVITY_RECOGNITION']) adb('shell', 'pm', 'grant', PKG, 'android.permission.' + p);
+adb('shell', 'settings', 'put', 'secure', 'location_mode', '3');
+let pas0 = 0; const position = () => adb('emu', 'geo', 'fix', String(4.85 + pas0 * 4 / 77680), '45.75', '200', '10', '7.8');
+const courir = async n => { for (let i = 0; i < n; i++) { pas0++; const t = Date.now(); position(); await sleep(Math.max(0, 1000 - (Date.now() - t))); } };
+position(); const depart = await js(`Sortie.partir('course', 'libre', null)`); check('sortie démarrée', depart === '', depart);
+await courir(25); await js('1'); await sleep(1200); const d1 = await js('Sortie.etat.e.distance'); shot('27-sortie');
+check('distance mesurée', d1 > 60 && d1 < 115, `${Math.round(d1)} m pour 100 m, précision ${await js('Sortie.etat.e.precision')}`);
+check('notification de sortie', /Course/.test(adb('shell', 'dumpsys', 'notification', '--noredact').split('\n').filter(l => /android.title/.test(l)).join()));
+adb('shell', 'input', 'keyevent', '223'); await courir(25); adb('shell', 'input', 'keyevent', '224'); adb('shell', 'wm', 'dismiss-keyguard'); await sleep(2500);
+const d2 = await js('Native.TrajetP.etat({ depuis: 0 }).then(e => e.distance)'); check('mesure écran éteint', d2 - d1 > 60, `${Math.round(d2)} m`);
+adb('shell', 'am', 'force-stop', PKG); await sleep(3000); start(); await attach(); await until('sortie retrouvée', () => js('Sortie.on'));
+const repris = JSON.parse(await js('JSON.stringify({ en: Sortie.etat.e.en, vivante: Sortie.etat.e.vivante, d: Sortie.etat.e.distance })'));
+check('sortie retrouvée après un arrêt', repris.en === 'pause' && !repris.vivante && repris.d > d2 - 20, JSON.stringify(repris)); shot('28-sortie-interrompue');
+await js(`document.querySelector('[data-r=reprendre]').click()`); await sleep(2500); await courir(15); await sleep(1500);
+const d3 = await js('Sortie.etat.e.distance'); check('sortie reprise', d3 - repris.d > 25, `${Math.round(d3)} m`);
+await js(`document.querySelector('[data-r=pause]').click()`); await sleep(1500); await js(`document.querySelector('[data-r=fin]').click()`); await sleep(2500); shot('29-sortie-bilan');
+await js(`document.querySelector('[data-r=garder]').click()`); await sleep(1500);
+check('sortie enregistrée', await js('(Store.day(ymd()).act || []).length === 1 && !Sortie.cours'), await js('Activite.texte(Store.day(ymd()).act[0])'));
+check('positions effacées', (await js('Native.TrajetP.etat({ depuis: 0 }).then(e => e.en)')) === 'rien');
+
+// Compteur de pas : dépend de la version des services Google Play.
+console.log('pas', await js('Pas.activer().then(e => e || "actif")'), await js('JSON.stringify(Pas.etat)'));
+
+// Raccourcis de l'icône et respiration.
+const rac = adb('shell', 'dumpsys', 'shortcut'); check('raccourcis déclarés', ['eclair', 'eau', 'sortie', 'souffle'].every(i => rac.includes(`id=${i}`)));
+console.log(rac.split('\n').filter(l => /acte|rappel/.test(l)).slice(0, 4).join('\n'));
+const eau0 = await js('totals(ymd()).eau'); adb('shell', `am start -a android.intent.action.VIEW -n ${PKG}/.MainActivity --es acte eau --es rappel '{"id":0,"extra":{"raccourci":1}}'`); await sleep(2500);
+check('raccourci eau', (await js('totals(ymd()).eau')) === eau0 + 500);
+await js(`Souffle.open('calme', 3)`); await sleep(7000); shot('30-respiration'); await js('Souffle.back()'); await js(`document.querySelector('[data-t=jour]').click(); document.querySelector('.act2').scrollIntoView({ block: 'center' })`); await sleep(1500); shot('31-bouger');
 
 // Widget : ajout depuis l'application, puis action cochée sur l'écran d'accueil sans l'ouvrir.
 console.log('widget', await js('Native.R.widget({ ajouter: true }).then(r => JSON.stringify(r))')); await sleep(5000); shot('20-widget-ajout');

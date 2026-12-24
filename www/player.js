@@ -50,7 +50,7 @@ const Player=(()=>{
     else if(s.k==='hold')Voix.dire(s.flow?`${s.l}. ${s.tip||''}`:r.on?`${s.l} !`:`${n(s)}${cote(s)}. ${s.l}.`)}
   const parole=(k,t,suite)=>{if(P.dit!==k){P.dit=k;if(P.run)Voix.dire(t,suite)}};
   // Le compte se dit au début de chaque répétition ; les phases longues sont nommées sur les deux premières.
-  function compte(q){const r=P.r,p=r.ph[q.i],n=q.rep+1;if(q.i===0)Voix.dire(n===r.reps&&n>2?'Dernière':n<3&&r.one>=3?`${n}, ${p[0].toLowerCase()}`:String(n));else if(n<3&&p[1]>=1)Voix.dire(p[0].toLowerCase())}
+  function compte(q){const r=P.r,p=r.ph[q.i],n=q.rep+1;if(q.i===0)Voix.dire(n===r.reps&&n>2?ton('der'):n<3&&r.one>=3?`${n}, ${p[0].toLowerCase()}`:String(n));else if(n<3&&p[1]>=1)Voix.dire(p[0].toLowerCase())}
   function loop(){cancelAnimationFrame(raf);const f=()=>{if(!P||P.end)return;const n=performance.now(),dt=Math.min(1.5,(n-P.last)/1000);P.last=n;
       if(P.run){P.el+=cur().k==='rest'?Math.max(dt,0):dt;P.spent+=dt;FIG.pace(dt);if(P.el>=cur().dur){go(P.i+1,true);if(!P||P.end)return}}
       if(P.run)Musique.suit(P.i+'/'+P.t0,P.el,cur(),P.r);paint();raf=requestAnimationFrame(f)};P.last=performance.now();raf=requestAnimationFrame(f)}
@@ -74,7 +74,7 @@ const Player=(()=>{
       else{const n=Math.floor(q.f*r.ph[q.i][1]+.02);if(n>P.sec){P.sec=n;if(P.run&&q.f<.93)beep(400,28,.07)}}
       el.querySelectorAll('.tempo i').forEach((n,i)=>{n.classList.toggle('on',i===q.i);n.firstChild.style.width=(i<q.i?100:i===q.i?q.f*100:0)+'%'});arc.style.strokeDashoffset=100-100*P.el/s.dur}
     else{const c=Math.ceil(left);txt=c>=60?`${Math.floor(c/60)}:${pad(c%60)}`:c+'<small>s</small>';arc.style.strokeDashoffset=100*(1-left/s.dur);
-      if(s.dur>=20&&left<=10.5&&left>9)parole(P.i+'f',s.k==='rest'?`Dix secondes. ${r.on?'Tour':'Série'} ${(P.st.slice(P.i+1).find(z=>z.set!=null)||{set:0}).set+1} sur ${r.sets}.`:'Encore dix secondes.');
+      if(s.dur>=20&&left<=10.5&&left>9)parole(P.i+'f',s.k==='rest'?`Dix secondes. ${r.on?'Tour':'Série'} ${(P.st.slice(P.i+1).find(z=>z.set!=null)||{set:0}).set+1} sur ${r.sets}.`:ton('dix'));
       else if((s.k==='hold'&&!s.flow&&s.dur>=20||s.k==='rest'&&s.dur>=40)&&P.el>s.dur*.4&&P.el<s.dur*.4+1.5)parole(P.i+'m',r.e.cue[(s.set??P.i)%r.e.cue.length]+'.');
       if(s.jump){q=sample(r,P.el,{set:s.set});const key=q.rep*9+(q.i||0);if(key!==P.tick){P.tick=key;if(P.run)beep(c<=3?880:q.i?520:r.e.ph?660:560,40,.1);if(q.ph)document.getElementById('cue').textContent=q.ph}}
       else{q=sample(r,P.el,{pose:s.pose,fixe:s.k!=='hold',flow:s.flow});if(c!==P.tick){P.tick=c;if(P.run&&c<=3&&c>0)beep(520,70)}}}
@@ -84,7 +84,7 @@ const Player=(()=>{
     const c=el.querySelector('.pf');if(c&&(P.run||!c.dataset.ok||FIG.view[s.pose])){const m=typeof P3==='undefined'?0:P3[s.pose]||0,sd=s.sd||(s.flow&&/côté/.test(s.l)?s.l:''),dur=s.k==='work'||s.k==='hold',o=FIG.live(s.pose,q,{e:dur&&!s.flow?P.el/s.dur:0,fx:dur?1:.35}),u=el.querySelector('.mu');
       if(o.w&&u){const n=FIG.mus(o.w);if(u.textContent!==n)u.textContent=n}FIG.draw(c,s.pose,q.t,{...o,pad:.84,up:.02,mir:sd?sd.includes('gauche')!==!!m.gauche:!!m.alt&&q.rep%2===1});c.dataset.ok=1}}
   function finish(){
-    P.end=true;P.run=false;Musique.stop();const r=P.r,e=r.e;beep(880,250);buzz([120,80,240]);Voix.dire(P.o.suite&&P.o.suite.length?'Bloc terminé. Dis-moi comment c’était, puis on enchaîne.':'Terminé. Comment c’était ?');
+    P.end=true;P.run=false;Musique.stop();const r=P.r,e=r.e;beep(880,250);buzz([120,80,240]);Voix.dire(P.o.suite&&P.o.suite.length?`${ton('bloc')} Dis-moi comment c’était, puis on enchaîne.`:`${ton('fin')} Comment c’était ?`);
     Capteur.fermer();const tot=P.log.reduce((a,b)=>a+b,0),u=r.on||e.kind==='hold'||e.kind==='flow'?'secondes'+(r.side>1?' par côté':''):'répétitions'+(r.side>1?' par côté':'');
     el.className='pl-end';
     el.innerHTML=`<header><button class="ib" data-p="close" aria-label="Quitter sans enregistrer">${ico('x')}</button><div><strong>${e.n}</strong><span>Terminé en ${mins(P.spent)} min</span></div><span class="ib"></span></header>
@@ -116,5 +116,5 @@ const Player=(()=>{
   document.addEventListener('visibilitychange',()=>{if(!P||P.end)return;if(document.hidden)P.away=Date.now(),Musique.stop();
     else{const s=cur(),g=(Date.now()-(P.away||Date.now()))/1000;P.last=performance.now();if(s.k==='rest')P.el=Math.min(s.dur-.01,P.el+g);else if(g>2){P.run=false;draw()}}});
   document.addEventListener('keydown',e=>{if(!P)return;if(e.key==='Escape')el.querySelector('[data-p=close]').click();if(e.key==='ArrowRight')el.querySelector('[data-p=next]')?.click()});
-  return{open,steps,phaseAt,sample,bip:beep,get active(){return Chrono.on?{chrono:1}:P&&!P.end?{d:P.d,id:P.id,x:P.x,i:P.i,log:P.log,spent:P.spent}:null},back(){if(Chrono.on)Chrono.back();else el.querySelector('[data-p=close]')?.click()},get shown(){return!!P||Chrono.on},_skip(n){if(P)P.el=n}};
+  return{open,steps,phaseAt,sample,bip:beep,get active(){return Chrono.on||Sortie.on||Souffle.on?{chrono:1}:P&&!P.end?{d:P.d,id:P.id,x:P.x,i:P.i,log:P.log,spent:P.spent}:null},back(){if(Chrono.on)Chrono.back();else if(Sortie.on)Sortie.back();else if(Souffle.on)Souffle.back();else el.querySelector('[data-p=close]')?.click()},get shown(){return!!P||Chrono.on||Sortie.on||Souffle.on},_skip(n){if(P)P.el=n}};
 })();

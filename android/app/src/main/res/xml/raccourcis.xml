@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="eclair"
+        android:enabled="true"
+        android:icon="@drawable/rac_eclair"
+        android:shortcutShortLabel="@string/rac_eclair">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.guich25.workout"
+            android:targetClass="com.guich25.workout.MainActivity">
+            <extra
+                android:name="acte"
+                android:value="eclair" />
+            <extra
+                android:name="rappel"
+                android:value="@string/rac_vide" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="eau"
+        android:enabled="true"
+        android:icon="@drawable/rac_eau"
+        android:shortcutShortLabel="@string/rac_eau">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.guich25.workout"
+            android:targetClass="com.guich25.workout.MainActivity">
+            <extra
+                android:name="acte"
+                android:value="eau" />
+            <extra
+                android:name="rappel"
+                android:value="@string/rac_vide" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="sortie"
+        android:enabled="true"
+        android:icon="@drawable/rac_sortie"
+        android:shortcutShortLabel="@string/rac_sortie">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.guich25.workout"
+            android:targetClass="com.guich25.workout.MainActivity">
+            <extra
+                android:name="acte"
+                android:value="sortie" />
+            <extra
+                android:name="rappel"
+                android:value="@string/rac_vide" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="souffle"
+        android:enabled="true"
+        android:icon="@drawable/rac_souffle"
+        android:shortcutShortLabel="@string/rac_souffle">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.guich25.workout"
+            android:targetClass="com.guich25.workout.MainActivity">
+            <extra
+                android:name="acte"
+                android:value="souffle" />
+            <extra
+                android:name="rappel"
+                android:value="@string/rac_vide" />
+        </intent>
+    </shortcut>
+</shortcuts>

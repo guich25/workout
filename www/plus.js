@@ -8,7 +8,7 @@ const GENE=Object.fromEntries(Object.entries({
   dos:'swing goblet rdl row press thruster halo superman twist legraise knee bicycle inch burpee march jsquat',
   genou:'rope swing goblet lunge bulg jsquat thruster wallsit burpee jack high climb inch',
   cheville:'rope jack burpee jsquat high calf lunge bulg climb march inch'}).map(([k,v])=>[k,v.split(' ')]));
-const gene=(d,x)=>(Store.day(d).mal||[]).find(z=>GENE[z]&&GENE[z].includes(x));
+const gene=(d,x)=>(Store.day(d).mal||[]).find(z=>GENE[z]&&GENE[z].includes(orig(x)));
 // Remplace un exercice gênant par un autre du même groupe musculaire, sinon par un exercice au sol, sinon par la mobilité. Renvoie null, bloc retiré, quand elle est déjà au programme.
 function menage(d,x,pris=[]){if(!gene(d,x)&&Adapte.va(d,x))return x;const e=EXO[x],ok=y=>real(y,d)===y&&!EXO[y].avance&&!gene(d,y)&&Adapte.va(d,y)&&!pris.includes(y)&&!EXO[y].bruit;
   return Object.keys(EXO).filter(y=>e.mus&&EXO[y].mus===e.mus).find(ok)||['deadbug','bridge','plank','goblet'].find(ok)||(pris.includes('mob')||!Adapte.va(d,'mob')?null:'mob')}

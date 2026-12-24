@@ -10,4 +10,9 @@
     <string name="widget_plus">Dans 30 min</string>
     <string name="widget_go">Commencer</string>
     <string name="widget_vide">Ouvre l’application pour préparer ta journée.</string>
+    <string name="rac_eclair">Séance courte</string>
+    <string name="rac_eau">Boire 500 ml</string>
+    <string name="rac_sortie">Courir ou marcher</string>
+    <string name="rac_souffle">Respirer</string>
+    <string name="rac_vide" translatable="false">{\"id\":0,\"extra\":{\"raccourci\":1}}</string>
 </resources>
