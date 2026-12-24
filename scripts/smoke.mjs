@@ -26,6 +26,12 @@ const js = async expression => {
 // Écran système : texte affiché et touche sur un élément par son libellé.
 const ecran = () => { adb('shell', 'uiautomator', 'dump', '/sdcard/u.xml'); return adb('shell', 'cat', '/sdcard/u.xml'); };
 const toucher = re => { const m = [...ecran().matchAll(/<node [^>]*?text="([^"]*)"[^>]*?content-desc="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/g)].find(n => re.test(n[1]) || re.test(n[2])); if (!m) return false; adb('shell', 'input', 'tap', String((+m[3] + +m[5]) >> 1), String((+m[4] + +m[6]) >> 1)); return true; };
+// Vrai toucher sur un élément de la page : la WebView commence sous la barre d'état.
+const viser = async sel => {
+  const r = await js(`(() => { const b = document.querySelector('${sel}').getBoundingClientRect(), k = devicePixelRatio; return { x: (b.x + b.width / 2) * k, y: (b.y + b.height / 2) * k }; })()`);
+  const m = ecran().match(/class="android\.webkit\.WebView"[^>]*?bounds="\[(\d+),(\d+)\]/), x = Math.round(r.x + (m ? +m[1] : 0)), y = Math.round(r.y + (m ? +m[2] : 0));
+  adb('shell', 'input', 'tap', String(x), String(y)); return `${x},${y} ${m ? 'WebView à ' + m[2] : 'WebView non trouvée'}`;
+};
 const alarmes = () => adb('shell', 'dumpsys', 'alarm').split('\n').filter(l => /^\s*(RTC_WAKEUP|RTC) #?\d*.*com\.guich25\.workout/.test(l)).length;
 const devant = () => new RegExp(PKG).test(adb('shell', 'dumpsys', 'window').split('\n').find(l => /mCurrentFocus/.test(l)) || '');
 const start = () => adb('shell', 'am', 'start', '-W', '-n', `${PKG}/.MainActivity`);
@@ -39,6 +45,7 @@ start(); await attach(); await sleep(2000); shot('1-profil');
 check('profil demandé au premier lancement', await js(`document.querySelector('#sheet').open`));
 await js(`(() => { for (const [k, v] of Object.entries({ age: 40, taille: 175, poids: 75, cible: 73 })) document.getElementById('o-' + k).value = v; document.querySelector('#fob').requestSubmit(); })()`);
 await sleep(1500); shot('2-accueil');
+await js('Store.set(s => { s.chauf = false; })');
 adb('shell', 'pm', 'grant', PKG, 'android.permission.POST_NOTIFICATIONS');
 adb('shell', 'appops', 'set', PKG, 'SCHEDULE_EXACT_ALARM', 'allow');
 adb('shell', 'am', 'force-stop', PKG); start(); await attach();
@@ -117,7 +124,7 @@ await sleep(3000); check('photo gardée sur le téléphone', (await js('window._
 await js(`document.querySelector('[data-t=prog]').click()`); await sleep(2500);
 await js(`document.querySelector('[data-a=phadd]').scrollIntoView({ block: 'center' })`);
 await js(`window.__cl = []; document.addEventListener('click', e => window.__cl.push(e.target.textContent.slice(0, 30)), true)`); adb('logcat', '-c');
-await sleep(1500); const vise = toucher(/^prendre une photo$/i); await sleep(8000); shot('17-appareil-photo');
+await sleep(1500); const vise = await viser('[data-a=phadd]'); await sleep(8000); shot('17-appareil-photo');
 console.log('touché', vise, await js('JSON.stringify(window.__cl)')); console.log(adb('logcat', '-d').split('\n').filter(l => /FileChooser|Capacitor|IMAGE_CAPTURE|START u0|FATAL|AndroidRuntime/.test(l)).slice(-15).join('\n'));
 check('appareil photo ouvert', !devant(), adb('shell', 'dumpsys', 'window').split('\n').find(l => /mCurrentFocus/.test(l)));
 adb('shell', 'input', 'keyevent', '4'); await sleep(2000);
@@ -126,6 +133,16 @@ adb('shell', 'input', 'keyevent', '4'); await sleep(2000);
 await js(`Store.set(s => { s.mus = true; s.voix = false; }); window.__n = 0; { const j = Musique.joue; Musique.joue = function () { window.__n++; return j.apply(this, arguments); }; } Player.open(ymd(), 'x1', 'pushup')`);
 await sleep(8000); check('musique jouée', (await js('window.__n')) > 5 && !(await js('Musique.err')), `${await js('window.__n')} temps, ${await js('Musique.ac && Musique.ac.state')}`);
 await js(`document.querySelector('[data-p=close]').click(); document.querySelector('[data-p=close]').click(); Store.set(s => { s.mus = false; s.defi = null; })`);
+
+// Échauffement, séance contre la montre, journée adaptée.
+await js(`for (const d in Store.days) Store.edit(d, D => { D.done = {}; }); Store.set(s => { s.chauf = true; }); Player.open(ymd(), 'x1', 'goblet')`); await sleep(6000); shot('23-echauffement');
+check('échauffement avant la séance', await js(`/Échauffement/.test(document.querySelector('#player header').textContent)`));
+await js(`Player.back(); Player.back(); Store.set(s => { s.chauf = false; }); Chrono.open('silence', 0)`); await sleep(1000); await js(`document.querySelector('[data-c=next]').click()`); await sleep(5000); shot('24-chrono');
+for (let i = 0; i < 16; i++) { await js(`document.querySelector('[data-c=next]').click()`); await sleep(300); }
+check('temps enregistré', (await js('S().chrono.length')) === 1, await js('JSON.stringify(S().chrono[0])')); await sleep(1500); shot('25-temps'); await js('Chrono.back()');
+await js(`Store.edit(ymd(), D => { D.type = 'tele'; D.ad = { bruit: 1, seul: 1 }; }); App.render()`);
+check('journée adaptée', await js(`plan(ymd()).filter(s => s.type === 'work').every(s => !EXO[s.x].bruit && !EXO[s.x].kb && !EXO[s.x].need)`), await js(`plan(ymd()).filter(s => s.type === 'work').map(s => s.t).join(', ')`));
+await js(`document.querySelector('[data-t=plan]').click(); document.querySelector('[data-a=fig][data-k=poirier]').click()`); await sleep(5000); shot('26-figure'); await js(`document.querySelector('#sheet').close(); Store.edit(ymd(), D => { delete D.ad; delete D.type; })`);
 
 // Open Food Facts : un vrai produit, un numéro absent, puis le lecteur de codes-barres.
 const produit = await js(`Produit.chercher('3017624010701').then(o => JSON.stringify(o), e => 'erreur ' + (e.code || e.message))`);
@@ -167,14 +184,14 @@ console.log('widget', await js('Native.R.widget({ ajouter: true }).then(r => JSO
 console.log('ajout', await until('bouton Ajouter', () => toucher(/^(add automatically|add to home screen|ajouter( automatiquement| à l.écran d.accueil)?)$/i), 8).catch(() => false));
 await sleep(4000); const poses = await js('Native.R.widget({}).then(r => r.nombre)').catch(() => 0);
 check('widget posé', poses === 1, String(poses));
-await js(`Native.R.programmer({ liste: [], jour: [{ id: 4343, titre: 'Boire un essai', corps: 'Bouteille 1', actes: ['done', 'later'], extra: { d: addD(ymd(), 1), id: 'w2', ids: ['w2'] }, at: Date.now() + 6e5 }, { id: 4344, titre: 'Action suivante', corps: 'Essai', actes: ['go', 'later'], extra: { d: addD(ymd(), 1), id: 'b0', ids: ['b0'] }, at: Date.now() + 9e5 }] })`);
+await js(`Native.sync = async () => {}; Native.R.programmer({ liste: [], jour: [{ id: 4343, titre: 'Boire un essai', corps: 'Bouteille 1', actes: ['done', 'later'], extra: { d: addD(ymd(), 1), id: 'w2', ids: ['w2'] }, at: Date.now() + 6e5 }, { id: 4344, titre: 'Action suivante', corps: 'Essai', actes: ['go', 'later'], extra: { d: addD(ymd(), 1), id: 'b0', ids: ['b0'] }, at: Date.now() + 9e5 }] })`);
 adb('shell', 'input', 'keyevent', '3'); await sleep(3000);
 for (let i = 0; i < 3 && !/Boire un essai/.test(ecran()); i++) { adb('shell', 'input', 'swipe', '900', '1200', '150', '1200', '250'); await sleep(1500); }
 shot('21-widget'); check('widget affiché', /Boire un essai/.test(ecran()));
 console.log('coché', toucher(/est fait/i)); await sleep(2500); shot('22-widget-apres');
 check('widget passé à la suite', /Action suivante/.test(ecran())); check('application restée derrière', !devant());
 start(); await sleep(3500); check('action du widget reprise', await js(`!!Store.day(addD(ymd(), 1)).done.w2`));
-await js('Native.sync()'); await sleep(2000);
+adb('shell', 'am', 'force-stop', PKG); start(); await attach(); await sleep(3000);
 
 // Mise à jour de l'application : les rappels sont reprogrammés sans l'ouvrir.
 adb('shell', 'input', 'keyevent', '3'); await sleep(1500); const coupees = alarmes();

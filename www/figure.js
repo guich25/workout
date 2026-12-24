@@ -99,6 +99,8 @@ const FIG={
   tag(name,t,cls=''){if(FIG.d3&&Corps.has(name))return `<canvas class="fig c3 ${cls}" data-pose="${name}" data-t="${t}" aria-hidden="true"></canvas>`;return `<svg class="fig ${cls}" viewBox="${FIG.boxOf(name)}" data-pose="${name}" aria-hidden="true">${FIG.svg(name,t)}</svg>`},
 };
 POSE.closep=POSE.pushup;POSE.pullupS=POSE.pullup;
+// Sans 3D, un geste proche sert d'illustration.
+for(const[k,v]of Object.entries({squat:'jsquat',penche:'rdl',ouvre:'reach',isch:'inch',quad:'calf',fente:'lunge',genoux:'bridge',triceps:'reach',declin:'pushup',archer:'pushup',pistolc:'bulg',pistol:'bulg',pikeup:'pike',atr:'pike',lsitg:'knee',lsit:'knee'}))POSE[k]=POSE[k]||POSE[v];
 // Un doigt posé sur la démonstration la fait tourner.
 {let g=null;document.addEventListener('pointerdown',e=>{const c=e.target.closest&&e.target.closest('canvas.c3.anim,canvas.c3.pf');if(!c||c.closest('button'))return;const n=c.dataset.vue||c.dataset.pose;g={n,x:e.clientX,az:(FIG.view[n]||{az:P3[n].az??38}).az};c.setPointerCapture(e.pointerId)});
 document.addEventListener('pointermove',e=>{if(g)FIG.view[g.n]={az:g.az-(e.clientX-g.x)*.6}});for(const k of['pointerup','pointercancel'])document.addEventListener(k,()=>{g=null})}

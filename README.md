@@ -37,6 +37,7 @@ L'APK `release` sort non signé. Pour qu'une mise à jour s'installe sans perdre
 | `www/previ.js` | Prévisions de poids, de répétitions et d'endurance |
 | `www/suivi.js` | Récupération par muscle, défis, photos, musique |
 | `www/mobile.js` | Agenda, code-barres, comptage par les capteurs |
+| `www/seances.js` | Journée adaptée, lieux, exclusions, parcours, figures, séances créées et contre la montre |
 | `www/player.js` | Séance guidée : rythme, séries, répétitions, repos |
 | `www/poses.js` | Images clés et muscles de chaque démonstration 3D |
 | `www/erreurs.js` | L'erreur la plus fréquente de chaque exercice, en 3D |
@@ -77,6 +78,16 @@ La carte de récupération est une estimation d'après le temps passé, les sér
 `FichierPlugin.java` écrit la sauvegarde dans un fichier que l'on choisit une fois, puis le tient à jour. Le fichier contient des données de santé : il ne va pas dans le dépôt.
 
 La voix est celle du téléphone. Sans voix française installée, l'application garde les bips.
+
+## Séances
+
+- **Remplacements** : `real()` choisit un exercice possible selon le lieu du jour (`Lieu`), le matériel et les exclusions. `Adapte` ne change que la journée en cours.
+- **Échauffement** : trois gestes de 30 s (`CHAUFFE`) si aucun bloc n'a été fait depuis 90 minutes. Il se désactive dans Profil.
+- **Parcours** (`PARCOURS`) : autre répartition des blocs, à partir de la date du choix. Les jours passés ne changent pas.
+- **Figures** (`FIGURES`) : une étape est validée par trois séries propres. Les exercices marqués `avance` ne sont jamais proposés au hasard.
+- **Contre la montre** (`CIRCUITS`, `Chrono`) : quantités fixes, meilleur temps gardé dans `state.chrono`.
+
+Les répartitions, seuils et gestes d'échauffement sont des choix de l'application, pas des résultats d'étude.
 
 ## Fonctions propres au téléphone
 

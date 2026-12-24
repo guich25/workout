@@ -101,11 +101,52 @@ Object.assign(EXO,{
     cue:['Écarte les pieds pour rester stable','Touche l’épaule opposée, puis change de main','Le bassin ne bouge pas'],err:'Se balancer d’un côté à l’autre.'},
   march:{n:'Marche valise sur place',g:'abdos',mus:'abd',kind:'hold',pose:'march',kb:1,sets:2,lo:20,hi:60,start:30,rest:60,side:1,lvls:['Kettlebell d’une main'],
     cue:['Kettlebell d’un seul côté, bras tendu','Reste droit, sans pencher','Lève les genoux lentement'],err:'Se laisser tirer par la charge.'},
+  // Étapes vers une figure : jamais proposées au hasard (avance)
+  declin:{n:'Pompes pieds surélevés',g:'poussee',mus:'pec',kind:'reps',pose:'declin',avance:1,sets:3,lo:5,hi:20,start:6,rest:90,ecc:0,lvls:['Pieds sur une chaise'],ph:[['Descends',2,0,1],['Pousse',1,1,0]],
+    cue:['Chaise stable, calée contre un mur','Corps droit de la tête aux pieds','Coudes à 45 degrés du buste'],err:'Laisser le bassin tomber.'},
+  archer:{n:'Pompes archer',g:'poussee',mus:'pec',kind:'reps',pose:'archer',avance:1,sets:3,lo:4,hi:16,start:4,rest:120,ecc:0,lvls:['Un côté, puis l’autre'],ph:[['Descends d’un côté',2,0,1],['Pousse',1,1,0]],
+    cue:['Mains très écartées','Descends vers une main, l’autre bras reste presque tendu','Change de côté à chaque répétition'],err:'Tourner le bassin pour s’aider.'},
+  pistolc:{n:'Squat sur une jambe, avec chaise',g:'jambes',mus:'jam',kind:'reps',pose:'pistolc',avance:1,side:1,sets:3,lo:4,hi:12,start:4,rest:90,ecc:0,lvls:['Jusqu’à la chaise'],ph:[['Descends',3,0,1],['Remonte',1.5,1,0]],
+    cue:['Chaise stable derrière toi','Effleure l’assise sans t’asseoir','Genou dans l’axe du pied'],err:'Se laisser tomber sur la chaise.'},
+  pistol:{n:'Pistol squat',g:'jambes',mus:'jam',kind:'reps',pose:'pistol',avance:1,side:1,sets:3,lo:2,hi:10,start:2,rest:120,ecc:0,lvls:['Sans appui'],ph:[['Descends',3,0,1],['Remonte',1.5,1,0]],
+    cue:['Bras devant pour l’équilibre','Talon au sol jusqu’en bas','L’autre jambe reste tendue devant'],err:'Décoller le talon ou laisser rentrer le genou.'},
+  pikeup:{n:'Pompes piquées, pieds surélevés',g:'poussee',mus:'epa',kind:'reps',pose:'pikeup',avance:1,sets:3,lo:3,hi:12,start:4,rest:120,ecc:0,lvls:['Pieds sur une chaise'],ph:[['Descends',2,0,1],['Pousse',1,1,0]],
+    cue:['Chaise stable, calée contre un mur','Bassin au-dessus des épaules','Le crâne descend devant les mains'],err:'Poser la tête au sol pour se reposer.'},
+  atr:{n:'Équilibre sur les mains au mur',g:'poussee',mus:'epa',kind:'hold',pose:'atr',avance:1,sets:3,lo:10,hi:60,start:10,rest:120,lvls:['Ventre vers le mur'],
+    cue:['Dégage l’espace autour de toi','Monte en marchant avec les pieds sur le mur','Pousse le sol, côtes rentrées'],err:'Creuser le bas du dos. Redescends avant d’être épuisé.'},
+  lsitg:{n:'Tenue genoux groupés',g:'abdos',mus:'abd',kind:'hold',pose:'lsitg',need:'armrest',alt:'legraise',avance:1,sets:3,lo:10,hi:40,start:10,rest:75,lvls:['Genoux à hauteur des hanches'],
+    cue:['Avant-bras à plat, épaules basses','Genoux à hauteur des hanches','Respire sans relâcher'],err:'Se balancer.'},
+  lsit:{n:'Tenue en équerre',g:'abdos',mus:'abd',kind:'hold',pose:'lsit',need:'armrest',alt:'legraise',avance:1,sets:3,lo:5,hi:30,start:5,rest:90,lvls:['Jambes tendues'],
+    cue:['Jambes tendues à l’horizontale','Épaules basses, dos contre l’appui','Pointe les pieds'],err:'Laisser descendre les jambes.'},
+  calme:{n:'Retour au calme',g:'mob',kind:'flow',pose:'genoux',lvls:['Cinq mouvements'],flow:[['Avant de cuisse, côté gauche','quad',25,'Genoux serrés, une main sur un appui'],['Avant de cuisse, côté droit','quad',25,'Genoux serrés, une main sur un appui'],['Arrière de cuisse, côté gauche','isch',25,'Dos long, sans forcer'],['Arrière de cuisse, côté droit','isch',25,'Dos long, sans forcer'],['Posture de l’enfant','child',40,'Expire longtemps, relâche le dos']],
+    cue:['Reste dans une tension supportable','Respire lentement par le nez'],err:'Donner des à-coups.'},
+  etbas:{n:'Étirements des jambes',g:'mob',kind:'flow',pose:'isch',lvls:['Neuf mouvements'],flow:[['Mollet, côté gauche','fente',35,'Talon arrière au sol, jambe tendue'],['Mollet, côté droit','fente',35,'Talon arrière au sol, jambe tendue'],['Arrière de cuisse, côté gauche','isch',40,'Dos long, pointe du pied vers toi'],['Arrière de cuisse, côté droit','isch',40,'Dos long, pointe du pied vers toi'],['Avant de cuisse, côté gauche','quad',40,'Genoux serrés, bassin droit'],['Avant de cuisse, côté droit','quad',40,'Genoux serrés, bassin droit'],['Fente basse, côté gauche','hipflex',45,'Avance le bassin, fessier serré'],['Fente basse, côté droit','hipflex',45,'Avance le bassin, fessier serré'],['Genoux sur la poitrine','genoux',45,'Relâche le bas du dos']],
+    cue:['Tension supportable, jamais de douleur','Respire lentement'],err:'Donner des à-coups.'},
+  ethaut:{n:'Étirements du haut du corps',g:'mob',kind:'flow',pose:'triceps',lvls:['Six mouvements'],flow:[['Ouvre la poitrine','ouvre',40,'Serre les omoplates, puis relâche'],['Triceps, côté gauche','triceps',35,'Tire doucement le coude'],['Triceps, côté droit','triceps',35,'Tire doucement le coude'],['Bras au plafond','reach',40,'Grandis-toi, puis relâche'],['Chat-vache','catcow',45,'Alterne dos rond et dos creux'],['Posture de l’enfant','child',50,'Relâche le dos, respire lentement']],
+    cue:['Épaules basses','Respire lentement'],err:'Forcer sur une épaule douloureuse.'},
+  etbur:{n:'Pause au bureau',g:'mob',kind:'flow',pose:'ouvre',lvls:['Six mouvements debout'],flow:[['Bras au plafond','reach',25,'Grandis-toi, puis relâche'],['Ouvre la poitrine','ouvre',30,'Serre les omoplates'],['Triceps, côté gauche','triceps',20,'Tire doucement le coude'],['Triceps, côté droit','triceps',20,'Tire doucement le coude'],['Penche-toi, dos plat','penche',30,'Bassin en arrière, dos long'],['Squats sans charge','squat',30,'Lentement, talons au sol',3]],
+    cue:['Sans tapis, en chaussures','Lentement'],err:'Aller trop vite.'},
 });
 const GRP={cardio:'Cardio',jambes:'Jambes',poussee:'Poussée',tirage:'Dos et tirage',abdos:'Abdos',complet:'Corps entier',mob:'Mobilité'};
 for(const[g,l]of Object.entries({cardio:'rope',jambes:'goblet lunge rdl swing',poussee:'pushup dips press',tirage:'pullup row',abdos:'knee deadbug plank',mob:'mob'}))for(const x of l.split(' '))EXO[x].g=g;
 EXO.rope.bruit=1;
 
+// Échauffements : trois gestes sans charge de 30 s. Le choix des gestes est celui de l'application, pas d'une étude.
+const CHAUFFE={
+  bas:[['Montées sur pointes','calf',30,'Monte haut, redescends lentement',2],['Squats sans charge','squat',30,'De plus en plus bas',3],['Penche-toi, dos plat','penche',30,'Bassin en arrière, dos long',3]],
+  haut:[['Ouvre la poitrine','ouvre',30,'Grands gestes, sans à-coup',3],['Chat-vache','catcow',30,'Alterne dos rond et dos creux',4],['Pompes sur les genoux','pushupK',30,'Lentes, sans chercher la fatigue',3]],
+  dos:[['Bras au plafond','reach',30,'Grandis-toi, puis relâche',3],['Ouvre la poitrine','ouvre',30,'Serre les omoplates',3],['Penche-toi, dos plat','penche',30,'Bassin en arrière, dos long',3]],
+  tronc:[['Chat-vache','catcow',30,'Alterne dos rond et dos creux',4],['Penche-toi, dos plat','penche',30,'Bassin en arrière, dos long',3],['Squats sans charge','squat',30,'Lentement, dos droit',3]]};
+const CHAUFFE_G={cardio:'bas',jambes:'bas',complet:'bas',poussee:'haut',tirage:'dos',abdos:'tronc'};
+
+// Parcours : la même progression en 12 semaines, avec une répartition différente. Ces répartitions sont un choix, sans promesse de résultat.
+const PARCOURS={
+  equilibre:{n:'Équilibre',d:'Force, souffle et mobilité à parts proches. C’est ton programme de départ.'},
+  muscle:{n:'Muscle d’abord',d:'Au moins quatre blocs de force par journée de télétravail, un peu de corde.',w:[['pushup','goblet','pullup','press','plank'],['rope','rdl','row','dips','knee'],['pullup','lunge','pushup','goblet','mob'],['rope','swing','press','row','legraise'],['dips','goblet','pullup','rdl','plank'],['rope','mob'],['mob']]},
+  souffle:{n:'Souffle et dépense',d:'Deux blocs qui font monter le souffle par journée de télétravail. La force reste présente pour garder du muscle.',w:[['rope','pushup','swing','goblet','plank'],['climb','pullup','rope','row','mob'],['rope','lunge','jack','dips','knee'],['swing','pullup','rope','goblet','bicycle'],['rope','pushup','burpee','rdl','mob'],['rope','mob'],['mob']]},
+  tronc:{n:'Abdos et dos',d:'Un bloc d’abdos et un bloc de dos presque chaque jour.',w:[['rope','row','plank','goblet','superman'],['pullup','side','pushup','deadbug','mob'],['swing','row','knee','lunge','bear'],['rope','pullup','tap','dips','legraise'],['rdl','row','plank','pushup','mob'],['rope','mob'],['mob']]},
+  doux:{n:'Reprise en douceur',d:'Trois blocs par jour, sans saut. Pour revenir après une coupure.',w:[['goblet','pushup','mob'],['row','deadbug','etbas'],['bridge','press','mob'],['pullup','goblet','ethaut'],['rdl','plank','mob'],['mob'],['mob']]},
+};
 // Blocs par jour de semaine (0 = lundi) en télétravail
 const WEEK = [
   ['rope','pushup','goblet','dips','plank'],

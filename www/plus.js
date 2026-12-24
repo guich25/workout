@@ -10,8 +10,8 @@ const GENE=Object.fromEntries(Object.entries({
   cheville:'rope jack burpee jsquat high calf lunge bulg climb march inch'}).map(([k,v])=>[k,v.split(' ')]));
 const gene=(d,x)=>(Store.day(d).mal||[]).find(z=>GENE[z]&&GENE[z].includes(x));
 // Remplace un exercice gênant par un autre du même groupe musculaire, sinon par un exercice au sol, sinon par la mobilité. Renvoie null, bloc retiré, quand elle est déjà au programme.
-function menage(d,x,pris=[]){if(!gene(d,x))return x;const e=EXO[x],ok=y=>real(y)===y&&!gene(d,y)&&!pris.includes(y)&&!EXO[y].bruit;
-  return Object.keys(EXO).filter(y=>e.mus&&EXO[y].mus===e.mus).find(ok)||['deadbug','bridge','plank','goblet'].find(ok)||(pris.includes('mob')?null:'mob')}
+function menage(d,x,pris=[]){if(!gene(d,x)&&Adapte.va(d,x))return x;const e=EXO[x],ok=y=>real(y,d)===y&&!EXO[y].avance&&!gene(d,y)&&Adapte.va(d,y)&&!pris.includes(y)&&!EXO[y].bruit;
+  return Object.keys(EXO).filter(y=>e.mus&&EXO[y].mus===e.mus).find(ok)||['deadbug','bridge','plank','goblet'].find(ok)||(pris.includes('mob')||!Adapte.va(d,'mob')?null:'mob')}
 // Journée chargée : deux blocs de force, sur des muscles différents. Les blocs déjà faits comptent.
 function essentiels(d,l){const D=Store.day(d).done||{},g=l.filter(b=>D['b'+b.i]),mus=new Set(g.map(b=>EXO[b.x].mus));
   for(const tour of[b=>EXO[b.x].kind==='reps'&&!mus.has(EXO[b.x].mus),b=>EXO[b.x].kind!=='flow',()=>true])for(const b of l)if(g.length<2&&!g.includes(b)&&tour(b)){g.push(b);mus.add(EXO[b.x].mus)}
@@ -20,19 +20,22 @@ function essentiels(d,l){const D=Store.day(d).done||{},g=l.filter(b=>D['b'+b.i])
 function allege(d,n,tours){const D=Store.day(d);if(D.som===0)n=tours?Math.max(3,Math.round(n*.7)):Math.max(1,n-1);if(D.court)n=Math.min(n,tours?5:2);return n}
 
 /* ---------- J'ai 5 minutes ---------- */
+const ZONES_S={haut:['Haut du corps',['poussee','tirage']],bas:['Bas du corps',['jambes']],tronc:['Abdos',['abdos']],souffle:['Souffle',['cardio']]};
 const Eclair={
   // coupe une prescription pour qu'elle tienne dans un temps donné ; null si même une série dépasse
   coupe(r,sec,max=99){const un=r.on?r.on+r.off:r.e.kind==='flow'?0:(r.side||1)*(r.ph?r.reps*r.one:r.reps)+((r.side||1)-1)*10+r.rest,moins=r.on?r.off:r.rest;
     if(!un)return r.sec+8<=sec?r:null;const n=Math.min(r.sets,max,Math.floor((sec-8+moins)/un));return n<1||r.on&&n<Math.min(3,r.sets)?null:{...r,sets:n,sec:n*un-moins}},
+  // Aucun bloc depuis 90 minutes : on propose l'échauffement.
+  froid(){return!allWork().some(w=>EXO[w.x]&&EXO[w.x].kind!=='flow'&&w.at&&Date.now()-w.at<54e5)},
   dernier(){const o={};for(const w of allWork()){const m=EXO[w.x]&&EXO[w.x].mus;if(m)o[m]=Math.max(o[m]||0,w.at||+dt(w.d))}return o},
-  propose(min,{calme=false,seul=false,tour=0}={}){
+  propose(min,{calme=false,seul=false,tour=0,zone=''}={}){
     const d=ymd(),fin=this.dernier(),out=[],mus=new Set();let reste=min*60;
-    const libre=x=>(!calme||!EXO[x].bruit)&&(!seul||!EXO[x].kb&&!EXO[x].need)&&!gene(d,x)&&real(x)===x;
+    const libre=x=>(!calme||!EXO[x].bruit)&&(!seul||!EXO[x].kb&&!EXO[x].need)&&!gene(d,x)&&!EXO[x].avance&&real(x)===x&&(!zone||ZONES_S[zone][1].includes(EXO[x].g));
     const prevus=plan(d).filter(s=>s.type==='work'&&!s.done&&!s.skip&&libre(s.x)).map(s=>({x:s.x,id:s.id,why:`Prévu à ${hm(s.time)}`,t:-1}));
     const pris=new Set(prevus.map(p=>p.x)),jour=x=>{const m=EXO[x].mus;if(!m)return'Pour le souffle';if(!fin[m])return`${MUS[m]} : pas encore travaillés`;const h=(Date.now()-fin[m])/36e5;return`${MUS[m]} : ${h<20?'déjà travaillés aujourd’hui':h<44?'travaillés hier':`au repos depuis ${Math.round(h/24)} jours`}`};
     const autres=Object.keys(EXO).filter(x=>libre(x)&&!pris.has(x)&&EXO[x].kind!=='flow').map(x=>({x,why:jour(x),t:EXO[x].mus?fin[EXO[x].mus]||0:Date.now()-2*864e5})).sort((a,b)=>a.t-b.t);
     const l=[...prevus,...autres],k=l.length?tour*2%l.length:0;
-    for(const p of[...l.slice(k),...l.slice(0,k)]){const m=EXO[p.x].mus||EXO[p.x].g;if(mus.has(m)||out.length>=4)continue;const r=this.coupe(rx(p.x,d),reste,min<=5?3:99);if(!r)continue;out.push({...p,r});mus.add(m);reste-=r.sec+20;if(reste<75)break}
+    for(const p of[...l.slice(k),...l.slice(0,k)]){const m=EXO[p.x].mus||EXO[p.x].g;if((zone?out.filter(q=>(EXO[q.x].mus||EXO[q.x].g)===m).length>1:mus.has(m))||out.length>=(min>15?6:4))continue;const r=this.coupe(rx(p.x,d),reste,min<=5?3:99);if(!r)continue;out.push({...p,r});mus.add(m);reste-=r.sec+20;if(reste<75)break}
     return out},
 };
 

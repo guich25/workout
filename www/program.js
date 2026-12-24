@@ -9,7 +9,6 @@ const bmr=()=>{const{sexe,age,taille}=S().p,k=refKg();return k&&age&&taille?10*k
 const kcalT=()=>{const b=bmr();return b?Math.round((b*S().t.act-S().t.deficit)/10)*10:null};
 const kgWeek=()=>S().t.deficit*7/7700;
 
-const real=x=>{const e=EXO[x];return e.need&&S().eq[e.need]===false&&e.alt?real(e.alt):x};
 const prog=x=>S().prog[x]||{lvl:EXO[x].lvl0||0,reps:EXO[x].start||0,slow:0};
 const EXTRA=['goblet','pushup','pullup','row','dips'];
 // Programme adapté d'une semaine (voir coach.js). withOv évalue une proposition sans l'enregistrer.
@@ -26,7 +25,8 @@ function tempo(e,cle,slow=0){
     if(q.r==='tenue'&&T.tenue!=null)p[1]=T.tenue?Math.max(p[1],T.tenue):0;if(q.r==='eff')p[1]=Math.max(p[1]*(T.eff||1),T.effMin||.5)}
   const l=ph.filter(q=>q.p[1]>0),tot=l.reduce((a,q)=>a+q.p[1],0),de=l.find(q=>q.r==='desc');if(tot>8&&de)de.p[1]=Math.max(2,de.p[1]-(tot-8));
   return l.map(q=>{q.p[1]=Math.round(q.p[1]*10)/10;return q.p})}
-function rx(x,d=ymd()){
+function rx(x,d=ymd()){return Adapte.dose(d,rx0(x,d))}
+function rx0(x,d){
   const V=ovOf(d),o=V&&V.ex&&V.ex[x]||{},s0=prog(x),s={...s0,lvl:o.niveau??s0.lvl,reps:o.repetitions??s0.reps},e=EXO[x],w=weekNo(d),easy=(w-1)%4===3,pi=PHASES.indexOf(phaseOf(w)),r={x,e,lvl:s.lvl,name:e.lvls[s.lvl]||e.n,pose:(e.poses||[])[s.lvl]||e.pose};
   const F=typeof Defi!=='undefined'&&!V?.ex?.[x]?Defi.seance(x,d):null;
   if(e.kind==='interval'){let[on,off]=e.iv[s.lvl];if(F){on=Math.min(600,F.reps);off=60}const c=e.g==='cardio'?easy?.9:phaseOf(w).cad:1,vite=e.g==='cardio'&&!easy&&pi===2,n=F?Math.max(1,F.sets-(easy?1:0)):allege(d,e.rounds,true);
@@ -50,15 +50,17 @@ const tempoText=r=>(r.ry?r.ry.n.toLowerCase()+' : ':'')+r.ph.map(p=>`${p[0].toLo
 const dayType=d=>Store.day(d).type||S().types[wd(d)];
 // Liste des blocs d'un jour : proposition validée si elle existe, sinon semaine type.
 function blocs(d){
-  const k=wd(d),ty=dayType(d),V=ovOf(d),l=V&&V.j&&V.j[k],w=WEEK[ty==='tele'?(k<5?k:(k-5)*2):k<5?k:0],reps=a=>a.filter(x=>EXO[x].kind==='reps').slice(0,2);
+  const k=wd(d),ty=dayType(d),V=ovOf(d),l=V&&V.j&&V.j[k],P=Parcours.semaine(d),w=P[ty==='tele'?(k<5?k:(k-5)*2):k<5?k:0],reps=a=>a.filter(x=>EXO[x].kind==='reps').slice(0,2);
   let r;
-  if(ty==='tele')r=l||w;else if(ty==='bureau')r=l?(l.length<=2?l:reps(l)):reps(w);else r=l&&l.length<=2?l:ty==='leger'?['rope','mob']:['mob'];
-  return r.slice(0,5).map(real)}
+  if(ty==='tele')r=l||w;else if(ty==='bureau')r=l?(l.length<=2?l:reps(l)):reps(w);else r=l&&l.length<=2?l:ty==='leger'?P[5]:P[6];
+  if(!l&&ty==='tele')r=Figure.poser(d,r);
+  // Un exercice impossible ce jour-là laisse sa place à un autre qui n'est pas déjà au programme.
+  r=r.slice(0,5);const ok=r.filter(x=>possible(x,d)),out=[];for(const x of r){const y=ok.includes(x)?x:real(x,d,[...ok,...out]);if(!out.includes(y))out.push(y)}return out}
 function load(mon,ov){const f=()=>{const o={};for(const k in MUS)o[k]=0;for(let i=0;i<7;i++){const d=addD(mon,i);for(const x of blocs(d))if(EXO[x].mus)o[EXO[x].mus]+=rx(x,d).sets}return o};return ov?withOv(mon,ov,f):f()}
 function plan(d){
   const D=Store.day(d),bl=blocs(d),ty=dayType(d),{start:a,lunch:l,end:z}=S().h,out=[],t=S().t;
   const add=(id,time,type,o)=>out.push({id,time:(D.shift&&D.shift[id])??time,type,fixe:!!(D.shift&&D.shift[id]!=null),...o});
-  const pris=bl.slice(),wk=(i,time,x)=>{const sw=D.swap&&D.swap['b'+i],y=sw?real(sw):menage(d,x,pris);if(!y&&!D.done['b'+i])return;if(y!==x)pris.push(y);add('b'+i,time,'work',{x:y||x,...(y!==x&&!sw?{gene:gene(d,x),de:x}:{})})};
+  const pris=bl.slice(),wk=(i,time,x)=>{const sw=D.swap&&D.swap['b'+i],y=sw?real(sw,d):menage(d,Adapte.autre(d,x),pris);if(!y&&!D.done['b'+i])return;if(y!==x)pris.push(y);add('b'+i,time,'work',{x:y||x,...(y!==x&&!sw?{gene:gene(d,x)||'ad',de:x}:{})})};
   const garde=D.court?essentiels(d,bl.map((x,i)=>({x,i}))).map(b=>b.i):bl.map((_,i)=>i),chaque=f=>bl.forEach((x,i)=>{if(garde.includes(i))wk(i,f(i),x)});
   if(!D.court||D.done.kg)add('kg',a-40,'habit',{t:'Pesée au réveil',s:'À jeun, après les toilettes',k:'scale'});
   add('crea',a-30,'crea',{t:'Créatine',s:`${num(t.crea)} g dans un verre d’eau`});
@@ -70,9 +72,9 @@ function plan(d){
   if(ty==='bureau')chaque(i=>i?z+60:a-75);
   if(ty==='leger'||ty==='repos')chaque(i=>i?l+240:a+90);
   if((ty==='leger'||ty==='repos')&&(!D.court||D.done.walk))add('walk',l+90,'habit',{t:'Marche, 30 min',s:'Allure confortable',k:'walk'});
-  for(const id in D.add||{})add(id,D.add[id].time,'work',{x:real(D.add[id].x),plus:1,fixe:true});
+  for(const id in D.add||{})add(id,D.add[id].time,'work',{x:real(D.add[id].x,d),plus:1,fixe:true,series:D.add[id].s});
   for(const s of out){s.done=D.done[s.id];s.skip=!!(D.skip&&D.skip[s.id]);
-    if(s.type==='work'){const x=s.done&&s.done.x||s.x;if(x!==s.x)delete s.gene;s.x=x;s.r=rx(x,d);s.t=EXO[x].n;s.s=`${s.r.defi?'Défi : ':''}${rxText(s.r)}, ${mins(s.r.sec)} min`}
+    if(s.type==='work'){const x=s.done&&s.done.x||s.x;if(x!==s.x)delete s.gene;s.x=x;s.r=rx(x,d);if(s.series)s.r=Eclair.coupe(s.r,1e6,s.series)||s.r;s.t=EXO[x].n;s.s=`${s.r.defi?'Défi : ':''}${rxText(s.r)}, ${mins(s.r.sec)} min`}
   }
   if(d>=ymd())Agenda.decaler(d,out);
   for(const s of out)s.pre=!s.done&&dt(d).setHours(0,s.time,0,0)<S().startAt-6e5;

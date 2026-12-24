@@ -35,7 +35,7 @@ const Coach={
     if(o.perso){const end=addD(src,6),mean=(a,b)=>{const z=s.poids.filter(v=>v.d>=a&&v.d<=b);return z.length?z.reduce((q,c)=>q+c.v,0)/z.length:null},c=mean(src,end),b=mean(addD(src,-7),addD(src,-1)),t=s.tour.filter(v=>v.d<=end).slice(-2);
       L.push('','MESURES',`Poids moyen de la semaine : ${c?kg(c)+' kg':'non mesuré'}. Semaine précédente : ${b?kg(b)+' kg':'non mesuré'}.`,`Tour de taille : ${t.length?t.map(v=>`${kg(v.v)} cm le ${fr(v.d,{day:'numeric',month:'long'})}`).join(', puis '):'non mesuré'}.`)}
     L.push('','MON COMMENTAIRE',(o.note||'').trim()||'Aucun commentaire.');
-    const B=this.base(mon),ids=Object.keys(EXO).filter(x=>real(x)===x);
+    const B=this.base(mon),ids=Object.keys(EXO).filter(x=>real(x)===x&&(!EXO[x].avance||(Figure.courante()||{}).x===x));
     L.push('','EXERCICES AUTORISÉS (identifiant : nom, muscles, niveaux du plus facile au plus dur, bornes)',...ids.map(x=>{const e=EXO[x],l=this.lim(x);return`- ${x} : ${e.n}, ${`${GRP[e.g].toLowerCase()}${e.mus?`, compte pour ${MUS[e.mus].toLowerCase()}`:''}${e.bruit?', avec sauts':''}`}. ${l?e.lvls.map((v,i)=>`${i} = ${v}`).join(' ; ')+(l.series?`. series ${l.series.join(' à ')}, repetitions ${l.repetitions.join(' à ')}${e.kind==='hold'?' (en secondes)':e.side?' (par côté)':''}, repos ${l.repos.join(' à ')} s`:''):'Rien à régler'}.`}),
       '','RYTHMES (champ "rythme", seulement là où il figure dans l’exemple)','- auto : le programme choisit et alterne selon la phase.',...Object.entries(RYTHMES).map(([k,v])=>`- ${k} : ${v.d}`),'',
       'Matériel : kettlebell de 15 kg uniquement, corde, tapis, chaise romaine.',
