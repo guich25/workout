@@ -1,0 +1,84 @@
+// Règles du programme : planning du jour, prescription, progression, totaux.
+const S=()=>Store.state;
+const mondayOf=d=>addD(d,-wd(d));
+const weekNo=d=>Math.max(1,Math.round((dt(mondayOf(d))-dt(mondayOf(S().start)))/6048e5)+1);
+const phaseOf=w=>PHASES[Math.min(2,Math.ceil(w/4)-1)];
+const refKg=()=>{const a=S().poids;return a.length?a[a.length-1].v:S().p.poids};
+const protT=()=>{const k=S().p.poids;return k?Math.round(k*S().t.prot/5)*5:null};
+const bmr=()=>{const{sexe,age,taille}=S().p,k=refKg();return k&&age&&taille?10*k+6.25*taille-5*age+(sexe==='f'?-161:5):null};
+const kcalT=()=>{const b=bmr();return b?Math.round((b*S().t.act-S().t.deficit)/10)*10:null};
+const kgWeek=()=>S().t.deficit*7/7700;
+
+const real=x=>{const e=EXO[x];return e.need&&S().eq[e.need]===false&&e.alt?real(e.alt):x};
+const prog=x=>S().prog[x]||{lvl:EXO[x].lvl0||0,reps:EXO[x].start||0,slow:0};
+const EXTRA=['goblet','pushup','pullup','row','dips'];
+function rx(x,d=ymd()){
+  const e=EXO[x],s=prog(x),w=weekNo(d),easy=(w-1)%4===3,pi=PHASES.indexOf(phaseOf(w)),r={x,e,lvl:s.lvl,name:e.lvls[s.lvl]||e.n,pose:(e.poses||[])[s.lvl]||e.pose};
+  if(e.kind==='interval'){const[on,off]=e.iv[s.lvl];return{...r,on,off,sets:e.rounds,sec:e.rounds*(on+off)-off}}
+  if(e.kind==='flow')return{...r,sets:e.flow.length,sec:e.flow.reduce((a,f)=>a+f[2]+5,0)};
+  let sets=e.sets+(pi>0&&EXTRA.includes(x)?1:0);if(easy||w===1)sets=Math.max(2,e.sets-1);
+  if(e.kind==='hold')return{...r,sets,reps:s.reps,rest:e.rest,sec:sets*s.reps+(sets-1)*e.rest};
+  const slow=(s.slow||0)+(pi===2?1:0),ph=e.ph.map((p,i)=>i===e.ecc?[p[0],p[1]+slow,p[2],p[3]]:p),one=ph.reduce((a,p)=>a+p[1],0),sd=e.side?2:1;
+  return{...r,sets,reps:s.reps,rest:e.rest,ph,one,side:sd,sec:sets*sd*s.reps*one+(sets*(sd-1))*10+(sets-1)*e.rest};
+}
+const mins=s=>Math.max(1,Math.round(s/60));
+const num=v=>String(v).replace('.',',');
+const rxText=r=>r.on?`${r.sets} × ${r.on} s, ${r.off} s de repos`:r.e.kind==='flow'?`${r.sets} mouvements`:r.e.kind==='hold'?`${r.sets} × ${r.reps} s`:`${r.sets} × ${r.reps}${r.side>1?' par côté':''}`;
+const tempoText=r=>r.ph.map(p=>`${p[0].toLowerCase()} ${num(p[1])} s`).join(', ');
+
+const dayType=d=>Store.day(d).type||S().types[wd(d)];
+function plan(d){
+  const D=Store.day(d),k=wd(d),ty=dayType(d),{start:a,lunch:l,end:z}=S().h,out=[],t=S().t;
+  const add=(id,time,type,o)=>out.push({id,time:(D.shift&&D.shift[id])??time,type,...o});
+  const wk=(i,time,x)=>{const y=real((D.swap&&D.swap['b'+i])||x);add('b'+i,time,'work',{x:y})};
+  add('kg',a-40,'habit',{t:'Pesée au réveil',s:'À jeun, après les toilettes',k:'scale'});
+  add('crea',a-30,'crea',{t:'Créatine',s:`${num(t.crea)} g dans un verre d’eau`});
+  const wt=[a-30,a+105,l-15,l+150,z-30,z+100,l+60,a+45],n=Math.min(8,Math.round(t.eau/500));
+  wt.slice(0,n).sort((x,y)=>x-y).forEach((m,i)=>add('w'+i,m,'water',{t:'Boire 500 ml',s:`Bouteille ${i+1} sur ${n}`}));
+  const g=protT(),ft=[['Petit-déjeuner',a-20,.2],['Déjeuner',l,.3],['Collation',l+210,.2],['Dîner',z+90,.3]];
+  ft.forEach(([t,m,q],i)=>add('f'+i,m,'food',{t,g:g?Math.round(g*q):0,s:g?`Vise ${Math.round(g*q)} g de protéines`:'Une source de protéines'}));
+  if(ty==='tele'){const w=WEEK[k<5?k:(k-5)*2];[a,a+75,a+150,l+120,z-60].forEach((m,i)=>wk(i,m,w[i]));add('desk',l+45,'habit',{t:'Bureau debout, 45 min',s:'Alterne assis et debout l’après-midi',k:'desk'})}
+  if(ty==='bureau')WEEK[k<5?k:0].filter(x=>EXO[x].kind==='reps').slice(0,2).forEach((x,i)=>wk(i,i?z+60:a-75,x));
+  if(ty==='leger'){wk(0,a+90,'rope');wk(1,l+240,'mob')}
+  if(ty==='repos')wk(0,a+90,'mob');
+  if(ty==='leger'||ty==='repos')add('walk',l+90,'habit',{t:'Marche, 30 min',s:'Allure confortable',k:'walk'});
+  for(const s of out){s.done=D.done[s.id];s.skip=!!(D.skip&&D.skip[s.id]);
+    if(s.type==='work'){const x=s.done&&s.done.x||s.x;s.x=x;s.r=rx(x,d);s.t=EXO[x].n;s.s=`${rxText(s.r)}, ${mins(s.r.sec)} min`}
+    s.pre=!s.done&&dt(d).setHours(0,s.time,0,0)<S().startAt-6e5}
+  return out.sort((x,y)=>x.time-y.time);
+}
+const score=d=>{const p=plan(d).filter(s=>!s.pre&&!s.skip),n=p.filter(s=>s.done).length;return{n,of:p.length,r:p.length?n/p.length:0}};
+function totals(d){const D=Store.day(d);let eau=0,prot=0,kcal=0;
+  for(const v of D.eau||[])eau+=v.v;for(const f of D.food||[]){prot+=f.g||0;kcal+=f.k||0}
+  for(const id in D.done){const x=D.done[id];if(id[0]==='w'&&id!=='walk')eau+=500;if(id[0]==='f'){prot+=x.g||0;kcal+=x.k||0}}
+  return{eau,prot:Math.round(prot),kcal:Math.round(kcal),crea:!!D.done.crea}}
+
+// Progression : le ressenti et les répétitions faites décident de la prochaine séance.
+function nextProg(x,sets,feel){
+  const e=EXO[x],s={slow:0,...prog(x)};
+  if(e.kind==='flow')return s;
+  if(e.kind==='interval'){if(feel==='easy')s.lvl=Math.min(e.iv.length-1,s.lvl+1);if(feel==='hard')s.lvl=Math.max(0,s.lvl-1);return s}
+  const step=e.kind==='hold'?5:1,ok=sets.length&&sets.every(v=>v>=s.reps);
+  if(feel==='hard'||!ok)s.reps-=(feel==='hard'?step:0);else s.reps+=feel==='easy'?2*step:step;
+  if(s.reps>e.hi){if(s.lvl<e.lvls.length-1){s.lvl++;s.reps=e.lo;s.slow=0}else if(e.ph&&e.ecc!=null&&s.slow<2){s.slow++;s.reps=Math.round((e.lo+e.hi)/2)}else s.reps=e.hi}
+  if(s.reps<e.lo){if(s.lvl>0){s.lvl--;s.reps=Math.round((e.lo+e.hi)/2)}else s.reps=Math.max(1,s.reps)}
+  return s;
+}
+function saveWork(d,id,x,sets,feel,sec){
+  const r=rx(x,d),prev=clone(prog(x)),nx=feel?nextProg(x,sets,feel):prev;
+  Store.edit(d,D=>{D.done[id]={at:Date.now(),x,sets,lvl:r.lvl,side:r.side||1,feel:feel||null,sec:Math.round(sec||r.sec),prev,nx};if(D.skip)delete D.skip[id]});
+  if(feel)Store.set(s=>{s.prog[x]=nx});
+  return nx;
+}
+function undo(d,id){const x=Store.day(d).done[id];Store.edit(d,D=>{delete D.done[id]});
+  if(x&&x.feel&&JSON.stringify(prog(x.x))===JSON.stringify(x.nx))Store.set(s=>{s.prog[x.x]=x.prev})}
+
+function weekSets(d){const m=mondayOf(d),o={};for(const k in MUS)o[k]={p:0,f:0};
+  for(let i=0;i<7;i++)for(const s of plan(addD(m,i)))if(s.type==='work'&&EXO[s.x].mus){const k=EXO[s.x].mus;if(!s.pre&&!s.skip)o[k].p+=s.done?s.done.sets.length:s.r.sets;if(s.done)o[k].f+=s.done.sets.length}
+  return o}
+const allWork=()=>Object.keys(Store.days).sort().flatMap(d=>Object.entries(Store.days[d].done||{}).filter(([,v])=>v.x).map(([id,v])=>({d,id,...v})));
+function streak(){let d=ymd(),n=0;const good=x=>Object.values(Store.day(x).done||{}).some(v=>v.x);if(!good(d))d=addD(d,-1);while(good(d)){n++;d=addD(d,-1)}return n}
+function trend(){const a=S().poids.filter(v=>dt(v.d)>=dt(addD(ymd(),-28)));if(a.length<5||(dt(a[a.length-1].d)-dt(a[0].d))<12*864e5)return null;
+  const X=a.map(v=>dt(v.d)/864e5),mx=X.reduce((p,c)=>p+c)/a.length,my=a.reduce((p,c)=>p+c.v,0)/a.length;
+  return a.reduce((p,c,i)=>p+(X[i]-mx)*(c.v-my),0)/X.reduce((p,c)=>p+(c-mx)**2,0)*7}
+const avg7=()=>{const a=S().poids;if(!a.length)return null;const l=a[a.length-1].d,z=a.filter(v=>dt(v.d)>dt(addD(l,-7)));return z.reduce((p,c)=>p+c.v,0)/z.length};

@@ -1,0 +1,51 @@
+// Données : copie locale immédiate, puis synchronisation privée par compte quand la page tourne sur claude.ai.
+const KEY='workout.v1', P0=window.PROFIL||{};
+const pad=n=>String(n).padStart(2,'0');
+const ymd=(d=new Date())=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const dt=s=>{const[a,b,c]=s.split('-');return new Date(+a,b-1,+c,12)};
+const addD=(s,n)=>{const d=dt(s);d.setDate(d.getDate()+n);return ymd(d)};
+const wd=s=>(dt(s).getDay()+6)%7;
+const clone=o=>JSON.parse(JSON.stringify(o));
+const newState=()=>({u:0,startAt:Date.now(),start:ymd(),
+  p:{sexe:P0.sexe||'h',age:P0.age||null,taille:P0.taille||null,poids:P0.poids||null,cible:P0.cible||null},
+  t:{prot:1.8,eau:2500,crea:5,deficit:300,act:1.5},
+  h:{start:540,lunch:750,end:1080},types:['tele','tele','tele','tele','tele','leger','repos'],
+  eq:{bar:true,dipbars:true,armrest:true},son:true,prog:{},cal:null,
+  poids:P0.poids?[{d:ymd(),v:P0.poids}]:[],tour:[]});
+const Store={
+  state:newState(),days:{},mode:'local',synced:false,col:null,dirty:new Set(),busy:false,timer:0,onChange(){},
+  load(){try{const r=JSON.parse(localStorage.getItem(KEY));if(r&&r.state){this.state={...newState(),...r.state};this.days=r.days||{};this.synced=!!r.synced}else this.local()}catch(e){}},
+  local(){try{localStorage.setItem(KEY,JSON.stringify({state:this.state,days:this.days,synced:this.synced}))}catch(e){}},
+  day(d){return this.days[d]||{u:0,done:{}}},
+  edit(d,fn){const x=clone(this.day(d));x.done=x.done||{};fn(x);x.u=Date.now();this.days[d]=x;this.mark('d-'+d)},
+  set(fn){const x=clone(this.state);fn(x);x.u=Date.now();this.state=x;this.mark('state')},
+  mark(k){this.local();this.dirty.add(k);clearTimeout(this.timer);this.timer=setTimeout(()=>this.pump(),700)},
+  body(k){return k==='state'?this.state:this.days[k.slice(2)]},
+  async pump(){
+    if(!this.col||!this.ready||this.busy)return;this.busy=true;let fails=0;
+    while(this.dirty.size){const k=[...this.dirty][0],b=this.body(k);this.dirty.delete(k);if(!b)continue;
+      try{await this.col.doc(k).set(clone(b));this.mode='cloud'}
+      catch(e){this.dirty.add(k);this.mode='err';if(e&&(e.code==='unavailable'||e.code==='resource_exhausted')&&fails++<2){await new Promise(r=>setTimeout(r,2500+Math.random()*1500));continue}break}}
+    this.busy=false;this.onChange('mode')},
+  take(docs){
+    let ch=false;const seen=new Set();
+    for(const s of docs){const r=s.data(),k=s.id;if(!r)continue;seen.add(k);
+      if(k==='state'){
+        // Premier contact sur un appareil neuf : le compte fait foi, on garde les mesures saisies entre-temps.
+        if(!this.synced){const mine=this.state.u?this.state:null,m=clone(r);
+          if(mine){for(const f of['poids','tour'])for(const v of mine[f])if(!(m[f]||[]).some(z=>z.d===v.d))(m[f]=m[f]||[]).push(v);m.u=Date.now();this.dirty.add('state')}
+          this.state={...newState(),...m};ch=true}
+        else if(r.u>this.state.u){this.state={...newState(),...clone(r)};ch=true}
+        else if(r.u<this.state.u)this.dirty.add('state')}
+      else if(k.startsWith('d-')){const d=k.slice(2),l=this.days[d];
+        if(l&&!this.synced){this.days[d]={...clone(r),...l,done:{...r.done,...l.done},eau:[...(r.eau||[]),...(l.eau||[])],food:[...(r.food||[]),...(l.food||[])],u:Date.now()};this.dirty.add(k);ch=true}
+        else if(!l||r.u>l.u){this.days[d]=clone(r);ch=true}else if(r.u<l.u)this.dirty.add(k)}}
+    if(!this.ready){if(!seen.has('state')&&this.state.u)this.dirty.add('state');for(const d in this.days)if(!seen.has('d-'+d))this.dirty.add('d-'+d)}
+    this.ready=true;this.synced=true;this.mode='cloud';this.local();this.onChange(ch?'data':'mode');if(this.dirty.size)this.pump()},
+  async connect(){
+    if(!window.claude||!claude.use)return;
+    try{const[db,user]=await Promise.all([claude.use('db'),claude.use('user')]);const id=db&&user?await user.id():null;if(!id)return;
+      this.col=db.collection('data/users/'+id);
+      this.col.onSnapshot(s=>{if(!s.metadata.fromCache)this.take(s.docs)},()=>{this.mode='err';this.onChange('mode')});
+    }catch(e){this.mode='err';this.onChange('mode')}},
+};
