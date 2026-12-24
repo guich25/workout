@@ -3,4 +3,5 @@
     <color name="ic_launcher_background">#17181A</color>
     <!-- fond sous les barres système des anciennes WebView : le même que l'en-tête -->
     <color name="fond">#E9E6E2</color>
+    <color name="fond_repos">#1F2123</color>
 </resources>

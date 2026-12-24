@@ -28,7 +28,7 @@ const Native={on:!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNa
     this.LN=reg('LocalNotifications');this.Screen=reg('Screen');this.Share=reg('Share');this.R=reg('Rappels');this.VoixP=reg('Voix');this.Fichier=reg('Fichier');this.AgendaP=reg('Agenda');this.ProduitP=reg('Produit');this.CapteurP=reg('Capteur');this.TrajetP=reg('Trajet');this.PasP=reg('Pas');this.SanteP=reg('Sante');const A=reg('App'),B=reg('SystemBars');
     // Repos et préparation passent en graphite même en thème clair : les icônes du système doivent suivre.
     const pl=document.getElementById('player');let sombre=false;
-    new MutationObserver(()=>{const s=!pl.hidden&&/pl-(rest|prep)/.test(pl.className);if(s!==sombre){sombre=s;B.setStyle({style:s?'DARK':'DEFAULT'}).catch(()=>{})}}).observe(pl,{attributes:true,attributeFilter:['class','hidden']});
+    new MutationObserver(()=>{const s=!pl.hidden&&/pl-(rest|prep)/.test(pl.className);if(s!==sombre){sombre=s;B.setStyle({style:s?'DARK':'DEFAULT'}).catch(()=>{});this.Screen.fond({sombre:s}).catch(()=>{})}}).observe(pl,{attributes:true,attributeFilter:['class','hidden']});
     A.addListener('backButton',()=>{if(!App.back())A.minimizeApp()});
     A.addListener('resume',async()=>{await this.vider();App.render();this.refresh()});
     A.addListener('pause',()=>Sauve.auto());
