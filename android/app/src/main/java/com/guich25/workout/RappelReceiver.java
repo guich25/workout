@@ -20,6 +20,7 @@ public class RappelReceiver extends BroadcastReceiver {
                 Alarmes.noter(c, new JSONObject(r), Alarmes.FAIT.equals(a) ? "done" : "later");
                 RappelsPlugin.prevenir();
             }
+            ActionWidget.dessiner(c);
         } catch (JSONException e) {
             Log.e("Workout", "Rappel illisible", e);
         }

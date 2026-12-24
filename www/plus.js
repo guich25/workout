@@ -43,8 +43,8 @@ function pauses(d){
   const min=t=>{const x=new Date(t);return x.getHours()*60+x.getMinutes()},m=[[l,l+45]];
   for(const s of plan(d))if(!s.skip&&(s.type==='work'||s.k==='desk')){const t=s.done&&s.done.at?min(s.done.at):s.time;m.push([t,t+(s.k==='desk'?45:Math.round(s.r.sec/60))])}
   for(const t of D.pause||[])m.push([min(t),min(t)]);
-  m.sort((x,y)=>x[0]-y[0]);const out=[];let t=a;
-  for(let k=0;t<z&&k<40;k++){const n=m.find(x=>x[1]>t&&x[0]<=t+N+10);if(n){t=n[1];continue}t+=N;if(t<z)out.push(t)}
+  m.sort((x,y)=>x[0]-y[0]);const out=[],B=Agenda.jour(d);let t=a;
+  for(let k=0;t<z&&k<40;k++){const n=m.find(x=>x[1]>t&&x[0]<=t+N+10);if(n){t=n[1];continue}t=Agenda.libre(B,t+N,2);if(t<z&&!m.some(x=>x[0]<=t+10&&x[1]>=t))out.push(t)}
   return out}
 
 /* ---------- Sauvegarde ---------- */

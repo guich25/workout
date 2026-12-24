@@ -35,6 +35,23 @@
             </intent-filter>
         </receiver>
 
+        <receiver
+            android:name=".ActionWidget"
+            android:exported="false"
+            android:label="@string/widget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_action" />
+        </receiver>
+
+        <!-- Lecture des codes-barres par les services Google Play, sans autorisation d'appareil photo -->
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="barcode_ui" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -62,4 +79,6 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- Demandée seulement si l'on active le décalage des rappels selon l'agenda -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
 </manifest>

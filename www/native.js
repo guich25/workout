@@ -17,11 +17,15 @@ const Native={on:!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNa
     if(nt.r!==false){const x=addD(ymd(new Date(now)),(6-wd(ymd(new Date(now)))+7)%7),at=dt(x).setHours(0,S().h.end,0,0);if(at>now+5000)list.push({id:99999903,titre:'Prépare ta semaine',corps:'Ton récap est prêt à copier dans ton IA.',extra:{recap:1},at})}
     if(list.length)list.push({id:99999901,titre:'Tes rappels s’arrêtent ici',corps:'Ouvre l’application pour programmer la semaine suivante.',extra:{},at:dt(addD(ymd(new Date(now)),7)).setHours(9,0,0,0)});
     return list},
+  // Tout ce qui reste à faire sur 7 jours, pour le widget : même les actions sans notification.
+  jour(now=Date.now()){const out=[];for(let i=0;i<7;i++){const d=addD(ymd(new Date(now)),i);
+      for(const s of plan(d)){if(s.done||s.skip||s.pre)continue;out.push({id:this.nid(d,s.id),titre:s.t,corps:s.s,actes:[...(s.type==='work'?['go']:s.id==='kg'?[]:['done']),'later'],extra:{d,id:s.id,ids:[s.id]},at:dt(d).setHours(0,s.time,0,0)})}}
+    return out},
   async init(){
     if(!this.on)return;
     await new Promise((r,j)=>{const s=document.createElement('script');s.src='vendor/capacitor.js';s.onload=r;s.onerror=j;document.head.append(s)});
     const reg=n=>capacitorExports.registerPlugin(n);
-    this.LN=reg('LocalNotifications');this.Screen=reg('Screen');this.Share=reg('Share');this.R=reg('Rappels');this.VoixP=reg('Voix');this.Fichier=reg('Fichier');const A=reg('App'),B=reg('SystemBars');
+    this.LN=reg('LocalNotifications');this.Screen=reg('Screen');this.Share=reg('Share');this.R=reg('Rappels');this.VoixP=reg('Voix');this.Fichier=reg('Fichier');this.AgendaP=reg('Agenda');this.ProduitP=reg('Produit');this.CapteurP=reg('Capteur');const A=reg('App'),B=reg('SystemBars');
     B.setStyle({style:'DEFAULT',bar:'NavigationBar'}).catch(()=>{});
     A.addListener('backButton',()=>{if(!App.back())A.minimizeApp()});
     A.addListener('resume',async()=>{await this.vider();App.render();this.refresh()});
@@ -36,7 +40,7 @@ const Native={on:!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNa
     await this.refresh()},
   // Reprend les actions cochées ou reportées depuis une notification pendant que l'application était fermée.
   async vider(){try{const{actions}=await this.R.vider();for(const a of actions)App.geste(a.acte,a.extra||{},a.quand);if(actions.length)App.modeChanged()}catch(e){console.error('File',e)}},
-  async refresh(){if(!this.LN)return;this.perm=(await this.LN.checkPermissions()).display;this.exact=(await this.LN.checkExactNotificationSetting()).exact_alarm;App.modeChanged();await this.sync()},
+  async refresh(){if(!this.LN)return;this.perm=(await this.LN.checkPermissions()).display;this.exact=(await this.LN.checkExactNotificationSetting()).exact_alarm;this.widget=await this.R.widget({}).catch(()=>null);await Agenda.lire();App.modeChanged();await this.sync()},
   async ask(){this.perm=(await this.LN.requestPermissions()).display;await this.sync();App.render();return this.perm},
   async askExact(){await this.LN.changeExactNotificationSetting();await this.refresh()},
   later(){if(this.LN){clearTimeout(this.timer);this.timer=setTimeout(()=>this.sync(),900)}},
@@ -44,7 +48,7 @@ const Native={on:!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNa
     if(!this.LN)return;if(this.busy){this.again=true;return}this.busy=true;
     try{do{this.again=false;
       const today=ymd(),gone=plan(today).filter(s=>s.done||s.skip).map(s=>this.nid(today,s.id)).filter(n=>n%100);if(gone.length)await this.R.retirer({ids:gone});
-      const list=this.perm==='granted'?this.build():[];await this.R.programmer({liste:list});
+      const list=this.perm==='granted'?this.build():[];await this.R.programmer({liste:list,jour:this.jour()});
       const c=Math.max(0,list.length-1);if(c!==this.count){this.count=c;App.modeChanged()}}while(this.again)}
     catch(e){console.error('Rappels',e);this.err=String(e&&e.message||e)}finally{this.busy=false}},
   test(){return this.LN.schedule({notifications:[{id:99999902,title:'Rappel d’essai',body:'Les rappels fonctionnent sur ce téléphone.',channelId:'planning',isExactNotification:this.exact==='granted',extra:{},schedule:{at:new Date(Date.now()+10000),allowWhileIdle:true}}]})},

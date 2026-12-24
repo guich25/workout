@@ -36,6 +36,7 @@ L'APK `release` sort non signé. Pour qu'une mise à jour s'installe sans perdre
 | `www/plus.js` | Journée chargée, « J'ai 5 minutes », sommeil, gênes, pauses debout, sauvegarde, voix |
 | `www/previ.js` | Prévisions de poids, de répétitions et d'endurance |
 | `www/suivi.js` | Récupération par muscle, défis, photos, musique |
+| `www/mobile.js` | Agenda, code-barres, comptage par les capteurs |
 | `www/player.js` | Séance guidée : rythme, séries, répétitions, repos |
 | `www/poses.js` | Images clés et muscles de chaque démonstration 3D |
 | `www/erreurs.js` | L'erreur la plus fréquente de chaque exercice, en 3D |
@@ -76,6 +77,13 @@ La carte de récupération est une estimation d'après le temps passé, les sér
 `FichierPlugin.java` écrit la sauvegarde dans un fichier que l'on choisit une fois, puis le tient à jour. Le fichier contient des données de santé : il ne va pas dans le dépôt.
 
 La voix est celle du téléphone. Sans voix française installée, l'application garde les bips.
+
+## Fonctions propres au téléphone
+
+- **Widget** (`ActionWidget.java`) : il lit la liste préparée par la page et se redessine à chaque action, à chaque rappel et toutes les 30 minutes.
+- **Agenda** (`AgendaPlugin.java`) : seules les heures des rendez-vous occupés sont lues. Elles restent dans un cache local, hors sauvegarde, récap et synchronisation. L'heure d'origine de l'action est conservée dans `prevu`.
+- **Code-barres** (`ProduitPlugin.java`) : lecteur des services Google Play, puis recherche dans [Open Food Facts](https://world.openfoodfacts.org) (licence ODbL). Seul le numéro est envoyé. Une valeur absente de la base reste vide.
+- **Capteurs** (`CapteurPlugin.java`, `CAPTE`) : comptage expérimental. Les seuils sont des choix, réglés sur des signaux simulés et jamais sur un vrai téléphone. Le compte est proposé, il ne remplace pas celui de la séance.
 
 ## Corps 3D
 

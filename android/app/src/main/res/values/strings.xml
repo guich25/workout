@@ -4,4 +4,10 @@
     <string name="title_activity_main">Workout</string>
     <string name="package_name">com.guich25.workout</string>
     <string name="custom_url_scheme">com.guich25.workout</string>
+    <string name="widget">Prochaine action</string>
+    <string name="widget_d">La prochaine action de ta journée, à cocher depuis l’écran d’accueil.</string>
+    <string name="widget_fait">C’est fait</string>
+    <string name="widget_plus">Dans 30 min</string>
+    <string name="widget_go">Commencer</string>
+    <string name="widget_vide">Ouvre l’application pour préparer ta journée.</string>
 </resources>

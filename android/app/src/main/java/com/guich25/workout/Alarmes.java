@@ -83,6 +83,11 @@ final class Alarmes {
         c.getSystemService(NotificationManager.class).notify(id, b.build());
     }
 
+    /** Actions des prochains jours, montrées par le widget. */
+    static synchronized void jour(Context c, JSONArray l) {
+        prefs(c).edit().putString("jour", l.toString()).commit();
+    }
+
     /** Met l'action en file pour la page web et range la notification. */
     static synchronized void noter(Context c, JSONObject r, String acte) throws JSONException {
         long now = System.currentTimeMillis();
@@ -97,8 +102,21 @@ final class Alarmes {
             n.put(plus);
             poser(c, plus);
         }
-        prefs(c).edit().putString("file", file.toString()).putString("liste", n.toString()).commit();
+        prefs(c).edit().putString("file", file.toString()).putString("liste", n.toString()).putString("jour", suite(c, r, acte, now).toString()).commit();
         c.getSystemService(NotificationManager.class).cancel(id);
+    }
+
+    /** Liste du widget après une action : faite, elle disparaît ; reportée, elle revient dans 30 minutes. */
+    private static JSONArray suite(Context c, JSONObject r, String acte, long now) throws JSONException {
+        JSONArray l = lire(c, "jour"), n = new JSONArray();
+        JSONObject e = r.optJSONObject("extra");
+        String ids = e == null ? "" : e.optJSONArray("ids") + "", d = e == null ? "" : e.optString("d");
+        for (int i = 0; i < l.length(); i++) {
+            JSONObject o = l.getJSONObject(i), x = o.getJSONObject("extra");
+            if (!x.optString("d").equals(d) || !ids.contains("\"" + x.optString("id") + "\"")) n.put(o);
+            else if (acte.equals("later")) n.put(o.put("at", now + DEMI_HEURE));
+        }
+        return n;
     }
 
     static synchronized JSONArray vider(Context c) {
@@ -116,7 +134,12 @@ final class Alarmes {
     }
 
     private static PendingIntent diffuser(Context c, JSONObject r, String action) throws JSONException {
-        Intent i = new Intent(c, RappelReceiver.class).setAction(action).setData(uri(r)).putExtra(EXTRA, r.toString());
+        return diffuser(c, r, action, uri(r));
+    }
+
+    /** Le widget a sa propre adresse : il ne remplace pas les boutons d'une notification du même numéro. */
+    static PendingIntent diffuser(Context c, JSONObject r, String action, Uri u) throws JSONException {
+        Intent i = new Intent(c, RappelReceiver.class).setAction(action).setData(u).putExtra(EXTRA, r.toString());
         return PendingIntent.getBroadcast(c, 0, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 

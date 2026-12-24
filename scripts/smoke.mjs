@@ -125,6 +125,55 @@ await js(`Store.set(s => { s.mus = true; s.voix = false; }); window.__n = 0; { c
 await sleep(8000); check('musique jouée', (await js('window.__n')) > 5 && !(await js('Musique.err')), `${await js('window.__n')} temps, ${await js('Musique.ac && Musique.ac.state')}`);
 await js(`document.querySelector('[data-p=close]').click(); document.querySelector('[data-p=close]').click(); Store.set(s => { s.mus = false; s.defi = null; })`);
 
+// Open Food Facts : un vrai produit, un numéro absent, puis le lecteur de codes-barres.
+const produit = await js(`Produit.chercher('3017624010701').then(o => JSON.stringify(o), e => 'erreur ' + (e.code || e.message))`);
+check('produit trouvé dans Open Food Facts', /"g":\d/.test(produit) && /"k":\d/.test(produit), produit);
+console.log('produit absent', await js(`Produit.chercher('00000000').then(o => JSON.stringify(o), e => 'erreur ' + (e.code || e.message))`));
+await js(`window.__sc = null; Native.ProduitP.scanner().then(r => { window.__sc = 'lu ' + r.code; }, e => { window.__sc = (e.code || '') + ' ' + e.message; }); 1`);
+await sleep(9000); shot('18-lecteur'); console.log('lecteur de codes-barres', await js('window.__sc'));
+if (!devant()) { adb('shell', 'input', 'keyevent', '4'); await sleep(2000); }
+if (!devant()) { start(); await sleep(2000); }
+
+// Agenda : un rendez-vous de deux heures repousse les actions qui tombent dedans.
+adb('shell', 'pm', 'grant', PKG, 'android.permission.READ_CALENDAR');
+const dans = (h, m) => js(`dt(addD(ymd(), 1)).setHours(${h}, ${m}, 0, 0)`);
+const debut = await dans(10, 0), fin = await dans(12, 0);
+adb('shell', `content insert --uri 'content://com.android.calendar/calendars?caller_is_syncadapter=true&account_name=essai&account_type=LOCAL' --bind account_name:s:essai --bind account_type:s:LOCAL --bind name:s:essai --bind calendar_displayName:s:essai --bind calendar_access_level:i:700 --bind ownerAccount:s:essai --bind visible:i:1 --bind sync_events:i:1`);
+const cal = (adb('shell', 'content query --uri content://com.android.calendar/calendars --projection _id:account_name').match(/_id=(\d+), account_name=essai/) || [])[1];
+const evenement = (a, b, plus) => adb('shell', `content insert --uri content://com.android.calendar/events --bind calendar_id:i:${cal} --bind title:s:Essai --bind dtstart:l:${a} --bind dtend:l:${b} --bind eventTimezone:s:UTC ${plus}`);
+evenement(debut, fin, '--bind availability:i:0'); evenement(await dans(14, 0), await dans(15, 0), '--bind availability:i:1');
+await js(`Store.edit(addD(ymd(), 1), D => { D.type = 'tele'; })`);
+check('agenda activé', await js('Agenda.activer()'), `calendrier ${cal}`);
+const creneaux = await js(`JSON.stringify(Agenda.jour(addD(ymd(), 1)))`);
+check('seul le rendez-vous occupé est lu', creneaux === '[[600,720]]', creneaux);
+check('actions décalées', await js(`plan(addD(ymd(), 1)).every(s => s.k === 'desk' || s.time < 600 || s.time >= 720) && plan(addD(ymd(), 1)).some(s => s.prevu != null)`));
+await js('Agenda.arreter()');
+
+// Capteur de mouvement : Android transmet bien l'accélération à la page.
+await js(`Player.open(ymd(), 'x1', 'goblet')`); await sleep(1500); await js(`document.querySelector('[data-p=cap]').click()`); await sleep(1500);
+adb('emu', 'sensor', 'set', 'acceleration', '0:9.81:0'); await sleep(1500); await js('Player._skip(99)'); await sleep(1200);
+for (let i = 0; i < 3; i++) { adb('emu', 'sensor', 'set', 'acceleration', '0:1:9.7'); await sleep(1300); adb('emu', 'sensor', 'set', 'acceleration', '0:9.81:0'); await sleep(1300); }
+check('flexions comptées', (await js('Capteur.n')) === 3, `${await js('Capteur.n')} flexions, ${await js('Capteur.vu')} mesures`); shot('19-capteurs');
+await js(`Player.back(); Player.back()`);
+await js(`Player.open(ymd(), 'x1', 'pushup')`); await sleep(1000); await js(`document.querySelector('[data-p=cap]').click()`); await sleep(1500); await js('Player._skip(99)'); await sleep(1000);
+for (let i = 0; i < 3; i++) { adb('emu', 'sensor', 'set', 'proximity', '0'); await sleep(700); adb('emu', 'sensor', 'set', 'proximity', '8'); await sleep(700); }
+check('pompes comptées', (await js('Capteur.n')) === 3, `${await js('Capteur.n')} pompes, ${await js('Capteur.vu')} mesures`);
+await js(`Player.back(); Player.back()`); await sleep(1500);
+
+// Widget : ajout depuis l'application, puis action cochée sur l'écran d'accueil sans l'ouvrir.
+console.log('widget', await js('Native.R.widget({ ajouter: true }).then(r => JSON.stringify(r))')); await sleep(5000); shot('20-widget-ajout');
+console.log('ajout', await until('bouton Ajouter', () => toucher(/^(add automatically|add to home screen|ajouter( automatiquement| à l.écran d.accueil)?)$/i), 8).catch(() => false));
+await sleep(4000); const poses = await js('Native.R.widget({}).then(r => r.nombre)').catch(() => 0);
+check('widget posé', poses === 1, String(poses));
+await js(`Native.R.programmer({ liste: [], jour: [{ id: 4343, titre: 'Boire un essai', corps: 'Bouteille 1', actes: ['done', 'later'], extra: { d: addD(ymd(), 1), id: 'w2', ids: ['w2'] }, at: Date.now() + 6e5 }, { id: 4344, titre: 'Action suivante', corps: 'Essai', actes: ['go', 'later'], extra: { d: addD(ymd(), 1), id: 'b0', ids: ['b0'] }, at: Date.now() + 9e5 }] })`);
+adb('shell', 'input', 'keyevent', '3'); await sleep(3000);
+for (let i = 0; i < 3 && !/Boire un essai/.test(ecran()); i++) { adb('shell', 'input', 'swipe', '900', '1200', '150', '1200', '250'); await sleep(1500); }
+shot('21-widget'); check('widget affiché', /Boire un essai/.test(ecran()));
+console.log('coché', toucher(/est fait/i)); await sleep(2500); shot('22-widget-apres');
+check('widget passé à la suite', /Action suivante/.test(ecran())); check('application restée derrière', !devant());
+start(); await sleep(3500); check('action du widget reprise', await js(`!!Store.day(addD(ymd(), 1)).done.w2`));
+await js('Native.sync()'); await sleep(2000);
+
 // Mise à jour de l'application : les rappels sont reprogrammés sans l'ouvrir.
 adb('shell', 'input', 'keyevent', '3'); await sleep(1500); const coupees = alarmes();
 adb('install', '-r', 'android/app/build/outputs/apk/debug/app-debug.apk'); await sleep(6000);

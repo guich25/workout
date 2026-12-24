@@ -30,19 +30,23 @@ const Player=(()=>{
     return o}
   // o : series, nombre de séries imposé ; suite, blocs à enchaîner ensuite
   function open(d,id,x,at,o={}){
-    const r0=rx(x,d),r=o.series&&r0.e.kind!=='flow'?Eclair.coupe(r0,1e6,o.series)||r0:r0;P={o,d,id,x,r,st:steps(r),i:0,el:0,last:performance.now(),run:true,log:Array(r.sets).fill(0),tick:-1,t0:Date.now(),spent:0};
+    const r0=rx(x,d),r=o.series&&r0.e.kind!=='flow'?Eclair.coupe(r0,1e6,o.series)||r0:r0;P={o,d,id,x,r,vu:[],st:steps(r),i:0,el:0,last:performance.now(),run:true,log:Array(r.sets).fill(0),tick:-1,t0:Date.now(),spent:0};
     if(at&&at.i<P.st.length){P.i=at.i;P.log=at.log;P.spent=at.spent;P.run=false}
     Native.awake(true);el.hidden=false;Voix.preparer().then(()=>{if(P&&P.i===0&&P.el<2)annonce()});document.body.classList.add('lock');draw();loop();el.querySelector('[data-p=pause]')?.focus()}
-  function close(){Native.awake(false);Voix.taire();Musique.stop();cancelAnimationFrame(raf);P=null;el.hidden=true;document.body.classList.remove('lock');App.render()}
+  function close(){Native.awake(false);Capteur.fermer();Voix.taire();Musique.stop();cancelAnimationFrame(raf);P=null;el.hidden=true;document.body.classList.remove('lock');App.render()}
   const cur=()=>P.st[P.i];
   function credit(full){const s=cur();if(s.set==null)return;
+    if(P.cap){const n=Capteur.fin();if(n!=null)P.vu[s.set]={n,c:Capteur.cadence()}}
     if(s.k==='work'){const n=full?P.r.reps:Math.min(P.r.reps,Math.floor(P.el/P.r.one+.15));P.log[s.set]=s.sd&&s.sd.includes('droit')?Math.min(P.log[s.set],n):n}
     else{const n=full?s.dur:Math.round(P.el);P.log[s.set]=s.sd&&s.sd.includes('droit')?Math.min(P.log[s.set],n):n}}
-  function go(n,full){credit(full);P.i=n;P.el=0;P.tick=-1;if(P.i>=P.st.length)return finish();const k=cur().k;beep(k==='rest'?440:880,180);buzz(k==='rest'?200:[80,60,80]);draw();annonce()}
+  function go(n,full){credit(full);P.i=n;P.el=0;P.tick=-1;if(P.i>=P.st.length)return finish();const k=cur().k;beep(k==='rest'?440:880,180);buzz(k==='rest'?200:[80,60,80]);if(P.cap&&cur().set!=null)Capteur.debut();draw();annonce()}
+  // Comptage par les capteurs : il propose un chiffre, sans jamais remplacer celui de la séance.
+  async function capte(on){const q=P,ok=on&&await Capteur.ouvrir(P.x);if(P!==q||P.end){Capteur.fermer();return false}P.cap=ok;if(ok&&cur().k==='prep')cur().dur=P.el+15;if(!on)Capteur.fermer();P.poche=P.cap&&Capteur.sorte!=='sol';if(P.cap&&cur().set!=null)Capteur.debut();draw();return P.cap}
+  const lu=i=>P.vu&&P.vu[i]?Capteur.texte(P.x,P.vu[i].n,P.vu[i].c):'';
   // Coach vocal : ce qui change à chaque étape
   function annonce(){const s=cur(),r=P.r,e=r.e,rest=P.st.slice(P.i+1).find(q=>q.set!=null),n=q=>`${r.on?'Tour':'Série'} ${q.set+1} sur ${r.sets}`,cote=q=>q.sd?`, ${q.sd}`:'';
     if(s.k==='prep')Voix.dire(`${e.n}. ${r.on?`${r.sets} tours de ${r.on} secondes`:e.kind==='flow'?`${r.sets} mouvements`:`${r.sets} série${r.sets>1?'s':''} de ${r.reps} ${e.kind==='hold'?'secondes':'répétitions'}${r.side>1?' par côté':''}`}. ${r.ry?`Rythme ${r.ry.n.toLowerCase()}. `:''}${e.cue[0]}.`);
-    else if(s.k==='rest')Voix.dire(s.short&&!r.on?`${s.l}.`:r.on?'Repos.':`Repos, ${Math.round(s.dur)} secondes.`);
+    else if(s.k==='rest')Voix.dire((q=>q&&lu(q.set)&&!s.short?`J’ai compté ${lu(q.set)}. `:'')(P.st[P.i-1])+(s.short&&!r.on?`${s.l}.`:r.on?'Repos.':`Repos, ${Math.round(s.dur)} secondes.`));
     else if(s.k==='hold')Voix.dire(s.flow?`${s.l}. ${s.tip||''}`:r.on?`${s.l} !`:`${n(s)}${cote(s)}. ${s.l}.`)}
   const parole=(k,t,suite)=>{if(P.dit!==k){P.dit=k;if(P.run)Voix.dire(t,suite)}};
   // Le compte se dit au début de chaque répétition ; les phases longues sont nommées sur les deux premières.
@@ -58,9 +62,9 @@ const Player=(()=>{
     el.innerHTML=`<header><button class="ib" data-p="close" aria-label="Quitter la séance">${ico('x')}</button><div><strong>${r.e.n}</strong><span>${r.e.kind==='flow'?`Mouvement ${Math.min(r.sets,(work?s.set:nx?nx.set:0)+1)} sur ${r.sets}`:`${r.on?'Tour':'Série'} ${(work?s.set:nx?nx.set:r.sets-1)+1} sur ${r.sets}${s.sd?', '+s.sd:''}`}</span>${depense(r,work?s.set:nx?nx.set:0)?`<span class="kc">${kcalText(depense(r,work?s.set:nx?nx.set:0))}</span>`:''}</div><span class="hbs"><button class="ib" data-p="mus" aria-pressed="${!!S().mus}" aria-label="Musique calée sur le rythme">${ico('mus')}</button><button class="ib" data-p="son" aria-label="Son : ${{voix:'voix et bips',bips:'bips seuls',muet:'coupé'}[Voix.mode]}. Changer">${ico({voix:'voix',bips:'son',muet:'mute'}[Voix.mode])}</button></span></header>
       <div class="dots">${sets.map(q=>`<i class="${q.set<(work?s.set:nx?nx.set:99)?'on':work&&q.set===s.set?'cur':''}"></i>`).join('')}</div>
       <div class="stage"><svg class="ring" viewBox="0 0 300 300" aria-hidden="true"><circle cx="150" cy="150" r="140"/><circle id="arc" cx="150" cy="150" r="140" pathLength="100"/></svg>${FIG.tag(s.pose,0,'pf')}<p class="mu" aria-live="off"></p></div>
-      <div class="read"><div id="big" class="big"></div><div id="cue" class="cue">${s.l||''}</div>${s.k==='work'?tempo(r):`<p class="tip">${s.k==='prep'?(r.name===r.e.n?'':r.name+'. ')+(r.ry?`Rythme : ${r.ry.n.toLowerCase()}. `:'')+r.e.cue[0]+'.':s.tip||(s.short?'':s.k==='rest'?`Ensuite : ${r.e.kind==='hold'?r.reps+' s':r.reps+' répétitions'}. ${r.e.cue[((nx?nx.set:0))%r.e.cue.length]}.`:s.jump&&r.e.bpm?`Cadence ${Math.round(r.e.bpm*r.cadence(s.set)/2)*2} sauts par minute, suis le bip.`:r.e.cue[s.set%r.e.cue.length]+'.')}</p>`}
-      ${s.adj&&prevSet?`<div class="adj"><span>Répétitions faites</span><button data-p="minus" aria-label="Une répétition de moins">${ico('minus')}</button><output id="adj">${P.log[prevSet.set]}</output><button data-p="plus" aria-label="Une répétition de plus">${ico('plus')}</button></div>`:''}</div>
-      <footer><button class="ib" data-p="back" aria-label="Étape précédente">${ico('prev')}</button><button class="go" data-p="pause">${P.run?'Pause':'Reprendre'}</button>${s.k==='rest'&&!s.short?`<button class="ib" data-p="more" aria-label="Ajouter 15 secondes de repos">+15</button>`:''}<button class="ib" data-p="next" aria-label="${work?'Terminer la série':'Passer'}">${ico('next')}</button></footer>`;
+      <div class="read"><div id="big" class="big"></div><div id="cue" class="cue">${s.l||''}</div>${s.k==='work'?tempo(r):`<p class="tip">${s.k==='prep'&&P.cap?Capteur.POSE[Capteur.sorte]:s.k==='prep'?(r.name===r.e.n?'':r.name+'. ')+(r.ry?`Rythme : ${r.ry.n.toLowerCase()}. `:'')+r.e.cue[0]+'.':s.tip||(s.short?'':s.k==='rest'?`Ensuite : ${r.e.kind==='hold'?r.reps+' s':r.reps+' répétitions'}. ${r.e.cue[((nx?nx.set:0))%r.e.cue.length]}.`:s.jump&&r.e.bpm?`Cadence ${Math.round(r.e.bpm*r.cadence(s.set)/2)*2} sauts par minute, suis le bip.`:r.e.cue[s.set%r.e.cue.length]+'.')}</p>`}
+      ${s.adj&&prevSet?`<div class="adj"><span>Répétitions faites</span><button data-p="minus" aria-label="Une répétition de moins">${ico('minus')}</button><output id="adj">${P.log[prevSet.set]}</output><button data-p="plus" aria-label="Une répétition de plus">${ico('plus')}</button></div>`:''}${s.k==='prep'&&Capteur.peut(P.x)?`<button class="capb" data-p="cap" aria-pressed="${!!P.cap}">${ico('capt')}${P.cap?'Capteurs activés':'Compter avec le téléphone'}</button>`:''}${P.cap?`<p class="capt" id="capt">${prevSet&&!work&&lu(prevSet.set)?`Capteur : ${lu(prevSet.set)}`:''}${s.adj&&prevSet&&P.vu[prevSet.set]&&P.vu[prevSet.set].n!==P.log[prevSet.set]?' <button data-p="capok">Utiliser</button>':''}</p>`:''}</div>
+      <footer><button class="ib" data-p="back" aria-label="Étape précédente">${ico('prev')}</button><button class="go" data-p="pause">${P.run?'Pause':'Reprendre'}</button>${s.k==='rest'&&!s.short?`<button class="ib" data-p="more" aria-label="Ajouter 15 secondes de repos">+15</button>`:''}<button class="ib" data-p="next" aria-label="${work?'Terminer la série':'Passer'}">${ico('next')}</button></footer>${P.poche?'<button class="poche" data-p="poche"><b>Écran verrouillé pour la poche</b><span>Appuie une seconde pour le libérer</span></button>':''}`;
     paint()}
   function paint(){
     const s=cur(),r=P.r,left=Math.max(0,s.dur-P.el),big=document.getElementById('big'),arc=document.getElementById('arc');if(!big)return;
@@ -75,30 +79,39 @@ const Player=(()=>{
       if(s.jump){q=sample(r,P.el,{set:s.set});const key=q.rep*9+(q.i||0);if(key!==P.tick){P.tick=key;if(P.run)beep(c<=3?880:q.i?520:r.e.ph?660:560,40,.1);if(q.ph)document.getElementById('cue').textContent=q.ph}}
       else{q=sample(r,P.el,{pose:s.pose,fixe:s.k!=='hold',flow:s.flow});if(c!==P.tick){P.tick=c;if(P.run&&c<=3&&c>0)beep(520,70)}}}
     if(big.innerHTML!==txt)big.innerHTML=txt;
+    if(P.cap&&s.set!=null){const c=document.getElementById('capt'),t=Capteur.vu?`Capteur : ${Capteur.texte(P.x,Capteur.n,Capteur.cadence())}`:'Capteur : aucun signal reçu';if(c&&c.textContent!==t)c.textContent=t}
     if(matchMedia('(prefers-reduced-motion:reduce)').matches){q.t=q.tl=Math.round(q.t);q.br=.3}
     const c=el.querySelector('.pf');if(c&&(P.run||!c.dataset.ok||FIG.view[s.pose])){const m=typeof P3==='undefined'?0:P3[s.pose]||0,sd=s.sd||(s.flow&&/côté/.test(s.l)?s.l:''),dur=s.k==='work'||s.k==='hold',o=FIG.live(s.pose,q,{e:dur&&!s.flow?P.el/s.dur:0,fx:dur?1:.35}),u=el.querySelector('.mu');
       if(o.w&&u){const n=FIG.mus(o.w);if(u.textContent!==n)u.textContent=n}FIG.draw(c,s.pose,q.t,{...o,pad:.84,up:.02,mir:sd?sd.includes('gauche')!==!!m.gauche:!!m.alt&&q.rep%2===1});c.dataset.ok=1}}
   function finish(){
     P.end=true;P.run=false;Musique.stop();const r=P.r,e=r.e;beep(880,250);buzz([120,80,240]);Voix.dire(P.o.suite&&P.o.suite.length?'Bloc terminé. Dis-moi comment c’était, puis on enchaîne.':'Terminé. Comment c’était ?');
-    const tot=P.log.reduce((a,b)=>a+b,0),u=r.on||e.kind==='hold'||e.kind==='flow'?'secondes'+(r.side>1?' par côté':''):'répétitions'+(r.side>1?' par côté':'');
+    Capteur.fermer();const tot=P.log.reduce((a,b)=>a+b,0),u=r.on||e.kind==='hold'||e.kind==='flow'?'secondes'+(r.side>1?' par côté':''):'répétitions'+(r.side>1?' par côté':'');
     el.className='pl-end';
     el.innerHTML=`<header><button class="ib" data-p="close" aria-label="Quitter sans enregistrer">${ico('x')}</button><div><strong>${e.n}</strong><span>Terminé en ${mins(P.spent)} min</span></div><span class="ib"></span></header>
       <div class="stage">${FIG.tag(r.pose,e.st||0)}</div><div class="read"><div class="big">${tot}</div><div class="cue">${u}</div>
-      ${e.kind==='flow'?'<div class="feels"><button class="go" data-feel="good">Enregistrer</button></div>':`<p class="tip">${r.on?`${r.sets} tours de ${r.on} s prévus`:'Séries : '+P.log.join(', ')+`. Prévu : ${rxText(r)}`}.</p><h2>Comment c’était ?</h2><div class="feels">${[['easy','Facile','J’en avais encore 4 ou plus'],['good','Juste bien','Il m’en restait 1 à 3'],['hard','Trop dur','J’ai lutté ou coupé']].map(f=>`<button data-feel="${f[0]}"><b>${f[1]}</b><span>${r.on?{easy:'Je pouvais parler sans gêne',good:'Souffle court, mais tenable',hard:'J’ai dû m’arrêter'}[f[0]]:f[2]}</span></button>`).join('')}</div>`}</div>`}
+      ${e.kind==='flow'?'<div class="feels"><button class="go" data-feel="good">Enregistrer</button></div>':`<p class="tip">${r.on?`${r.sets} tours de ${r.on} s prévus`:'Séries : '+P.log.join(', ')+`. Prévu : ${rxText(r)}`}.</p>${P.vu.some(Boolean)?`<p class="capt">Capteur : ${P.log.map((_,i)=>lu(i)||'rien').join(' ; ')}${!r.on&&P.vu.every(Boolean)&&P.vu.some((v,i)=>v.n!==P.log[i])?' <button data-p="captot">Utiliser</button>':''}</p>`:''}<h2>Comment c’était ?</h2><div class="feels">${[['easy','Facile','J’en avais encore 4 ou plus'],['good','Juste bien','Il m’en restait 1 à 3'],['hard','Trop dur','J’ai lutté ou coupé']].map(f=>`<button data-feel="${f[0]}"><b>${f[1]}</b><span>${r.on?{easy:'Je pouvais parler sans gêne',good:'Souffle court, mais tenable',hard:'J’ai dû m’arrêter'}[f[0]]:f[2]}</span></button>`).join('')}</div>`}</div>`}
   el.addEventListener('click',ev=>{
     const f=ev.target.closest('[data-feel]');
     if(f&&P){const q=P,b=clone(prog(q.x)),n=saveWork(q.d,q.id,q.x,q.log,f.dataset.feel,q.spent),nx=(q.o.suite||[])[0];close();if(nx)open(nx.d,nx.id,nx.x,null,{series:nx.series,suite:q.o.suite.slice(1)});
       const e=EXO[q.x];App.toast((ovOf(q.d)||{}).ex?.[q.x]?'Enregistré. Ton IA le verra dans le prochain récap.':e.kind==='flow'?'Mobilité enregistrée.':n.lvl>b.lvl?`Niveau supérieur : ${e.lvls[n.lvl]}.`:n.reps>b.reps?`Enregistré. Prochaine fois : ${n.reps} ${e.kind==='hold'?'s':'répétitions'}.`:n.slow>(b.slow||0)?'Enregistré. Prochaine fois : descente plus lente.':n.reps<b.reps||n.lvl<b.lvl?'Enregistré. La prochaine séance sera allégée.':'Enregistré.');return}
     const b=ev.target.closest('[data-p]');if(!b||!P)return;const a=b.dataset.p,s=!P.end&&cur();
     if(a==='close'){if(P.end||P.i===0||P.ask)return close();P.ask=1;P.run=false;draw();App.toast('Touche encore la croix pour quitter sans enregistrer.');setTimeout(()=>{if(P)P.ask=0},4000);return}
-    if(a==='pause'){P.run=!P.run;if(!P.run){Voix.taire();Musique.stop()}beep(600,40);b.textContent=P.run?'Pause':'Reprendre'}
+    if(a==='pause'){P.run=!P.run;if(!P.run){Voix.taire();Musique.stop()}if(P.cap&&s.set!=null)Capteur.actif=P.run;beep(600,40);b.textContent=P.run?'Pause':'Reprendre'}
     if(a==='next')go(P.i+1,false);
-    if(a==='back'){P.i=Math.max(0,P.el>2?P.i:P.i-1);P.el=0;P.tick=-1;draw()}
+    if(a==='back'){P.i=Math.max(0,P.el>2?P.i:P.i-1);P.el=0;P.tick=-1;if(P.cap&&cur().set!=null)Capteur.debut();draw()}
     if(a==='more'){s.dur+=15}
+    if(a==='cap'){const on=!P.cap;capte(on).then(ok=>App.toast(!on?'Comptage par les capteurs arrêté.':ok?`${Capteur.POSE[Capteur.sorte]} Fonction expérimentale : vérifie le compte.`:'Ce téléphone n’a pas le capteur nécessaire.'))}
+    if(a==='capok'){const q=P.st.slice(0,P.i).reverse().find(z=>z.set!=null);P.log[q.set]=P.vu[q.set].n;draw()}
+    if(a==='captot'){P.log=P.log.map((v,i)=>P.vu[i].n);finish()}
     if(a==='mus'){const v=!S().mus;Store.set(s=>{s.mus=v;if(v)s.son=true});if(!v)Musique.stop();draw();App.toast(v?'Musique calée sur ton rythme.':'Musique coupée.')}
     if(a==='son'){if(S().mus)Musique.stop();const m=Voix.suivant();draw();Voix.preparer().then(()=>{App.toast({voix:Voix.prete?'Voix et bips.':'Aucune voix française trouvée sur cet appareil. Les bips restent actifs.',bips:'Bips seuls.',muet:'Son coupé.'}[m]);if(m==='voix')Voix.dire('Coach vocal activé.')})}
     if(a==='minus'||a==='plus'){const q=P.st.slice(0,P.i).reverse().find(z=>z.set!=null);P.log[q.set]=Math.max(0,P.log[q.set]+(a==='plus'?1:-1));document.getElementById('adj').textContent=P.log[q.set]}
   });
+  // Verrou de poche : seul un appui long le retire.
+  let appui=0;const lache=()=>clearTimeout(appui);
+  el.addEventListener('pointerdown',e=>{if(!e.target.closest('.poche'))return;clearTimeout(appui);appui=setTimeout(()=>{if(!P)return;P.poche=false;buzz(60);el.querySelector('.poche')?.remove()},900)});
+  for(const k of['pointerup','pointercancel','pointerleave'])el.addEventListener(k,lache);
+  el.addEventListener('contextmenu',e=>{if(e.target.closest('.poche'))e.preventDefault()});
   document.addEventListener('visibilitychange',()=>{if(!P||P.end)return;if(document.hidden)P.away=Date.now(),Musique.stop();
     else{const s=cur(),g=(Date.now()-(P.away||Date.now()))/1000;P.last=performance.now();if(s.k==='rest')P.el=Math.min(s.dur-.01,P.el+g);else if(g>2){P.run=false;draw()}}});
   document.addEventListener('keydown',e=>{if(!P)return;if(e.key==='Escape')el.querySelector('[data-p=close]').click();if(e.key==='ArrowRight')el.querySelector('[data-p=next]')?.click()});

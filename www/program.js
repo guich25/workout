@@ -57,7 +57,7 @@ function blocs(d){
 function load(mon,ov){const f=()=>{const o={};for(const k in MUS)o[k]=0;for(let i=0;i<7;i++){const d=addD(mon,i);for(const x of blocs(d))if(EXO[x].mus)o[EXO[x].mus]+=rx(x,d).sets}return o};return ov?withOv(mon,ov,f):f()}
 function plan(d){
   const D=Store.day(d),bl=blocs(d),ty=dayType(d),{start:a,lunch:l,end:z}=S().h,out=[],t=S().t;
-  const add=(id,time,type,o)=>out.push({id,time:(D.shift&&D.shift[id])??time,type,...o});
+  const add=(id,time,type,o)=>out.push({id,time:(D.shift&&D.shift[id])??time,type,fixe:!!(D.shift&&D.shift[id]!=null),...o});
   const pris=bl.slice(),wk=(i,time,x)=>{const sw=D.swap&&D.swap['b'+i],y=sw?real(sw):menage(d,x,pris);if(!y&&!D.done['b'+i])return;if(y!==x)pris.push(y);add('b'+i,time,'work',{x:y||x,...(y!==x&&!sw?{gene:gene(d,x),de:x}:{})})};
   const garde=D.court?essentiels(d,bl.map((x,i)=>({x,i}))).map(b=>b.i):bl.map((_,i)=>i),chaque=f=>bl.forEach((x,i)=>{if(garde.includes(i))wk(i,f(i),x)});
   if(!D.court||D.done.kg)add('kg',a-40,'habit',{t:'Pesée au réveil',s:'À jeun, après les toilettes',k:'scale'});
@@ -70,10 +70,12 @@ function plan(d){
   if(ty==='bureau')chaque(i=>i?z+60:a-75);
   if(ty==='leger'||ty==='repos')chaque(i=>i?l+240:a+90);
   if((ty==='leger'||ty==='repos')&&(!D.court||D.done.walk))add('walk',l+90,'habit',{t:'Marche, 30 min',s:'Allure confortable',k:'walk'});
-  for(const id in D.add||{})add(id,D.add[id].time,'work',{x:real(D.add[id].x),plus:1});
+  for(const id in D.add||{})add(id,D.add[id].time,'work',{x:real(D.add[id].x),plus:1,fixe:true});
   for(const s of out){s.done=D.done[s.id];s.skip=!!(D.skip&&D.skip[s.id]);
     if(s.type==='work'){const x=s.done&&s.done.x||s.x;if(x!==s.x)delete s.gene;s.x=x;s.r=rx(x,d);s.t=EXO[x].n;s.s=`${s.r.defi?'Défi : ':''}${rxText(s.r)}, ${mins(s.r.sec)} min`}
-    s.pre=!s.done&&dt(d).setHours(0,s.time,0,0)<S().startAt-6e5}
+  }
+  if(d>=ymd())Agenda.decaler(d,out);
+  for(const s of out)s.pre=!s.done&&dt(d).setHours(0,s.time,0,0)<S().startAt-6e5;
   return out.sort((x,y)=>x.time-y.time);
 }
 const score=d=>{const p=plan(d).filter(s=>!s.pre&&!s.skip),n=p.filter(s=>s.done).length;return{n,of:p.length,r:p.length?n/p.length:0}};
