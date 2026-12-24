@@ -25,7 +25,7 @@ const Player=(()=>{
     else{const n=full?s.dur:Math.round(P.el);P.log[s.set]=s.sd&&s.sd.includes('droit')?Math.min(P.log[s.set],n):n}}
   function go(n,full){credit(full);P.i=n;P.el=0;P.tick=-1;if(P.i>=P.st.length)return finish();const k=cur().k;beep(k==='rest'?440:880,180);buzz(k==='rest'?200:[80,60,80]);draw()}
   function loop(){cancelAnimationFrame(raf);const f=()=>{if(!P||P.end)return;const n=performance.now(),dt=Math.min(1.5,(n-P.last)/1000);P.last=n;
-      if(P.run){P.el+=cur().k==='rest'?Math.max(dt,0):dt;P.spent+=dt;if(P.el>=cur().dur){go(P.i+1,true);if(!P||P.end)return}}
+      if(P.run){P.el+=cur().k==='rest'?Math.max(dt,0):dt;P.spent+=dt;FIG.pace(dt);if(P.el>=cur().dur){go(P.i+1,true);if(!P||P.end)return}}
       paint();raf=requestAnimationFrame(f)};P.last=performance.now();raf=requestAnimationFrame(f)}
   const tempo=r=>r.ph?`<div class="tempo" aria-hidden="true">${r.ph.map(p=>`<i style="flex:${p[1]}"><b></b><span>${p[0]} ${num(p[1])} s</span></i>`).join('')}</div>`:'';
   function draw(){
@@ -34,25 +34,25 @@ const Player=(()=>{
     el.className='pl-'+(s.k==='hold'?'work':s.k);
     el.innerHTML=`<header><button class="ib" data-p="close" aria-label="Quitter la séance">${ico('x')}</button><div><strong>${r.e.n}</strong><span>${r.e.kind==='flow'?`Mouvement ${Math.min(r.sets,(work?s.set:nx?nx.set:0)+1)} sur ${r.sets}`:`${r.on?'Tour':'Série'} ${(work?s.set:nx?nx.set:r.sets-1)+1} sur ${r.sets}${s.sd?', '+s.sd:''}`}</span></div><button class="ib" data-p="son" aria-label="${S().son?'Couper':'Activer'} le son" aria-pressed="${S().son}">${ico(S().son?'son':'mute')}</button></header>
       <div class="dots">${sets.map(q=>`<i class="${q.set<(work?s.set:nx?nx.set:99)?'on':work&&q.set===s.set?'cur':''}"></i>`).join('')}</div>
-      <div class="stage"><svg class="ring" viewBox="0 0 300 300" aria-hidden="true"><circle cx="150" cy="150" r="140"/><circle id="arc" cx="150" cy="150" r="140" pathLength="100"/></svg><svg class="fig" id="pfig" viewBox="${FIG.boxOf(s.pose)}" aria-hidden="true"></svg></div>
+      <div class="stage"><svg class="ring" viewBox="0 0 300 300" aria-hidden="true"><circle cx="150" cy="150" r="140"/><circle id="arc" cx="150" cy="150" r="140" pathLength="100"/></svg>${FIG.tag(s.pose,0,'pf')}<p class="mu" aria-live="off"></p></div>
       <div class="read"><div id="big" class="big"></div><div id="cue" class="cue">${s.l||''}</div>${s.k==='work'?tempo(r):`<p class="tip">${s.k==='prep'?(r.name===r.e.n?'':r.name+'. ')+r.e.cue[0]+'.':s.tip||(s.short?'':s.k==='rest'?`Ensuite : ${r.e.kind==='hold'?r.reps+' s':r.reps+' répétitions'}. ${r.e.cue[((nx?nx.set:0))%r.e.cue.length]}.`:s.jump&&r.e.bpm?`Cadence ${r.e.bpm} sauts par minute, suis le bip.`:r.e.cue[s.set%r.e.cue.length]+'.')}</p>`}
       ${s.adj&&prevSet?`<div class="adj"><span>Répétitions faites</span><button data-p="minus" aria-label="Une répétition de moins">${ico('minus')}</button><output id="adj">${P.log[prevSet.set]}</output><button data-p="plus" aria-label="Une répétition de plus">${ico('plus')}</button></div>`:''}</div>
       <footer><button class="ib" data-p="back" aria-label="Étape précédente">${ico('prev')}</button><button class="go" data-p="pause">${P.run?'Pause':'Reprendre'}</button>${s.k==='rest'&&!s.short?`<button class="ib" data-p="more" aria-label="Ajouter 15 secondes de repos">+15</button>`:''}<button class="ib" data-p="next" aria-label="${work?'Terminer la série':'Passer'}">${ico('next')}</button></footer>`;
     paint()}
   function paint(){
     const s=cur(),r=P.r,left=Math.max(0,s.dur-P.el),big=document.getElementById('big'),arc=document.getElementById('arc');if(!big)return;
-    let t=0,spin=0,txt;
-    if(s.k==='work'){const q=phaseAt(r.ph,r.one,Math.min(P.el,s.dur-.001));t=q.t;txt=`${q.rep+1}<small>/${r.reps}</small>`;const key=q.rep*9+q.i;
+    let t=0,spin=0,rep=0,ph='',fx=1,txt;
+    if(s.k==='work'){const q=phaseAt(r.ph,r.one,Math.min(P.el,s.dur-.001));t=q.t;rep=q.rep;ph=r.ph[q.i][0];txt=`${q.rep+1}<small>/${r.reps}</small>`;const key=q.rep*9+q.i;
       if(key!==P.tick){P.tick=key;if(P.run)beep(q.i===0?760:r.ph[q.i][2]===r.ph[q.i][3]?520:620,55);document.getElementById('cue').textContent=r.ph[q.i][0]}
       el.querySelectorAll('.tempo i').forEach((n,i)=>{n.classList.toggle('on',i===q.i);n.firstChild.style.width=(i<q.i?100:i===q.i?q.f*100:0)+'%'});arc.style.strokeDashoffset=100-100*P.el/s.dur}
     else{const c=Math.ceil(left);txt=c>=60?`${Math.floor(c/60)}:${pad(c%60)}`:c+'<small>s</small>';arc.style.strokeDashoffset=100*(1-left/s.dur);
-      if(s.jump&&r.e.ph){const one=r.e.ph.reduce((a,p)=>a+p[1],0),q=phaseAt(r.e.ph,one,P.el);t=q.t;const key=q.rep*9+q.i;if(key!==P.tick){P.tick=key;if(P.run)beep(c<=3?880:q.i?520:660,45,.1);document.getElementById('cue').textContent=r.e.ph[q.i][0]}}
-      else if(s.jump){const b=60/r.e.bpm,j=P.el/b,f=j%1;t=Math.sin(f*Math.PI);spin=f+.5;if(Math.floor(j)!==P.tick){P.tick=Math.floor(j);if(P.run)beep(c<=3?880:560,35,.1)}}
+      if(s.jump&&r.e.ph){const one=r.e.ph.reduce((a,p)=>a+p[1],0),q=phaseAt(r.e.ph,one,P.el);t=q.t;ph=r.e.ph[q.i][0];const key=q.rep*9+q.i;if(key!==P.tick){P.tick=key;if(P.run)beep(c<=3?880:q.i?520:660,45,.1);document.getElementById('cue').textContent=r.e.ph[q.i][0]}}
+      else if(s.jump){const b=60/r.e.bpm,j=P.el/b,f=j%1;t=Math.sin(f*Math.PI);spin=f+.5;fx=f<.2||f>.8?1:.5;if(Math.floor(j)!==P.tick){P.tick=Math.floor(j);if(P.run)beep(c<=3?880:560,35,.1)}}
       else{if(s.flow&&s.pose!=='hipflex'||s.k==='hold')t=.5-.5*Math.cos(P.el/(s.flow?5:s.pose==='march'?2:3.5)*2*Math.PI);if(s.k==='hold'&&s.pose==='hipflex')t=Math.min(1,P.el/4);
         if(c!==P.tick){P.tick=c;if(P.run&&c<=3&&c>0)beep(520,70)}}}
     if(big.innerHTML!==txt)big.innerHTML=txt;
     if(matchMedia('(prefers-reduced-motion:reduce)').matches)t=Math.round(t);
-    document.getElementById('pfig').innerHTML=FIG.svg(s.pose,t,spin)}
+    const c=el.querySelector('.pf');if(c&&(P.run||!c.dataset.ok||FIG.view[s.pose])){const o={},m=typeof P3==='undefined'?0:P3[s.pose]||0,sd=s.sd||(s.flow&&/côté/.test(s.l)?s.l:'');if(FIG.d3&&m){const w=Corps.work(s.pose,ph),n=FIG.mus(w),u=el.querySelector('.mu');w.fx*=s.k==='rest'||s.k==='prep'?.35:fx*(s.k==='hold'&&!s.jump?.85+.15*Math.sin(P.el*2.2):1);o.w=w;if(u&&u.textContent!==n)u.textContent=n}FIG.draw(c,s.pose,t,{...o,spin,pad:.84,up:.02,mir:sd?sd.includes('gauche')!==!!m.gauche:!!m.alt&&rep%2===1});c.dataset.ok=1}}
   function finish(){
     P.end=true;P.run=false;const r=P.r,e=r.e;beep(880,250);buzz([120,80,240]);
     const tot=P.log.reduce((a,b)=>a+b,0),u=r.on||e.kind==='hold'||e.kind==='flow'?'secondes'+(r.side>1?' par côté':''):'répétitions'+(r.side>1?' par côté':'');

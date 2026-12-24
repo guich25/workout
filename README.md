@@ -34,11 +34,23 @@ L'APK `release` sort non signé. Pour qu'une mise à jour s'installe sans perdre
 | `www/data.js` | Exercices, semaine type, phases, aliments, sources |
 | `www/program.js` | Planning du jour, prescription, progression, totaux |
 | `www/player.js` | Séance guidée : rythme, séries, répétitions, repos |
-| `www/figure.js` | Mannequin animé (cinématique inverse, SVG) |
+| `www/poses.js` | Images clés et muscles de chaque démonstration 3D |
+| `www/corps.js` | Squelette, cinématique inverse, muscles en surbrillance, rendu WebGL2 |
+| `www/corps-data.js` | Corps 3D généré par `scripts/corps.py` |
+| `www/figure.js` | Choix entre la 3D et un mannequin plat en SVG si WebGL2 manque |
+| `www/coach.js` | Récap de la semaine à coller dans une IA, contrôle et application de sa réponse |
 | `www/native.js` | Rappels Android, écran allumé, bouton retour |
 | `www/store.js` | Stockage local, synchronisation privée sur claude.ai |
 | `www/app.js`, `www/app.css` | Écrans et styles |
 | `www/vendor/` | Fichiers externes copiés par `npm run vendor` |
+
+## Programme de la semaine avec une IA
+
+L'application n'appelle aucune API. Elle copie un récap de la semaine et le format de réponse attendu (`workout-semaine-1`). La réponse collée est contrôlée : exercices connus, bornes, semaine, nombre de blocs. Les changements s'affichent avant d'être appliqués.
+
+## Corps 3D
+
+Le corps vient de [MakeHuman](https://static.makehumancommunity.org/), dont les données sont en CC0 1.0 (domaine public). `scripts/corps.py` règle la morphologie, ajoute short, chaussures et cheveux, puis écrit `www/corps-data.js`. Les muscles mis en couleur sont une indication pédagogique, pas une mesure.
 
 ## Limites connues
 

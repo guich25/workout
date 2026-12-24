@@ -162,7 +162,9 @@ function remind(){if(!Native.on)return'';const n=S().nt,ok=Native.perm==='grante
 function open(html,ctx){sheetCtx=ctx||null;sheet.innerHTML=`<button class="ib cl" data-a="shut" aria-label="Fermer">${ico('x')}</button>${html}`;if(!sheet.open)sheet.showModal();sheet.scrollTop=0}
 const shut=()=>{keepNote();sheet.close();sheet.innerHTML='';sheetCtx=null};
 const spec=r=>`<dl class="spec"><div><dt>${r.on?'Tours':'Séries'}</dt><dd>${r.sets}</dd></div>${r.e.kind==='flow'?'':`<div><dt>${r.on?'Effort':r.ph?(r.side>1?'Par côté':'Répétitions'):'Tenue'}</dt><dd>${r.on?r.on+' s':r.reps+(r.ph?'':' s')}</dd></div><div><dt>Repos</dt><dd>${r.on?r.off:r.rest} s</dd></div>`}<div><dt>Durée</dt><dd>${mins(r.sec)} min</dd></div></dl>`;
-const exoBody=r=>`<div class="spic">${FIG.tag(r.pose,0,'anim')}</div><h2>${r.e.n}</h2><p class="var">${r.name===r.e.n?'':r.name+'. '}${r.ph?`Rythme : ${tempoText(r)}.`:''}</p>${spec(r)}<ul class="cues">${r.e.cue.map(c=>`<li>${c}</li>`).join('')}</ul><p class="err"><b>À éviter.</b> ${r.e.err}</p>`;
+let lent=false;
+const muscles=p=>{const m=typeof P3!=='undefined'&&P3[p];if(!m)return'';const l=k=>Corps.names(m[k]||[]).join(', ');return`<p class="musc"><b>Travaille surtout :</b> ${l('m')}.${m.s&&m.s.length?` <b>Aident aussi :</b> ${l('s')}.`:''}</p>`};
+const exoBody=r=>`<div class="spic">${FIG.tag(r.pose,0,'anim')}<p class="phl" aria-hidden="true"></p></div>${FIG.d3?`<div class="chips vues" role="group" aria-label="Angle de la démonstration">${[['','3/4'],['0','Profil'],['90','Face'],['-90','Dos']].map(([k,l])=>`<button data-a="vue" data-k="${k}" data-x="${r.pose}">${l}</button>`).join('')}<button data-a="lent" aria-pressed="${lent}">Ralenti</button></div>`:''}<h2>${r.e.n}</h2>${muscles(r.pose)}<p class="var">${r.name===r.e.n?'':r.name+'. '}${r.ph?`Rythme : ${tempoText(r)}.`:''}</p>${spec(r)}<ul class="cues">${r.e.cue.map(c=>`<li>${c}</li>`).join('')}</ul><p class="err"><b>À éviter.</b> ${r.e.err}</p>`;
 function slotSheet(d,id){const s=plan(d).find(z=>z.id===id);if(!s)return;const fut=d>today,tm=`<label class="fd rowf"><span>Heure ${d===today?'aujourd’hui':'ce jour-là'}</span><input type="time" id="stime" data-id="${id}" data-d="${d}" value="${hm(s.time)}"></label>`;
   const more=`${s.plus&&!s.done?`<button class="gh" data-a="rmadd" data-id="${id}" data-d="${d}">Retirer</button>`:s.done?`<button class="gh" data-a="chk" data-id="${id}" data-d="${d}">Décocher</button>`:s.skip?`<button class="gh" data-a="skip" data-id="${id}" data-d="${d}">Remettre au programme</button>`:`<button class="gh" data-a="skip" data-id="${id}" data-d="${d}">Passer</button>`}`;
   if(s.type==='work'){const alt=Object.keys(GRP).sort((a,b)=>(b===EXO[s.x].g)-(a===EXO[s.x].g)).map(g=>[GRP[g],Object.keys(EXO).filter(x=>EXO[x].g===g&&x!==s.x&&real(x)===x)]);
@@ -195,6 +197,7 @@ const ACT={
   mon:b=>{const m=dt(month+'-01');m.setMonth(m.getMonth()+ +b.dataset.n);month=ymd(m).slice(0,7);render()},
   exo:b=>{const x=b.dataset.x,r=rx(x);open(exoBody(r)+`<div class="act"><button class="go" data-a="free" data-x="${x}">Faire maintenant</button></div><form id="fadd" data-x="${x}"><h3>Ajouter à une journée</h3><div class="grid"><label class="fd"><span>Jour</span><select id="ad">${Array.from({length:7},(_,i)=>addD(today,i)).map((d,i)=>`<option value="${d}">${i?cap(fr(d,{weekday:'long',day:'numeric'})):'Aujourd’hui'}</option>`).join('')}</select></label><label class="fd"><span>Heure</span><input type="time" id="at" value="${hm(Math.min(1425,Math.ceil((nowM()+10)/15)*15))}"></label></div><div class="act"><button class="gh">Ajouter</button></div></form>`)},
   rmadd:b=>{const{id,d}=b.dataset,o=Store.day(d).add[id];Store.edit(d,D=>{delete D.add[id]});shut();render();toast('Bloc retiré.',()=>Store.edit(d,D=>{D.add[id]=o}))},
+  vue:b=>FIG.turn(b.dataset.x,b.dataset.k===''?null:+b.dataset.k),lent:b=>{lent=!lent;b.setAttribute('aria-pressed',lent)},
   bg:b=>{BF.g=b.dataset.k;render()},bf:b=>{BF[b.dataset.k]=!BF[b.dataset.k];render()},
   free:b=>{shut2();Player.open(today,'x'+Date.now(),b.dataset.x)},
   eau:b=>{const v=+b.dataset.v,n=v===500&&plan(today).find(s=>s.type==='water'&&!s.done);if(n)Store.edit(today,D=>{D.done[n.id]={at:Date.now()}});else Store.edit(today,D=>{(D.eau=D.eau||[]).push({v,at:Date.now()})});render();toast(`${v} ml ajoutés.`,()=>Store.edit(today,D=>{if(n)delete D.done[n.id];else D.eau.pop()}))},
@@ -269,11 +272,11 @@ const mk=()=>ymd()+plan(ymd()).map(s=>state(s,ymd())).join()+(pick(plan(ymd()))|
 const typing=()=>/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||'');
 setInterval(()=>{if(tab==='jour'&&!sheet.open&&!Player.active&&!typing()&&mk()!==sig){if(sel===today)sel=ymd();render()}},15000);
 const rm=matchMedia('(prefers-reduced-motion:reduce)');let lastT=0;
-const anim=n=>{requestAnimationFrame(anim);if(rm.matches||document.hidden||Player.active||n-lastT<33)return;lastT=n;
-  document.querySelectorAll('svg.anim').forEach(el=>{const p=el.dataset.pose,e=Object.values(EXO).find(z=>z.pose===p||(z.poses||[]).includes(p)),s=n/1000;
-    if(p==='rope'){const j=s*110/60,f=j%1;el.innerHTML=FIG.svg(p,Math.sin(f*Math.PI),f+.5)}
-    else if(e&&e.ph){const ph=e.kind==='interval'?e.ph:[...e.ph,['',.6,e.ph[0][2],e.ph[0][2]]],one=ph.reduce((a,b)=>a+b[1],0);el.innerHTML=FIG.svg(p,Player.phaseAt(ph,one,s%one).t)}
-    else el.innerHTML=FIG.svg(p,.5-.5*Math.cos(s*1.4))})};
+const anim=n=>{requestAnimationFrame(anim);if(document.hidden)return;FIG.stills();if(Player.active||n-lastT<30)return;const dt=Math.min(.1,(n-lastT)/1000);lastT=n;
+  document.querySelectorAll('.fig.anim').forEach(el=>{const bx=el.getBoundingClientRect();if(!bx.width||bx.bottom<0||bx.top>innerHeight||sheet.open&&!sheet.contains(el))return;const p=el.dataset.pose,e=Object.values(EXO).find(z=>z.pose===p||(z.poses||[]).includes(p)),s=el._s=(el._s||0)+(rm.matches?0:dt*(lent&&sheet.contains(el)?.35:1)),m=typeof P3!=='undefined'&&P3[p]||0,cap=el.parentNode.querySelector('.phl'),cad=cap?{pad:.8,up:.055}:{};
+    if(p==='rope'){const j=s*110/60,f=j%1;FIG.draw(el,p,Math.sin(f*Math.PI),{...cad,spin:f+.5,w:FIG.d3&&{...Corps.work(p),fx:f<.2||f>.8?1:.5}})}
+    else if(e&&e.ph){const ph=e.kind==='interval'?e.ph:[...e.ph,['',.6,e.ph[0][2],e.ph[0][2]]],one=ph.reduce((a,b)=>a+b[1],0);const q=Player.phaseAt(ph,one,s);const pn=ph[q.i][0],w=FIG.d3&&Corps.has(p)&&Corps.work(p,pn);FIG.draw(el,p,q.t,{...cad,mir:!!m.alt&&q.rep%2===1,w});if(cap&&pn&&cap.dataset.p!==pn){cap.dataset.p=pn;cap.innerHTML=pn+(w?`<small>${FIG.mus(w)}</small>`:'')}}
+    else{const w=FIG.d3&&Corps.has(p)&&Corps.work(p);if(cap&&w&&!cap.textContent)cap.innerHTML=`<small>${FIG.mus(w)}</small>`;if(w)w.fx=.85+.15*Math.sin(s*2.2);FIG.draw(el,p,.5-.5*Math.cos(s*1.4),{...cad,w})}})};
 new ResizeObserver(()=>{if(tab==='prog')chart()}).observe(view);
 Store.onChange=k=>{if(k==='data'&&!sheet.open&&!Player.active&&!typing())render();else if(tab==='moi'&&!typing())render()};
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(TABS.some(t=>t[0]===h)&&h!==tab){tab=h;render()}});

@@ -56,6 +56,10 @@ adb('shell', 'input', 'keyevent', '4'); await sleep(1200); const un = await etat
 check('premier retour demande confirmation', /Touche encore/.test(un), un); shot('5-retour');
 adb('shell', 'input', 'keyevent', '4'); await sleep(1200); const deux = await etat();
 check('second retour ferme la séance', JSON.parse(deux).ouvert === false, deux);
+check('démonstration 3D', await js('FIG.d3'));
+await js(`document.querySelector('#nav [data-t=plan]').click()`); await sleep(500); await js(`document.querySelector('.lib').scrollIntoView()`); await sleep(6000); shot('7-banque');
+await js(`document.querySelector('.lib [data-x=goblet]').click()`); await sleep(3500); shot('8-exercice');
+await js(`Player.open(ymd(), 'essai', 'burpee')`); await sleep(11000); shot('9-burpees'); console.log('finesse 3D', await js('FIG.q')); await js('Player.back()'); await sleep(300); await js('Player.back()');
 await js('Native.test()'); adb('shell', 'input', 'keyevent', '3');
 await until('rappel affiché application en arrière-plan', () => /Rappel d.essai/.test(adb('shell', 'dumpsys', 'notification', '--noredact')), 30)
   .then(() => check('rappel reçu application en arrière-plan', true), e => check(e.message, false));

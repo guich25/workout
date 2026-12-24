@@ -49,6 +49,24 @@ Object.assign(POSE,{
   march:{A:{...STAND,a:[104,90],f:[112,114]},B:{...STAND,a:[104,90],g:[112,114]},kb:'down'},
 });
 const FIG={
+  // Démonstration en 3D quand l'appareil le permet, sinon mannequin plat en SVG.
+  view:{},q:1,
+  // téléphone lent : la démonstration perd en finesse plutôt qu'en fluidité
+  pace(dt){FIG._n=(FIG._n||0)+1;FIG._s=(FIG._s||0)+dt;if(FIG._n<40)return;if(FIG._s/FIG._n>.055&&FIG.q>.5)FIG.q*=.75;FIG._n=FIG._s=0},
+  // muscles d'une phase, en toutes lettres
+  mus:w=>{const t=Corps.names(w.m).join(', ');return t?t[0].toUpperCase()+t.slice(1):''},
+  get d3(){return!!(Corps&&Corps.init())},
+  draw(el,name,t,o={}){
+    if(el.tagName!=='CANVAS'){el.innerHTML=FIG.svg(name,t,o.spin||0);return}
+    const k=Math.min(2,devicePixelRatio||1)*(o.one?1:FIG.q),w=Math.round(el.clientWidth*k),h=Math.round(el.clientHeight*k);if(!w||!h)return;
+    if(el.width!==w||el.height!==h){el.width=w;el.height=h}
+    const v=FIG.view[name];if(v&&v.to!=null){const g=((v.to-v.az+540)%360)-180;v.az+=g*.16;if(Math.abs(g)<.5){v.az=v.to;v.to=null}}
+    Corps.paint(el,name,t,{...o,az:o.one?undefined:v&&v.az})},
+  // images fixes : quelques-unes par image affichée, gardées en mémoire
+  still:{},stills(){let n=0;for(const el of document.querySelectorAll('canvas.c3:not(.anim):not(.pf):not([data-ok])')){const b=el.getBoundingClientRect();if(!b.width||b.top>innerHeight+400||b.bottom<-400)continue;
+      const key=el.dataset.pose+'|'+el.dataset.t+'|'+b.width+'|'+b.height,c=FIG.still[key];if(c){el.width=c.width;el.height=c.height;el.getContext('2d').drawImage(c,0,0);el.dataset.ok=1;continue}
+      if(n++>2)return;FIG.draw(el,el.dataset.pose,+el.dataset.t,{one:1,pad:.86});const m=document.createElement('canvas');m.width=el.width;m.height=el.height;if(m.width){m.getContext('2d').drawImage(el,0,0);FIG.still[key]=m;el.dataset.ok=1}}},
+  turn(name,to){const p=P3[name],v=FIG.view[name]=FIG.view[name]||{az:p.az??38};v.to=to??p.az??38},
   ik(a,b,l1,l2,d){const x=b[0]-a[0],y=b[1]-a[1],D=Math.min(Math.hypot(x,y)||1,l1+l2-.01),h=Math.sqrt(Math.max(0,l1*l1-((l1*l1-l2*l2+D*D)/(2*D))**2)),k=(l1*l1-l2*l2+D*D)/(2*D)/(Math.hypot(x,y)||1),m=Math.hypot(x,y)||1;return[a[0]+x*k+d*h*y/m,a[1]+y*k-d*h*x/m]},
   svg(name,t=0,spin=0){
     const P=POSE[name],F=P.K||[P.A,P.B],j=Math.max(0,Math.min(F.length-2,Math.floor(t))),A=F[j],B=F[j+1],u=t-j,L=k=>A[k].map((v,i)=>v+(B[k][i]-v)*u),q={},te=X=>X.toe||P.toe||[10,0];
@@ -76,8 +94,12 @@ const FIG={
   },
   low:/pushup|plank|deadbug|catcow|child|climb|bridge|superman|side|bicycle|legraise|twist|floorp|bear|tap/,
   boxOf:n=>FIG.low.test(n)?'22 62 160 98':/hipflex|lunge|bulg|pike|calf|inch|march/.test(n)?'20 6 160 152':'20 -34 160 192',
-  tag(name,t,cls=''){return `<svg class="fig ${cls}" viewBox="${FIG.boxOf(name)}" data-pose="${name}" aria-hidden="true">${FIG.svg(name,t)}</svg>`},
+  tag(name,t,cls=''){if(FIG.d3&&Corps.has(name))return `<canvas class="fig c3 ${cls}" data-pose="${name}" data-t="${t}" aria-hidden="true"></canvas>`;return `<svg class="fig ${cls}" viewBox="${FIG.boxOf(name)}" data-pose="${name}" aria-hidden="true">${FIG.svg(name,t)}</svg>`},
 };
+POSE.closep=POSE.pushup;POSE.pullupS=POSE.pullup;
+// Un doigt posé sur la démonstration la fait tourner.
+{let g=null;document.addEventListener('pointerdown',e=>{const c=e.target.closest&&e.target.closest('canvas.c3.anim,canvas.c3.pf');if(!c||c.closest('button'))return;const n=c.dataset.pose;g={n,x:e.clientX,az:(FIG.view[n]||{az:P3[n].az??38}).az};c.setPointerCapture(e.pointerId)});
+document.addEventListener('pointermove',e=>{if(g)FIG.view[g.n]={az:g.az-(e.clientX-g.x)*.6}});for(const k of['pointerup','pointercancel'])document.addEventListener(k,()=>{g=null})}
 // Petites scènes pour les actions hors exercice
 const SCENE={
   water:p=>`<svg class="fig" viewBox="0 0 160 160" aria-hidden="true"><ellipse class="sh" cx="80" cy="150" rx="46" ry="5"/><path d="M42 18H118L108 146Q107 150 102 150H58Q53 150 52 146Z" fill="#fff" fill-opacity=".22"/><path d="M${45+(1-p)*6} ${40+(1-p)*80}Q62 ${34+(1-p)*80} 80 ${40+(1-p)*80}T${115-(1-p)*6} ${40+(1-p)*80}L107 142Q106 145 102 145H58Q54 145 53 142Z" fill="#8fdcff"/><path d="M42 18H118L108 146Q107 150 102 150H58Q53 150 52 146Z" fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round"/><path d="M56 34L62 118" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".7"/></svg>`,
