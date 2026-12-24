@@ -1,0 +1,53 @@
+// Essai sur émulateur : pilote la WebView de l'application de débogage par le protocole DevTools et vérifie rappels et stockage.
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+const PKG = 'com.guich25.workout', OUT = 'smoke';
+mkdirSync(OUT, { recursive: true });
+const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 1 << 26 });
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const until = async (label, fn, tries = 40) => { for (let i = 0; i < tries; i++) { try { const v = await fn(); if (v) return v; } catch {} await sleep(1500); } throw new Error('Délai dépassé : ' + label); };
+const check = (label, ok, info = '') => { console.log(`${ok ? 'OK ' : 'KO '} ${label} ${info}`); if (!ok) process.exitCode = 1; };
+const shot = n => writeFileSync(`${OUT}/${n}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26 }));
+let ws, seq = 0; const wait = new Map();
+async function attach() {
+  const pid = await until('processus', () => adb('shell', 'pidof', PKG).trim());
+  adb('forward', 'tcp:9333', `localabstract:webview_devtools_remote_${pid}`);
+  const page = await until('WebView', async () => (await (await fetch('http://127.0.0.1:9333/json')).json()).find(p => p.type === 'page'));
+  ws = new WebSocket(page.webSocketDebuggerUrl);
+  await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
+  ws.onmessage = m => { const d = JSON.parse(m.data); if (wait.has(d.id)) { wait.get(d.id)(d); wait.delete(d.id); } };
+  await until('application', () => js('typeof Native === "object" && !!Native.LN').catch(() => false));
+}
+const js = async expression => {
+  const id = ++seq, r = await new Promise((res, rej) => { wait.set(id, res); setTimeout(() => rej(new Error('DevTools muet')), 15000); ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } })); });
+  if (r.result.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || 'Erreur JS');
+  return r.result.result.value;
+};
+const start = () => adb('shell', 'am', 'start', '-W', '-n', `${PKG}/.MainActivity`);
+
+start(); await attach(); await sleep(2000); shot('1-profil');
+check('profil demandé au premier lancement', await js(`document.querySelector('#sheet').open`));
+await js(`(() => { for (const [k, v] of Object.entries({ age: 40, taille: 175, poids: 75, cible: 73 })) document.getElementById('o-' + k).value = v; document.querySelector('#fob').requestSubmit(); })()`);
+await sleep(1500); shot('2-accueil');
+adb('shell', 'pm', 'grant', PKG, 'android.permission.POST_NOTIFICATIONS');
+adb('shell', 'appops', 'set', PKG, 'SCHEDULE_EXACT_ALARM', 'allow');
+adb('shell', 'am', 'force-stop', PKG); start(); await attach();
+check('profil conservé après fermeture forcée', (await js('Store.state.p.taille')) === 175);
+check('notifications autorisées', (await js('Native.perm')) === 'granted');
+check('heure exacte autorisée', (await js('Native.exact')) === 'granted');
+await until('rappels programmés', () => js('Native.count > 0'));
+const n = await js('Native.LN.getPending().then(r => r.notifications.length)');
+const alarms = adb('shell', 'dumpsys', 'alarm').split('\n').filter(l => /^\s*(RTC_WAKEUP|RTC) #?\d*.*com\.guich25\.workout/.test(l)).length;
+check('rappels en attente', n > 20, `${n} dans l'application, ${alarms} alarmes vues par Android`);
+check('alarmes Android', alarms > 20);
+check('erreur de rappel', !(await js('Native.err || ""')), await js('Native.err || "aucune"'));
+await js(`document.querySelector('[data-t=moi]').click()`); await sleep(800); await js(`document.querySelector('#nt-b').closest('section').scrollIntoView()`); await sleep(800); shot('3-rappels');
+await js(`Player.open(ymd(), 'essai', 'pushup')`); await sleep(11000); shot('4-seance');
+check('écran gardé allumé', /KEEP_SCREEN_ON/.test(adb('shell', 'dumpsys', 'window', 'windows')));
+adb('shell', 'input', 'keyevent', '4'); await sleep(800); adb('shell', 'input', 'keyevent', '4'); await sleep(800);
+check('retour ferme la séance', !(await js('Player.shown')));
+await js('Native.test()'); adb('shell', 'input', 'keyevent', '3');
+await until('rappel affiché application en arrière-plan', () => /Rappel d.essai/.test(adb('shell', 'dumpsys', 'notification', '--noredact')), 30)
+  .then(() => check('rappel reçu application en arrière-plan', true), e => check(e.message, false));
+adb('shell', 'cmd', 'statusbar', 'expand-notifications'); await sleep(2000); shot('5-notification');
+process.exit(process.exitCode || 0);

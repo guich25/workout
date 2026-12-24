@@ -1,0 +1,23 @@
+{
+  "name": "workout",
+  "private": true,
+  "version": "0.1.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "python3 -m http.server 8000 -d www",
+    "vendor": "node scripts/vendor.mjs",
+    "sync": "npm run vendor && cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/local-notifications": "^9.0.1",
+    "@fontsource-variable/archivo": "^5.3.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1"
+  }
+}

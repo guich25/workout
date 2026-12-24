@@ -18,8 +18,8 @@ const Player=(()=>{
   function open(d,id,x,at){
     const r=rx(x,d);P={d,id,x,r,st:steps(r),i:0,el:0,last:performance.now(),run:true,log:Array(r.sets).fill(0),tick:-1,t0:Date.now(),spent:0};
     if(at&&at.i<P.st.length){P.i=at.i;P.log=at.log;P.spent=at.spent;P.run=false}
-    el.hidden=false;document.body.classList.add('lock');draw();loop();el.querySelector('[data-p=pause]')?.focus()}
-  function close(){cancelAnimationFrame(raf);P=null;el.hidden=true;document.body.classList.remove('lock');App.render()}
+    Native.awake(true);el.hidden=false;document.body.classList.add('lock');draw();loop();el.querySelector('[data-p=pause]')?.focus()}
+  function close(){Native.awake(false);cancelAnimationFrame(raf);P=null;el.hidden=true;document.body.classList.remove('lock');App.render()}
   const cur=()=>P.st[P.i];
   function credit(full){const s=cur();if(s.set==null)return;
     if(s.k==='work'){const n=full?P.r.reps:Math.min(P.r.reps,Math.floor(P.el/P.r.one+.15));P.log[s.set]=s.sd&&s.sd.includes('droit')?Math.min(P.log[s.set],n):n}
@@ -76,5 +76,5 @@ const Player=(()=>{
   document.addEventListener('visibilitychange',()=>{if(!P||P.end)return;if(document.hidden)P.away=Date.now();
     else{const s=cur(),g=(Date.now()-(P.away||Date.now()))/1000;P.last=performance.now();if(s.k==='rest')P.el=Math.min(s.dur-.01,P.el+g);else if(g>2){P.run=false;draw()}}});
   document.addEventListener('keydown',e=>{if(!P)return;if(e.key==='Escape')el.querySelector('[data-p=close]').click();if(e.key==='ArrowRight')el.querySelector('[data-p=next]')?.click()});
-  return{open,phaseAt,get active(){return P&&!P.end?{d:P.d,id:P.id,x:P.x,i:P.i,log:P.log,spent:P.spent}:null},_skip(n){if(P)P.el=n}};
+  return{open,phaseAt,get active(){return P&&!P.end?{d:P.d,id:P.id,x:P.x,i:P.i,log:P.log,spent:P.spent}:null},back(){el.querySelector('[data-p=close]')?.click()},get shown(){return!!P},_skip(n){if(P)P.el=n}};
 })();

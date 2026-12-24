@@ -39,6 +39,7 @@ function vJour(){
   const p=plan(today),T=totals(today),sc=score(today),g=protT(),t=S().t,grp=[['Matin',0,S().h.lunch-20],['Après-midi',S().h.lunch-20,S().h.end-20],['Soir',S().h.end-20,1e4]];
   return hero(p)+`<div class="wrap"><section class="stats" aria-label="Bilan du jour">${ring(sc.r,'Actions',`${sc.n}/${sc.of}`,'cochées','c1')}${ring(T.eau/t.eau,'Eau',num(T.eau/1000)+' L',`sur ${num(t.eau/1000)} L`,'c2')}${ring(g?T.prot/g:0,'Protéines',T.prot+' g',g?`sur ${g} g`:'à régler','c3')}</section>
   ${S().cal?'':`<button class="note" data-a="cal"><b>Règle le programme à ton niveau</b><span>Je ne connais pas encore tes maximums. Un test de 10 minutes ajuste pompes, tractions, dips et gainage.</span></button>`}
+  ${Native.on&&Native.perm!=='granted'?`<button class="note" data-a="ask"><b>Active les rappels</b><span>Android a besoin de ton accord pour t’avertir à l’heure de chaque action.</span></button>`:''}
   ${typeBar(today)}
   <div class="days">${grp.map(([n,a,b])=>{const l=p.filter(s=>s.time>=a&&s.time<b);return l.length?`<section><h2>${n}</h2><ol class="tl">${l.map(s=>row(s,today)).join('')}</ol></section>`:''}).join('')}</div></div>`}
 const typeBar=d=>`<div class="seg" role="group" aria-label="Type de journée">${Object.entries(TYPES).map(([k,v])=>`<button data-a="type" data-d="${d}" data-k="${k}" aria-pressed="${dayType(d)===k}">${v}</button>`).join('')}</div>`;
@@ -103,15 +104,18 @@ function chart(){const el=$('#chart');if(!el)return;const W=el.clientWidth,H=200
 
 /* ---------- Profil ---------- */
 const fld=(id,l,v,o='')=>`<label class="fd"><span>${l}</span><input id="${id}" data-set="${id}" value="${v??''}" ${o||'inputmode="decimal"'} autocomplete="off"></label>`;
-function vMoi(){const s=S(),J=['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'],md={cloud:'Synchronisé en privé sur ton compte Claude, sur tous tes appareils.',local:'Enregistré uniquement dans ce navigateur pour l’instant.',err:'La synchronisation ne répond pas. Tes données restent dans ce navigateur et repartiront ensuite.'}[Store.mode];
+function vMoi(){const s=S(),J=['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'],md={cloud:'Synchronisé en privé sur ton compte Claude, sur tous tes appareils.',local:Native.on?'Enregistré uniquement sur ce téléphone.':'Enregistré uniquement dans ce navigateur pour l’instant.',err:'La synchronisation ne répond pas. Tes données restent dans ce navigateur et repartiront ensuite.'}[Store.mode];
   return `<header class="head"><h1>Profil et réglages</h1><p id="mode">${md}</p></header><div class="wrap two"><div>
   <section class="card"><h2>Toi</h2><div class="grid"><label class="fd"><span>Sexe</span><select id="p-sexe" data-set="p-sexe"><option value="h" ${s.p.sexe==='h'?'selected':''}>Homme</option><option value="f" ${s.p.sexe==='f'?'selected':''}>Femme</option></select></label>${fld('p-age','Âge',s.p.age)}${fld('p-taille','Taille, cm',s.p.taille)}${fld('p-poids','Poids de départ, kg',s.p.poids&&num(s.p.poids))}${fld('p-cible','Objectif, kg',s.p.cible&&num(s.p.cible))}</div><p class="hint">L’objectif de départ est une proposition, à toi de le changer.</p><button class="gh" data-a="cal">${s.cal?'Refaire le test de niveau':'Faire le test de niveau'}</button></section>
   <section class="card"><h2>Cibles</h2><div class="grid">${fld('t-prot','Protéines, g par kg',num(s.t.prot))}${fld('t-eau','Eau, ml',s.t.eau)}${fld('t-crea','Créatine, g',num(s.t.crea))}${fld('t-deficit','Déficit, kcal (500 max)',s.t.deficit)}<label class="fd wide"><span>Activité quotidienne</span><select id="t-act" data-set="t-act">${[[1.4,'Très assis (1,4)'],[1.5,'Assis, avec les blocs (1,5)'],[1.6,'Assis, blocs et marche (1,6)'],[1.7,'Actif (1,7)']].map(o=>`<option value="${o[0]}" ${o[0]==s.t.act?'selected':''}>${o[1]}</option>`).join('')}</select></label></div></section>
   <section class="card"><h2>Horaires</h2><div class="grid">${fld('h-start','Début du travail',hm(s.h.start),'type="time"')}${fld('h-lunch','Déjeuner',hm(s.h.lunch),'type="time"')}${fld('h-end','Fin du travail',hm(s.h.end),'type="time"')}${fld('start','Début du programme',s.start,'type="date"')}</div>${J.map((j,i)=>`<label class="fd rowf"><span>${j}</span><select id="ty-${i}" data-set="ty-${i}">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}" ${s.types[i]===k?'selected':''}>${v}</option>`).join('')}</select></label>`).join('')}</section></div>
-  <div><section class="card"><h2>Matériel</h2><p class="hint">Kettlebell 15 kg, corde, tapis et bureau assis debout sont pris en compte. Précise ta chaise romaine :</p>${[['bar','Barre de traction','sinon rowing kettlebell'],['dipbars','Barres à dips','sinon pompes'],['armrest','Appuis pour les avant-bras','sinon dead bug au tapis']].map(e=>`<label class="sw"><input type="checkbox" id="eq-${e[0]}" data-set="eq-${e[0]}" ${s.eq[e[0]]?'checked':''}><span><b>${e[1]}</b><small>${e[2]}</small></span></label>`).join('')}<label class="sw"><input type="checkbox" id="son" data-set="son" ${s.son?'checked':''}><span><b>Bips de rythme</b><small>pendant les séances guidées</small></span></label></section>
+  <div>${remind()}<section class="card"><h2>Matériel</h2><p class="hint">Kettlebell 15 kg, corde, tapis et bureau assis debout sont pris en compte. Précise ta chaise romaine :</p>${[['bar','Barre de traction','sinon rowing kettlebell'],['dipbars','Barres à dips','sinon pompes'],['armrest','Appuis pour les avant-bras','sinon dead bug au tapis']].map(e=>`<label class="sw"><input type="checkbox" id="eq-${e[0]}" data-set="eq-${e[0]}" ${s.eq[e[0]]?'checked':''}><span><b>${e[1]}</b><small>${e[2]}</small></span></label>`).join('')}<label class="sw"><input type="checkbox" id="son" data-set="son" ${s.son?'checked':''}><span><b>Bips de rythme</b><small>pendant les séances guidées</small></span></label></section>
   <section class="card"><h2>Ce que disent les études</h2><p>Aucun programme ne garantit un résultat. Celui-ci s’appuie sur ces travaux, avec leurs limites. Le choix des exercices, des séries et des horaires reste le mien.</p><div class="src">${SRC.map(r=>`<details><summary>${r.t}</summary><p>${r.q}</p><p><b>Dans l’application.</b> ${r.u}</p><a href="${r.l}" target="_blank" rel="noopener">${r.c}</a></details>`).join('')}</div></section>
   <section class="card"><h2>Sécurité</h2><p>Arrête-toi en cas de douleur vive, de douleur dans la poitrine, de vertige ou d’essoufflement anormal, et consulte. Demande un avis médical avant de commencer si tu as un problème cardiaque, rénal, articulaire ou un traitement en cours.</p></section>
   <section class="card"><h2>Tes données</h2><div class="act"><button class="gh" data-a="export">Copier une sauvegarde</button><button class="gh" data-a="import">Restaurer</button><button class="gh" data-a="reset">Tout effacer</button></div></section></div></div>`}
+
+function remind(){if(!Native.on)return'';const n=S().nt,ok=Native.perm==='granted';
+  return `<section class="card"><h2>Rappels</h2><p>${ok?`${Native.count} rappels programmés sur les 7 prochains jours.`:'Les notifications ne sont pas autorisées.'}</p>${ok&&Native.exact!=='granted'?'<p class="hint">Android peut retarder les rappels. Autorise les alarmes pour les recevoir à l’heure.</p>':''}<div class="act">${ok?'<button class="gh" data-a="ntest">Envoyer un essai</button>':'<button class="go" data-a="ask">Autoriser</button>'}${ok&&Native.exact!=='granted'?'<button class="go" data-a="exact">Rappels à l’heure exacte</button>':''}</div>${[['b','Blocs d’exercice',''],['w','Eau',''],['c','Créatine',''],['f','Repas et protéines',''],['h','Pesée, bureau debout et marche','']].map(e=>`<label class="sw"><input type="checkbox" id="nt-${e[0]}" data-set="nt-${e[0]}" ${n[e[0]]?'checked':''}><span><b>${e[1]}</b></span></label>`).join('')}</section>`}
 
 /* ---------- Panneaux ---------- */
 function open(html,ctx){sheetCtx=ctx||null;sheet.innerHTML=`<button class="ib cl" data-a="shut" aria-label="Fermer">${ico('x')}</button>${html}`;if(!sheet.open)sheet.showModal();sheet.scrollTop=0}
@@ -158,6 +162,9 @@ const ACT={
   kgdel:b=>{Store.set(s=>{s.poids=s.poids.filter(z=>z.d!==b.dataset.d)});render()},
   export:async()=>{const j=JSON.stringify({state:Store.state,days:Store.days});try{await navigator.clipboard.writeText(j);toast('Sauvegarde copiée. Colle-la dans une note.')}catch(e){open(`<h2>Sauvegarde</h2><p>Copie ce texte et garde-le dans une note.</p><textarea id="bk" readonly rows="8">${esc(j)}</textarea>`)}},
   import:()=>open(`<h2>Restaurer une sauvegarde</h2><p>Le contenu collé remplace les données actuelles.</p><form id="fimp"><label class="fd"><span>Sauvegarde</span><textarea id="imp" rows="6"></textarea></label><div class="act"><button class="go">Restaurer</button></div></form>`),
+  ask:async()=>{const p=await Native.ask();toast(p==='granted'?'Rappels activés.':'Refusé. Tu peux les autoriser dans les réglages Android de l’application.')},
+  exact:()=>Native.askExact(),
+  ntest:async()=>{await Native.test();toast('Rappel d’essai dans 10 secondes. Tu peux verrouiller le téléphone.')},
   reset:()=>open(`<h2>Tout effacer ?</h2><p>Séances, pesées et réglages seront supprimés sur tous tes appareils. Copie une sauvegarde avant si tu hésites.</p><div class="act"><button class="go" data-a="reset2">Effacer définitivement</button><button class="gh" data-a="shut">Annuler</button></div>`),
   reset2:()=>{const n=newState();for(const d in Store.days)Store.edit(d,D=>{for(const k in D)delete D[k];D.done={}});Store.set(s=>{for(const k in s)delete s[k];Object.assign(s,n)});shut();render();toast('Données effacées.')},
 };
@@ -186,8 +193,17 @@ document.addEventListener('change',e=>{const t=e.target;
   else if(k==='p-sexe')Store.set(s=>{s.p.sexe=t.value});
   else if(a==='h'){const m=t.value&&toMin(t.value),h={...S().h,[b]:m};if(!t.value||h.start+120>h.lunch||h.lunch+180>h.end)bad='Garde au moins 2 h avant le déjeuner et 3 h après.';else Store.set(s=>{s.h[b]=m})}
   else if(k==='start'){if(t.value)Store.set(s=>{s.start=t.value;s.startAt=Math.min(s.startAt,+dt(t.value).setHours(0,0,0,0))})}
-  else if(a==='ty')Store.set(s=>{s.types[+b]=t.value});else if(a==='eq')Store.set(s=>{s.eq[b]=t.checked});else if(k==='son')Store.set(s=>{s.son=t.checked});
+  else if(a==='ty')Store.set(s=>{s.types[+b]=t.value});else if(a==='nt')Store.set(s=>{s.nt={...s.nt,[b]:t.checked}});else if(a==='eq')Store.set(s=>{s.eq[b]=t.checked});else if(k==='son')Store.set(s=>{s.son=t.checked});
   toast(bad||'Réglage enregistré.');if(bad)render()});
+
+/* ---------- Android ---------- */
+function back(){if(sheet.open)shut();else if(Player.shown)Player.back();else if(tab!=='jour'){tab='jour';render()}else return false;return true}
+function notif(act,x){
+  if(!x.d||Player.active)return;today=ymd();tab='jour';const ids=(x.ids||[x.id]).filter(i=>plan(x.d).some(s=>s.id===i&&!s.done));
+  if(act==='later'){Store.edit(x.d,D=>{D.shift=D.shift||{};for(const i of ids)D.shift[i]=Math.min(1435,nowM()+30)});render();toast('Reporté de 30 minutes.');return}
+  if(act==='done'){for(const i of ids){const s=plan(x.d).find(z=>z.id===i);if(i!=='kg')Store.edit(x.d,D=>{D.done[i]=s.type==='food'?{at:Date.now(),g:s.g}:{at:Date.now()}})}render();toast('C’est coché.');if(ids.includes('kg'))slotSheet(x.d,'kg');return}
+  shut2();render();const s=plan(x.d).find(z=>z.id===x.id);if(!s)return;if(act==='go'&&s.type==='work'&&!s.done)Player.open(x.d,s.id,s.x);else slotSheet(x.d,x.id)}
+const modeChanged=()=>{if(!sheet.open&&!Player.active&&!typing())render()};
 
 /* ---------- Rendu ---------- */
 function render(){today=ymd();
@@ -207,6 +223,6 @@ new ResizeObserver(()=>{if(tab==='prog')chart()}).observe(view);
 Store.onChange=k=>{if(k==='data'&&!sheet.open&&!Player.active&&!typing())render();else if(tab==='moi'&&!typing())render()};
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(TABS.some(t=>t[0]===h)&&h!==tab){tab=h;render()}});
 function boot(d){Store.load();const h=location.hash.slice(1);tab=TABS.some(t=>t[0]===(d&&d.tab||h))?(d&&d.tab||h):'jour';render();requestAnimationFrame(anim);
-  if(d&&d.player)Player.open(d.player.d,d.player.id,d.player.x,d.player);else if(!ready())onboard();Store.connect()}
-return{boot,render,toast,get tab(){return tab}}})();
+  if(d&&d.player)Player.open(d.player.d,d.player.id,d.player.x,d.player);else if(!ready())onboard();Store.connect();Native.init().catch(e=>console.error(e))}
+return{boot,render,toast,back,notif,modeChanged,get tab(){return tab}}})();
 {const hot=window.claude&&claude.hot;hot?.snapshot?.(()=>({tab:App.tab,player:Player.active}));if(hot?.ready)hot.ready(App.boot);else App.boot(hot?.data)}

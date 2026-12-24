@@ -1,2 +1,5 @@
 profil.js
 node_modules/
+smoke/
+*.jks
+*.keystore

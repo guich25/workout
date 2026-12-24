@@ -10,7 +10,7 @@ const newState=()=>({u:0,startAt:Date.now(),start:ymd(),
   p:{sexe:P0.sexe||'h',age:P0.age||null,taille:P0.taille||null,poids:P0.poids||null,cible:P0.cible||null},
   t:{prot:1.8,eau:2500,crea:5,deficit:300,act:1.5},
   h:{start:540,lunch:750,end:1080},types:['tele','tele','tele','tele','tele','leger','repos'],
-  eq:{bar:true,dipbars:true,armrest:true},son:true,prog:{},cal:null,
+  eq:{bar:true,dipbars:true,armrest:true},nt:{b:true,w:true,c:true,f:false,h:false},son:true,prog:{},cal:null,
   poids:P0.poids?[{d:ymd(),v:P0.poids}]:[],tour:[]});
 const Store={
   state:newState(),days:{},mode:'local',synced:false,col:null,dirty:new Set(),busy:false,timer:0,onChange(){},
@@ -19,7 +19,7 @@ const Store={
   day(d){return this.days[d]||{u:0,done:{}}},
   edit(d,fn){const x=clone(this.day(d));x.done=x.done||{};fn(x);x.u=Date.now();this.days[d]=x;this.mark('d-'+d)},
   set(fn){const x=clone(this.state);fn(x);x.u=Date.now();this.state=x;this.mark('state')},
-  mark(k){this.local();this.dirty.add(k);clearTimeout(this.timer);this.timer=setTimeout(()=>this.pump(),700)},
+  mark(k){this.local();Native.later();this.dirty.add(k);clearTimeout(this.timer);this.timer=setTimeout(()=>this.pump(),700)},
   body(k){return k==='state'?this.state:this.days[k.slice(2)]},
   async pump(){
     if(!this.col||!this.ready||this.busy)return;this.busy=true;let fails=0;
@@ -41,7 +41,7 @@ const Store={
         if(l&&!this.synced){this.days[d]={...clone(r),...l,done:{...r.done,...l.done},eau:[...(r.eau||[]),...(l.eau||[])],food:[...(r.food||[]),...(l.food||[])],u:Date.now()};this.dirty.add(k);ch=true}
         else if(!l||r.u>l.u){this.days[d]=clone(r);ch=true}else if(r.u<l.u)this.dirty.add(k)}}
     if(!this.ready){if(!seen.has('state')&&this.state.u)this.dirty.add('state');for(const d in this.days)if(!seen.has('d-'+d))this.dirty.add('d-'+d)}
-    this.ready=true;this.synced=true;this.mode='cloud';this.local();this.onChange(ch?'data':'mode');if(this.dirty.size)this.pump()},
+    this.ready=true;this.synced=true;this.mode='cloud';this.local();if(ch)Native.later();this.onChange(ch?'data':'mode');if(this.dirty.size)this.pump()},
   async connect(){
     if(!window.claude||!claude.use)return;
     try{const[db,user]=await Promise.all([claude.use('db'),claude.use('user')]);const id=db&&user?await user.id():null;if(!id)return;
