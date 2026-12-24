@@ -38,6 +38,11 @@ function rx(x,d=ymd()){
 }
 const mins=s=>Math.max(1,Math.round(s/60));
 const num=v=>String(v).replace('.',',');
+// Dépense estimée en kcal par minute d'exercice : [bas, haut], ou null sans valeur publiée ou sans poids.
+const kcalMin=(met,f=1)=>{const k=refKg();return met&&k?[].concat(met).map(v=>v*f*k/60):null};
+const palier=(m,bpm)=>m.cad.find(c=>bpm<=c[0])||m.cad[m.cad.length-1];
+function depense(r,i=0){const m=MET[r.x];if(!m)return null;return m.cad?kcalMin(palier(m,Math.round(r.e.bpm*r.cadence(i)))[1]):kcalMin(m.v,r.cle==='lent'?LENT.min:1)}
+const kcalText=v=>{if(!v)return'';const a=Math.round(v[0]),b=Math.round(v[v.length-1]);return`≈ ${a===b?a:`${a} à ${b}`} kcal/min`};
 const rxText=r=>r.on?`${r.sets} × ${r.on} s, ${r.off} s de repos`:r.e.kind==='flow'?`${r.sets} mouvements`:r.e.kind==='hold'?`${r.sets} × ${r.reps} s${r.side>1?' par côté':''}`:`${r.sets} × ${r.reps}${r.side>1?' par côté':''}`;
 const tempoText=r=>(r.ry?r.ry.n.toLowerCase()+' : ':'')+r.ph.map(p=>`${p[0].toLowerCase()} ${num(p[1])} s`).join(', ');
 

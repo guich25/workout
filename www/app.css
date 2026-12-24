@@ -104,3 +104,4 @@ details{margin-top:12px}summary{cursor:pointer;font-weight:650;min-height:44px;a
 .phl small,.mu{display:block;color:#ffc3a8;font-size:15px;font-weight:600}.phl{line-height:1.25;margin:0;right:20px;pointer-events:none}.mu{position:absolute;bottom:0;left:0;right:0;margin:0;text-align:center;pointer-events:none}.mu:not(:empty)::before,.phl small:not(:empty)::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--or);margin-right:7px}
 .phase .ry{font-size:15px;color:var(--mut);margin-top:6px}.phase .ry b{display:inline;color:var(--ink)}
 @media(max-width:340px){#nav button{font-size:11px}}
+.kcal{list-style:none;padding:0;margin:6px 0 0}.kcal li{display:flex;justify-content:space-between;gap:14px;padding:9px 0;border-bottom:1px solid var(--line)}.kcal span{flex:1;min-width:0}.kcal b{white-space:nowrap;font-variant-numeric:tabular-nums}#player header .kc{display:block;color:#ffc3a8;font-weight:600}

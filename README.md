@@ -52,6 +52,10 @@ L'application n'appelle aucune API. Elle copie un récap de la semaine et le for
 
 `RYTHMES` et `PHASES` (`www/data.js`) fixent le tempo des répétitions. Chaque phase alterne deux rythmes d'une séance à l'autre et la semaine allégée revient au rythme contrôlé. `program.js` en tire les durées de descente, de tenue et d'effort, les répétitions et le repos ; le lecteur cale l'animation et les bips dessus. Pour le cardio, c'est la cadence qui change. Une répétition ne dépasse pas 8 secondes. Les durées exactes et l'ordre des phases sont un choix de conception, pas le résultat d'une étude.
 
+## Dépense en kcal par minute
+
+`MET` (`www/data.js`) contient les valeurs publiées par exercice ; `depense()` (`www/program.js`) les multiplie par le dernier poids connu, divisé par 60. Quand le geste n'est pas cité par la source, la catégorie utilisée est écrite sur la fiche. Un exercice absent de la table n'affiche aucun chiffre : ne pas en ajouter sans source. Seule la descente lente a un effet chiffré sur la dépense par minute, mesuré au développé couché ; la corde suit des paliers de cadence.
+
 ## Corps 3D
 
 Le corps vient de [MakeHuman](https://static.makehumancommunity.org/), dont les données sont en CC0 1.0 (domaine public). `scripts/corps.py` règle la morphologie, ajoute short, chaussures et cheveux, calcule les ombres de contact, puis écrit `www/corps-data.js`. Les mouvements sont calculés à partir d'images clés posées à la main, ce ne sont pas des captures de mouvement. Les muscles mis en couleur sont une indication pédagogique, pas une mesure.

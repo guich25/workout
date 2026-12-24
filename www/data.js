@@ -136,6 +136,23 @@ const PHASES = [
 
 const FOODS = [['Œufs, 2',13,140],['Poulet cuit, 150 g',45,240],['Thon en boîte, 100 g',26,115],['Skyr, 150 g',15,90],['Fromage blanc, 200 g',15,150],['Whey, 30 g',24,115],['Lentilles cuites, 200 g',18,230],['Tofu ferme, 125 g',17,180]];
 
+// Dépense publiée, en MET (1 MET vaut environ 1 kcal par kg et par heure). Un seul nombre, ou [bas, haut] quand deux méthodes divergent.
+// c : le geste n'est pas cité par la source, la valeur est celle de cette catégorie ; n : précision ; cad : paliers [cadence maximale, MET, nom].
+// Un exercice absent de cette table n'a pas de valeur publiée trouvée : l'application le dit et n'affiche aucun chiffre.
+const LEGER='abdominaux et planche, effort léger',MODERE='poids du corps, effort modéré',CHARGE='musculation, plusieurs exercices en 8 à 15 répétitions';
+const MET={
+  rope:{cad:[[99,8.3,'Moins de 100 sauts par minute'],[120,11.8,'De 100 à 120'],[160,12.3,'Plus de 120']]},
+  swing:{v:9.8},goblet:{v:5,n:'Valeur du squat en musculation.'},rdl:{v:5,n:'Valeur du soulevé de terre en musculation.'},
+  lunge:{v:[3.8,7.5],n:'Fentes sans charge : la kettlebell n’est pas comptée.'},pushup:{v:[3.8,6.9]},pullup:{v:[3.8,8]},
+  burpee:{v:[7.5,11],n:'Bas : gymnastique intense. Haut : intervalles intenses.'},climb:{v:11,n:'Valeur des intervalles intenses.'},jsquat:{v:11,n:'Valeur des intervalles intenses, avec peu de repos. Ici le repos est plus long.'},jack:{v:7.5},
+  calf:{v:[1.8,2.3],n:'Bas : mesuré à 6 répétitions par minute. Haut : calculé par les auteurs pour 10.'},plank:{v:2.8},mob:{v:2.3,n:'Valeur des étirements doux.'},
+  dips:{v:3.8,c:MODERE},bulg:{v:3.8,c:MODERE},closep:{v:3.8,c:MODERE},pike:{v:3.8,c:MODERE},high:{v:7.5,c:'gymnastique, effort intense'},
+  press:{v:3.5,c:CHARGE},row:{v:3.5,c:CHARGE},floorp:{v:3.5,c:CHARGE},thruster:{v:5,c:'squat en musculation'},
+  knee:{v:2.8,c:LEGER},deadbug:{v:2.8,c:LEGER},legraise:{v:2.8,c:LEGER},bicycle:{v:2.8,c:LEGER},twist:{v:2.8,c:LEGER},side:{v:2.8,c:LEGER},bear:{v:2.8,c:LEGER},tap:{v:2.8,c:LEGER},
+  bridge:{v:3,c:'poids du corps, en général'},superman:{v:3.5,c:'exercices du dos au sol'},inch:{v:3.5,c:'exercices avec descente au sol'},
+};
+// Descente lente contre rythme rapide, par minute de mouvement et par série (Scott 2012 : 80,0 kJ en 75 s contre 60,2 kJ en 45 s).
+const LENT={min:80/75/(60.2/45),serie:80/60.2};
 const SRC = [
   {t:'Fractionner la journée',q:'22 études, 994 participants. La condition cardio semble progresser, mais l’effet n’est plus significatif après correction du biais de publication. Aucun effet significatif démontré sur la masse grasse ou le muscle.',u:'L’application compte donc sur les séries de force et sur ton alimentation, pas sur le fractionnement seul.',c:'Qi et al., Frontiers in Nutrition, 2026',l:'https://pubmed.ncbi.nlm.nih.gov/42865602/'},
   {t:'Travailler chaque muscle deux fois par semaine',q:'10 études. À volume égal, deux séances par semaine et par muscle donnent plus de muscle qu’une seule.',u:'Pectoraux, dos, cuisses et abdominaux reviennent au moins deux jours par semaine.',c:'Schoenfeld et al., Sports Medicine, 2016',l:'https://pubmed.ncbi.nlm.nih.gov/27102172/'},
@@ -152,4 +169,8 @@ const SRC = [
   {t:'Créatine',q:'Bien tolérée à 3 à 5 g par jour selon un groupe international d’experts.',u:'5 g par jour, tous les jours. Demande un avis médical en cas de maladie rénale ou de traitement.',c:'J Int Soc Sports Nutr, 2021',l:'https://pubmed.ncbi.nlm.nih.gov/33557850/'},
   {t:'Hydratation',q:'Apport conseillé pour un homme adulte : 2,5 L d’eau au total, dont environ 2 L de boissons.',u:'Cible par défaut de 2,5 L de boissons. Les 500 ml de plus sont une marge choisie pour l’entraînement, pas une recommandation officielle.',c:'EFSA, valeurs reprises dans PMC4473081',l:'https://pmc.ncbi.nlm.nih.gov/articles/PMC4473081/table/Tab1'},
   {t:'Dépense au repos',q:'Équation de Mifflin-St Jeor : 10 × poids + 6,25 × taille − 5 × âge + 5 pour un homme.',u:'Sert à estimer tes calories. Le facteur d’activité est une hypothèse à corriger avec ta courbe de poids.',c:'Mifflin et al., American Journal of Clinical Nutrition, 1990',l:'https://agris.fao.org/search/en/providers/122535/records/65de26fe7c7033e84be9ee76'},
+  {t:'Dépense par exercice',q:'Répertoire de référence des dépenses d’énergie, mis à jour en 2024. Ses auteurs précisent qu’il ne donne pas la dépense précise d’une personne.',u:'Base des kcal par minute : valeur du répertoire × ton poids ÷ 60. Quand le geste n’y figure pas, la fiche indique la catégorie utilisée, ou l’absence de valeur.',c:'Compendium of Physical Activities, 2024',l:'https://pacompendium.com/conditioning-exercise'},
+  {t:'Dépense des pompes, tractions et fentes',q:'12 hommes. Quand l’oxygène est mesuré pendant la récupération plutôt que pendant l’effort, la dépense trouvée est nettement plus haute.',u:'Donne le haut de la fourchette pour ces trois exercices.',c:'Vezina et al., J Strength Cond Res, 2014',l:'https://pubmed.ncbi.nlm.nih.gov/24402448/'},
+  {t:'Dépense des mollets',q:'15 hommes, gestes lents, de 1 à 6 répétitions par minute. La dépense monte en ligne droite avec le nombre de répétitions par minute.',u:'Donne la fourchette des extensions des mollets.',c:'Nakagata et al., J Strength Cond Res, 2022',l:'https://pmc.ncbi.nlm.nih.gov/articles/PMC9042340'},
+  {t:'Dépense et rythme',q:'10 hommes, développé couché, même nombre de répétitions. Descendre en 4 s au lieu de 1,5 s augmente la dépense de la série d’environ un tiers, récupération comprise. Comme la série dure plus longtemps, la dépense par minute baisse d’environ 20 %.',u:'Sert à estimer la descente lente sur les autres exercices, ce que l’étude n’a pas vérifié. Pour les autres rythmes, je n’ai trouvé aucune mesure.',c:'Scott, Appl Physiol Nutr Metab, 2012',l:'https://doi.org/10.1139/h11-158'},
 ];
