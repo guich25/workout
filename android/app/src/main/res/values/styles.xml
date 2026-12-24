@@ -14,7 +14,7 @@
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
         <!-- WebView antérieure à la 140 : Capacitor garde des marges sous les barres système, elles montrent ce fond. -->
-        <item name="android:windowBackground">@color/ic_launcher_background</item>
+        <item name="android:windowBackground">@color/fond</item>
     </style>
 
 

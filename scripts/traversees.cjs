@@ -28,6 +28,6 @@ for(const nm of only){const p=P3[nm],m=((p.K||[0,0]).length-1)/(p.pas||1),best={
   for(let a=0;a<=10;a++){const t=a/10*m,f=C.frame(nm,t*(p.pas||1)),T=C.solve(f);const note=(key,d)=>{if(d>(best[key]?.d||SEUIL))best[key]={d,t}};
     for(const g in L){const pts=L[g].map(i=>skin(T,i));for(const v of VOL){if(skip(g,v.nom))continue;let mx=0;for(const q of pts){const d=v.prof(back(T,v.os,q));if(d>mx)mx=d}note(g+' dans '+v.nom,mx)}
       const bas=Math.min(...pts.map(q=>q[1]));note(g+' sous le sol',-bas-.004)}
-    if(p.kb){const B=C.props(p,f,T,0).filter(x=>x[2][0]===.40&&x[2][1]===.42)[0];const c=[B[1][12],B[1][13],B[1][14]];
+    if(p.kb){const B=C.props(p,f,T,0).filter(x=>x[2][0]===.36&&x[2][1]===.37)[0];const c=[B[1][12],B[1][13],B[1][14]];
       for(const v of VOL){let mx=0;for(let i=0;i<120;i++){const y=1-2*(i+.5)/120,r=Math.sqrt(1-y*y),w=i*2.39996,q=add(c,[r*Math.cos(w)*.096,y*.096,r*Math.sin(w)*.096]);const d=v.prof(back(T,v.os,q));if(d>mx)mx=d}note('kettlebell dans '+v.nom,mx)}note('kettlebell sous le sol',.083-c[1])}}
   const l=Object.entries(best).sort((a,b)=>b[1].d-a[1].d);out.push([nm,l]);console.log(nm.padEnd(9),l.map(([k,v])=>`${k} ${(v.d*100).toFixed(1)}cm@${v.t.toFixed(1)}`).join(' | ')||'—')}

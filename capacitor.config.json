@@ -2,9 +2,9 @@
   "appId": "com.guich25.workout",
   "appName": "Workout",
   "webDir": "www",
-  "backgroundColor": "#2a3bff",
+  "backgroundColor": "#17181a",
   "plugins": {
-    "SystemBars": { "insetsHandling": "css", "initialViewportFitValueHint": "cover", "style": "DARK" },
-    "LocalNotifications": { "smallIcon": "ic_stat_workout", "iconColor": "#2a3bff" }
+    "SystemBars": { "insetsHandling": "css", "initialViewportFitValueHint": "cover", "style": "DEFAULT" },
+    "LocalNotifications": { "smallIcon": "ic_stat_workout", "iconColor": "#d5380f" }
   }
 }

@@ -1,8 +1,8 @@
 package com.guich25.workout;
 
-import android.graphics.Color;
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;
+import androidx.core.content.ContextCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
@@ -22,6 +22,6 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         // Anciennes WebView (< 140) : Capacitor garde des marges sous les barres système, on les teinte comme l'en-tête.
-        getWindow().getDecorView().setBackgroundColor(Color.parseColor("#2A3BFF"));
+        getWindow().getDecorView().setBackgroundColor(ContextCompat.getColor(this, R.color.fond));
     }
 }

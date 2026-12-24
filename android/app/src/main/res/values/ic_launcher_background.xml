@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#2A3BFF</color>
+    <color name="ic_launcher_background">#17181A</color>
+    <!-- fond sous les barres système des anciennes WebView : le même que l'en-tête -->
+    <color name="fond">#E9E6E2</color>
 </resources>

@@ -64,7 +64,7 @@ final class Alarmes {
         int id = r.getInt("id");
         Notification.Builder b = new Notification.Builder(c, CANAL)
             .setSmallIcon(R.drawable.ic_stat_workout)
-            .setColor(Color.parseColor("#2A3BFF"))
+            .setColor(Color.parseColor("#D5380F"))
             .setContentTitle(r.getString("titre"))
             .setContentText(r.getString("corps"))
             .setStyle(new Notification.BigTextStyle().bigText(r.getString("corps")))

@@ -281,7 +281,7 @@ public class TrajetService extends Service implements LocationListener {
         String temps = String.format(Locale.FRANCE, s >= 3600 ? "%d:%02d:%02d" : "%2$d:%3$02d", s / 3600, s / 60 % 60, s % 60);
         return new Notification.Builder(this, CANAL)
             .setSmallIcon(R.drawable.ic_stat_workout)
-            .setColor(Color.parseColor("#2A3BFF"))
+            .setColor(Color.parseColor("#D5380F"))
             .setContentTitle(reglages.optString("nom", "Sortie") + (trajet.pause() ? ", en pause" : ""))
             .setContentText(String.format(Locale.FRANCE, "%.2f km, %s", trajet.distance / 1000, temps))
             .setOngoing(true)

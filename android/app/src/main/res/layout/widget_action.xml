@@ -14,7 +14,7 @@
         android:layout_height="wrap_content"
         android:maxLines="1"
         android:text="@string/widget"
-        android:textColor="#FFC3A8"
+        android:textColor="#FF8B69"
         android:textSize="13sp"
         android:textStyle="bold" />
 
@@ -36,7 +36,7 @@
         android:ellipsize="end"
         android:maxLines="1"
         android:text="@string/widget_vide"
-        android:textColor="#E3E6FF"
+        android:textColor="#A9A7A2"
         android:textSize="14sp" />
 
     <LinearLayout
@@ -55,7 +55,7 @@
             android:gravity="center"
             android:maxLines="1"
             android:text="@string/widget_fait"
-            android:textColor="#14152B"
+            android:textColor="#161718"
             android:textSize="14sp"
             android:textStyle="bold" />
 
