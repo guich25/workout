@@ -41,6 +41,7 @@ L'APK `release` sort non signé. Pour qu'une mise à jour s'installe sans perdre
 | `www/carnet.js` | Mensurations, activités, pas, bilan du mois, exercices personnels, ton du coach |
 | `www/dehors.js` | Sorties par GPS, respiration guidée |
 | `www/recettes.js` | Aliments, recettes, menu de la semaine, courses |
+| `www/sante.js` | Échange avec Santé Connect |
 | `www/ecrans.js` | Écrans des trois fichiers précédents |
 | `www/player.js` | Séance guidée : rythme, séries, répétitions, repos |
 | `www/poses.js` | Images clés et muscles de chaque démonstration 3D |
@@ -82,6 +83,10 @@ La carte de récupération est une estimation d'après le temps passé, les sér
 Les pas viennent de la [Recording API](https://developer.android.com/health-and-fitness/recording-api) des services Google Play, sans compte. Le système garde dix jours.
 
 Les valeurs des aliments viennent de USDA FoodData Central, SR Legacy (domaine public), reprises du jeu de données TempoLife (tempolife.app, CC BY 4.0). Les recettes sont écrites pour ce projet.
+
+## Santé Connect
+
+À partir d'Android 14, `Sante.java` lit le poids, le sommeil, la fréquence cardiaque au repos et les activités des autres applications, et écrit les pesées, l'eau, les séances et les sorties. L'échange est désactivé par défaut et reste sur le téléphone. `ConfidentialiteActivity.java` est la page qu'Android ouvre depuis la demande d'accès.
 
 ## Rappels et sauvegarde sur Android
 

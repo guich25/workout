@@ -203,8 +203,19 @@ check('positions effacées', (await js('Native.TrajetP.etat({ depuis: 0 }).then(
 // Compteur de pas : dépend de la version des services Google Play.
 console.log('pas', await js('Pas.activer().then(e => e || "actif")'), await js('JSON.stringify(Pas.etat)'));
 
+// Santé Connect : la fenêtre d'accès d'Android, puis un échange réel avec les accès donnés.
+const hc = JSON.parse(await js('Native.SanteP.etat().then(e => JSON.stringify(e))')); check('Santé Connect présent', hc.possible, JSON.stringify(hc));
+await js('void (window.__d = Native.SanteP.demander())'); await sleep(6000); shot('32-sante-acces'); adb('shell', 'input', 'keyevent', '4'); await sleep(2000);
+for (let i = 0; i < 2 && await js('document.visibilityState') === 'hidden'; i++) { adb('shell', 'input', 'keyevent', '4'); await sleep(2000); }
+for (const p of ['READ_WEIGHT', 'READ_SLEEP', 'READ_RESTING_HEART_RATE', 'READ_EXERCISE', 'READ_DISTANCE', 'WRITE_WEIGHT', 'WRITE_HYDRATION', 'WRITE_EXERCISE', 'WRITE_DISTANCE']) adb('shell', 'pm', 'grant', PKG, 'android.permission.health.' + p);
+await sleep(1500); const relie = await js('Sante.activer().catch(e => String(e))'); await sleep(2500);
+check('échange avec Santé Connect', relie === true && !(await js('Sante.etat.echec')), `${relie}, ${await js('JSON.stringify(Object.values(Sante.etat.ecrits).map(e => e.type))')}`);
+await js('Store.edit(ymd(), D => { D.eau = []; })'); await sleep(3500); check('effacement dans Santé Connect', !(await js('Sante.etat.echec')) && !(await js(`Object.values(Sante.etat.ecrits).some(e => e.type === 'eau' && /eau-/.test(e.h) && !(Object.keys(Store.day(ymd()).done).some(i => i[0] === 'w')))`)));
+console.log(adb('logcat', '-d', '-s', 'Capacitor/Sante:*', 'HealthConnectManager:*').split('\n').slice(-6).join('\n'));
+
 // Raccourcis de l'icône et respiration.
-const rac = adb('shell', 'dumpsys', 'shortcut'); check('raccourcis déclarés', ['eclair', 'eau', 'sortie', 'souffle'].every(i => rac.includes(`id=${i}`)));
+const rac = adb('shell', 'cmd', 'shortcut', 'get-shortcuts', '--flags', '1', PKG) + adb('shell', 'dumpsys', 'shortcut');
+console.log(rac.split('\n').filter(l => l.includes(PKG) || /id=/.test(l)).slice(0, 12).join('\n') || `aucun raccourci dans ${rac.length} caractères`, adb('logcat', '-d', '-s', 'ShortcutService:*', 'ShortcutParser:*').split('\n').slice(-8).join('\n')); check('raccourcis déclarés', ['eclair', 'eau', 'sortie', 'souffle'].every(i => new RegExp(`id="?${i}\\b`).test(rac)));
 console.log(rac.split('\n').filter(l => /acte|rappel/.test(l)).slice(0, 4).join('\n'));
 const eau0 = await js('totals(ymd()).eau'); adb('shell', `am start -a android.intent.action.VIEW -n ${PKG}/.MainActivity --es acte eau --es rappel '{"id":0,"extra":{"raccourci":1}}'`); await sleep(2500);
 check('raccourci eau', (await js('totals(ymd()).eau')) === eau0 + 500);

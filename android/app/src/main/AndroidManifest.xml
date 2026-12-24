@@ -27,6 +27,19 @@
                 android:resource="@xml/raccourcis" />
         </activity>
 
+        <!-- Page de confidentialité, demandée par Santé Connect -->
+        <activity
+            android:name=".ConfidentialiteActivity"
+            android:exported="true"
+            android:label="@string/sante_titre"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE"
+            android:theme="@android:style/Theme.DeviceDefault.Light">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity>
+
         <service
             android:name=".TrajetService"
             android:exported="false"
@@ -100,4 +113,14 @@
         android:required="false" />
     <!-- Demandée seulement si l'on active le compteur de pas -->
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <!-- Demandées seulement si l'on active Santé Connect -->
+    <uses-permission android:name="android.permission.health.READ_WEIGHT" />
+    <uses-permission android:name="android.permission.health.READ_SLEEP" />
+    <uses-permission android:name="android.permission.health.READ_RESTING_HEART_RATE" />
+    <uses-permission android:name="android.permission.health.READ_EXERCISE" />
+    <uses-permission android:name="android.permission.health.READ_DISTANCE" />
+    <uses-permission android:name="android.permission.health.WRITE_WEIGHT" />
+    <uses-permission android:name="android.permission.health.WRITE_HYDRATION" />
+    <uses-permission android:name="android.permission.health.WRITE_EXERCISE" />
+    <uses-permission android:name="android.permission.health.WRITE_DISTANCE" />
 </manifest>

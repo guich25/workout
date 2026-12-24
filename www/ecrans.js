@@ -86,6 +86,7 @@ const ACT={
   sogo:async()=>{let but=null;if(SO.m==='dist'){const v=App.val(o$('sokm').value,.2,200);if(!v)return App.toast('Indique une distance entre 0,2 et 200 km.');SO.km=v;but={m:Math.round(v*1000)}}if(SO.m==='temps'){const v=App.val(o$('somin').value,1,600);if(!v)return App.toast('Indique une durée entre 1 et 600 minutes.');SO.min=v;but={s:Math.round(v*60)}}
     let e;try{e=await Sortie.partir(SO.k,SO.m,but)}catch(x){e='Le suivi n’a pas pu démarrer sur ce téléphone.'}if(e)App.toast(e);else App.shut()},
   souffle:()=>souffleSheet(),zok:b=>{ZO.k=b.dataset.k;souffleSheet()},zom:b=>{ZO.m=+b.dataset.k;souffleSheet()},zogo:()=>{App.shut();Souffle.open(ZO.k,ZO.m)},
+  hcv:()=>Native.SanteP.ouvrir().catch(()=>App.toast('Santé Connect ne s’ouvre pas sur ce téléphone.')),
   pas:async()=>{const e=await Pas.activer();App.render();App.toast(e==='REFUS'?'Accès refusé. Tu peux l’autoriser dans les réglages Android de l’application.':e==='ABSENT'?'Ce téléphone n’a pas les services Google Play nécessaires, ou ils sont trop anciens.':e?'Le compteur n’a pas démarré. Réessaie plus tard.':'Tes pas sont comptés à partir de maintenant.')},
   mens:()=>mensSheet(),mensdel:b=>{const o=clone(S().mens);Store.set(s=>{s.mens=s.mens.filter(m=>m.d!==b.dataset.d)});mensSheet();App.render();App.toast('Mesures supprimées.',()=>Store.set(s=>{s.mens=o}))},
   mois:b=>moisSheet(b.dataset.m||ymd().slice(0,7)),
@@ -110,6 +111,7 @@ function change(t){
   if(t.dataset.menu){const[i,n]=t.dataset.menu.split('-');Store.set(s=>{s.menu.l[i][n]=t.value});menuSheet();App.render();return true}if(t.id==='menun'){Store.set(s=>{s.menu.n=+t.value});return true}
   if(t.dataset.cou){Store.set(s=>{s.courses[t.dataset.cou].ok=t.checked});coursesSheet();App.render();return true}
   if(t.id==='tonsel'){Store.set(s=>{s.ton=t.value});App.toast(TONS[t.value].d);return true}
+  if(t.id==='hcon'){(t.checked?Sante.activer():Promise.resolve(Sante.arreter())).catch(()=>false).then(ok=>{App.render();App.toast(ok===false?'Aucun accès accordé. Tu peux le changer dans Santé Connect.':Sante.etat.on?'Santé Connect est relié.':'Échange arrêté. Ce qui est déjà enregistré reste en place.')});return true}
   if(t.id==='pason'){if(t.checked)ACT.pas();else{Pas.arreter();App.render();App.toast('Compteur de pas arrêté.')}return true}
   return/^(acm|acd|acj|sokm|somin|xp[a-z]|m-.*|icou)$/.test(t.id)}
 const input=t=>{if(t.id==='acm'||t.id==='acd')kcalLive()};

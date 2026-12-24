@@ -25,7 +25,7 @@ const Native={on:!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNa
     if(!this.on)return;
     await new Promise((r,j)=>{const s=document.createElement('script');s.src='vendor/capacitor.js';s.onload=r;s.onerror=j;document.head.append(s)});
     const reg=n=>capacitorExports.registerPlugin(n);
-    this.LN=reg('LocalNotifications');this.Screen=reg('Screen');this.Share=reg('Share');this.R=reg('Rappels');this.VoixP=reg('Voix');this.Fichier=reg('Fichier');this.AgendaP=reg('Agenda');this.ProduitP=reg('Produit');this.CapteurP=reg('Capteur');this.TrajetP=reg('Trajet');this.PasP=reg('Pas');const A=reg('App'),B=reg('SystemBars');
+    this.LN=reg('LocalNotifications');this.Screen=reg('Screen');this.Share=reg('Share');this.R=reg('Rappels');this.VoixP=reg('Voix');this.Fichier=reg('Fichier');this.AgendaP=reg('Agenda');this.ProduitP=reg('Produit');this.CapteurP=reg('Capteur');this.TrajetP=reg('Trajet');this.PasP=reg('Pas');this.SanteP=reg('Sante');const A=reg('App'),B=reg('SystemBars');
     B.setStyle({style:'DEFAULT',bar:'NavigationBar'}).catch(()=>{});
     A.addListener('backButton',()=>{if(!App.back())A.minimizeApp()});
     A.addListener('resume',async()=>{await this.vider();App.render();this.refresh()});
@@ -41,10 +41,10 @@ const Native={on:!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNa
     await this.refresh()},
   // Reprend les actions cochées ou reportées depuis une notification pendant que l'application était fermée.
   async vider(){try{const{actions}=await this.R.vider();for(const a of actions)App.geste(a.acte,a.extra||{},a.quand);if(actions.length)App.modeChanged()}catch(e){console.error('File',e)}},
-  async refresh(){if(!this.LN)return;this.perm=(await this.LN.checkPermissions()).display;this.exact=(await this.LN.checkExactNotificationSetting()).exact_alarm;this.widget=await this.R.widget({}).catch(()=>null);await Agenda.lire();await Pas.lire();App.modeChanged();await this.sync()},
+  async refresh(){if(!this.LN)return;this.perm=(await this.LN.checkPermissions()).display;this.exact=(await this.LN.checkExactNotificationSetting()).exact_alarm;this.widget=await this.R.widget({}).catch(()=>null);await Agenda.lire();await Pas.lire();await Sante.lire();App.modeChanged();await this.sync()},
   async ask(){this.perm=(await this.LN.requestPermissions()).display;await this.sync();App.render();return this.perm},
   async askExact(){await this.LN.changeExactNotificationSetting();await this.refresh()},
-  later(){if(this.LN){clearTimeout(this.timer);this.timer=setTimeout(()=>this.sync(),900)}},
+  later(){if(this.LN){clearTimeout(this.timer);this.timer=setTimeout(()=>{this.sync();Sante.ecrire()},900)}},
   async sync(){
     if(!this.LN)return;if(this.busy){this.again=true;return}this.busy=true;
     try{do{this.again=false;
