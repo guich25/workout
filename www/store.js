@@ -10,7 +10,7 @@ const newState=()=>({u:0,startAt:Date.now(),start:ymd(),
   p:{sexe:P0.sexe||'h',age:P0.age||null,taille:P0.taille||null,poids:P0.poids||null,cible:P0.cible||null},
   t:{prot:1.8,eau:2500,crea:5,deficit:300,act:1.5},
   h:{start:540,lunch:750,end:1080},types:['tele','tele','tele','tele','tele','leger','repos'],
-  eq:{bar:true,dipbars:true,armrest:true},nt:{b:true,w:true,c:true,f:false,h:false,r:true,s:true},pause:60,son:true,voix:true,fav:[],prog:{},sem:{},notes:{},cal:null,
+  eq:{bar:true,dipbars:true,armrest:true},nt:{b:true,w:true,c:true,f:false,h:false,r:true,s:true},pause:60,son:true,voix:true,fav:[],prog:{},sem:{},notes:{},cal:null,tests:[],defi:null,mus:false,
   poids:P0.poids?[{d:ymd(),v:P0.poids}]:[],tour:[]});
 const Store={
   state:newState(),days:{},mode:'local',synced:false,col:null,dirty:new Set(),busy:false,timer:0,onChange(){},

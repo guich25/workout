@@ -62,7 +62,7 @@ const FIG={
     if(el.tagName!=='CANVAS'){el.innerHTML=FIG.svg(name,t,o.spin||0);return}
     const k=Math.min(2,devicePixelRatio||1)*(o.one?1:FIG.q),w=Math.round(el.clientWidth*k),h=Math.round(el.clientHeight*k);if(!w||!h)return;
     if(el.width!==w||el.height!==h){el.width=w;el.height=h}
-    const v=FIG.view[name];if(v&&v.to!=null){const g=((v.to-v.az+540)%360)-180;v.az+=g*.16;if(Math.abs(g)<.5){v.az=v.to;v.to=null}}
+    const vue=el.dataset.vue||name,v=FIG.view[vue]||(vue===name?null:FIG.view[vue]={az:P3[vue].az??38});if(v&&v.to!=null){const g=((v.to-v.az+540)%360)-180;v.az+=g*.16;if(Math.abs(g)<.5){v.az=v.to;v.to=null}}
     Corps.paint(el,name,t,{...o,az:o.one?undefined:v&&v.az})},
   // images fixes : quelques-unes par image affichée, gardées en mémoire
   still:{},stills(){let n=0;for(const el of document.querySelectorAll('canvas.c3:not(.anim):not(.pf):not([data-ok])')){const b=el.getBoundingClientRect();if(!b.width||b.top>innerHeight+400||b.bottom<-400)continue;
@@ -100,7 +100,7 @@ const FIG={
 };
 POSE.closep=POSE.pushup;POSE.pullupS=POSE.pullup;
 // Un doigt posé sur la démonstration la fait tourner.
-{let g=null;document.addEventListener('pointerdown',e=>{const c=e.target.closest&&e.target.closest('canvas.c3.anim,canvas.c3.pf');if(!c||c.closest('button'))return;const n=c.dataset.pose;g={n,x:e.clientX,az:(FIG.view[n]||{az:P3[n].az??38}).az};c.setPointerCapture(e.pointerId)});
+{let g=null;document.addEventListener('pointerdown',e=>{const c=e.target.closest&&e.target.closest('canvas.c3.anim,canvas.c3.pf');if(!c||c.closest('button'))return;const n=c.dataset.vue||c.dataset.pose;g={n,x:e.clientX,az:(FIG.view[n]||{az:P3[n].az??38}).az};c.setPointerCapture(e.pointerId)});
 document.addEventListener('pointermove',e=>{if(g)FIG.view[g.n]={az:g.az-(e.clientX-g.x)*.6}});for(const k of['pointerup','pointercancel'])document.addEventListener(k,()=>{g=null})}
 // Petites scènes pour les actions hors exercice
 const SCENE={

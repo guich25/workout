@@ -71,7 +71,7 @@ const Voix={prete:null,
   suivant(){const m=this.mode;Store.set(s=>{s.son=m!=='bips';s.voix=m==='muet'});this.taire();return this.mode},
   async preparer(){if(this.mode!=='voix'||this.prete!=null)return;
     if(Native.VoixP){this.prete=false;try{this.prete=(await Native.VoixP.preparer()).prete}catch(e){}}else this.prete=!!window.speechSynthesis},
-  dire(t,suite=false){if(this.mode!=='voix'||!this.prete||!t)return;this.dit=t;
+  dire(t,suite=false){if(this.mode!=='voix'||!this.prete||!t)return;this.dit=t;Musique.baisse(.5+t.length*.065);
     if(Native.VoixP){Native.VoixP.parler({texte:t,suite}).catch(()=>{});return}
     try{if(!suite)speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';u.rate=1.05;speechSynthesis.speak(u)}catch(e){}},
   taire(){if(Native.VoixP&&this.prete)Native.VoixP.taire().catch(()=>{});else try{speechSynthesis.cancel()}catch(e){}},

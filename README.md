@@ -34,8 +34,11 @@ L'APK `release` sort non signé. Pour qu'une mise à jour s'installe sans perdre
 | `www/data.js` | Exercices, semaine type, phases, aliments, sources |
 | `www/program.js` | Planning du jour, prescription, progression, totaux |
 | `www/plus.js` | Journée chargée, « J'ai 5 minutes », sommeil, gênes, pauses debout, sauvegarde, voix |
+| `www/previ.js` | Prévisions de poids, de répétitions et d'endurance |
+| `www/suivi.js` | Récupération par muscle, défis, photos, musique |
 | `www/player.js` | Séance guidée : rythme, séries, répétitions, repos |
 | `www/poses.js` | Images clés et muscles de chaque démonstration 3D |
+| `www/erreurs.js` | L'erreur la plus fréquente de chaque exercice, en 3D |
 | `www/corps.js` | Squelette, cinématique inverse, muscles en surbrillance, rendu WebGL2 |
 | `www/corps-data.js` | Corps 3D généré par `scripts/corps.py` |
 | `www/figure.js` | Choix entre la 3D et un mannequin plat en SVG si WebGL2 manque |
@@ -57,6 +60,14 @@ L'application n'appelle aucune API. Elle copie un récap de la semaine et le for
 ## Dépense en kcal par minute
 
 `MET` (`www/data.js`) contient les valeurs publiées par exercice ; `depense()` (`www/program.js`) les multiplie par le dernier poids connu, divisé par 60. Quand le geste n'est pas cité par la source, la catégorie utilisée est écrite sur la fiche. Un exercice absent de la table n'affiche aucun chiffre : ne pas en ajouter sans source. Seule la descente lente a un effet chiffré sur la dépense par minute, mesuré au développé couché ; la corde suit des paliers de cadence.
+
+## Prévisions
+
+`previ.js` donne toujours une fourchette. Le poids part de deux calculs publiés, puis la tendance des pesées prend le dessus. Les répétitions partent de gains moyens publiés (`GAIN`), réduits selon la part de blocs faits, puis se recentrent sur les tests. Une mesure sans étude trouvée attend deux tests. `programme()` rejoue les règles de progression jusqu'à la fin du cycle. Ne pas ajouter de gain sans source.
+
+## Récupération, défis, photos et musique
+
+La carte de récupération est une estimation d'après le temps passé, les séries et le ressenti. Un défi remplace les séries de son exercice par trois séances en boucle, calculées sur le dernier test. Les photos sont dans IndexedDB, réduites et sans données cachées ; elles ne vont ni dans la sauvegarde ni sur claude.ai. La musique est produite par le téléphone, sans fichier audio.
 
 ## Rappels et sauvegarde sur Android
 

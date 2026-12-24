@@ -102,6 +102,29 @@ await js('Store.edit(ymd(), D => { D.done.w1 = { at: Date.now() }; })'); await j
 const fichier = adb('shell', 'cat /sdcard/Download/workout-essai.json 2>/dev/null || true');
 check('sauvegarde tenue à jour', /"w1"/.test(fichier), `${fichier.length} caractères`);
 
+// Prévisions, défis, erreur en 3D, récupération.
+await js(`Store.set(s => { s.tests = [{ d: ymd(), pushup: 18, plank: 60, course: 2100 }]; s.defi = { k: 'pushup', but: 30, d: ymd() }; }); Store.edit(ymd(), D => { D.done.b1 = { at: Date.now() - 36e5, x: 'pushup', lvl: 1, sets: [10, 9], side: 1, feel: 'good' }; }); App.render(); document.querySelector('[data-t=prog]').click()`);
+await sleep(4000); shot('14-progres');
+check('prévision des pompes', await js('Previ.test("pushup").v[0] > 18'), await js('JSON.stringify(Previ.test("pushup").v)'));
+await js(`document.querySelector('.rec').scrollIntoView()`); await sleep(2500); shot('15-recuperation');
+await js(`document.querySelector('[data-t=plan]').click()`); await sleep(1500);
+await js(`{ const b = document.createElement('button'); b.dataset.a = 'exo'; b.dataset.x = 'goblet'; document.body.append(b); b.click(); b.remove(); document.querySelector('[data-a=faute]').click(); document.querySelector('.err').scrollIntoView(); }`); await sleep(7000); shot('16-erreur');
+await js(`document.querySelector('#sheet').close()`);
+
+// Photos : gardées dans la base de l'appareil, puis ouverture de l'appareil photo.
+await js(`window.__ph = null; { const c = document.createElement('canvas'); c.width = 900; c.height = 1200; c.getContext('2d').fillRect(0, 0, 900, 1200); c.toBlob(b => Photos.ajouter(b, ymd(), 'face').then(() => Photos.liste()).then(l => { window.__ph = l.length; }, e => { window.__ph = String(e); })); }`);
+await sleep(3000); check('photo gardée sur le téléphone', (await js('window.__ph')) === 1, await js('window.__ph'));
+await js(`document.querySelector('[data-t=prog]').click()`); await sleep(2500);
+const bouton = await js(`(() => { const b = document.querySelector('[data-a=phadd]'); b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(), k = devicePixelRatio; return { x: (r.x + r.width / 2) * k, y: (r.y + r.height / 2) * k }; })()`);
+await sleep(1500); adb('shell', 'input', 'tap', String(Math.round(bouton.x)), String(Math.round(bouton.y))); await sleep(5000); shot('17-appareil-photo');
+check('appareil photo ouvert', !devant(), adb('shell', 'dumpsys', 'window').split('\n').find(l => /mCurrentFocus/.test(l)));
+adb('shell', 'input', 'keyevent', '4'); await sleep(2000);
+
+// Musique : la boucle avance pendant une série.
+await js(`Store.set(s => { s.mus = true; s.voix = false; }); window.__n = 0; { const j = Musique.joue; Musique.joue = function () { window.__n++; return j.apply(this, arguments); }; } Player.open(ymd(), 'x1', 'pushup')`);
+await sleep(8000); check('musique jouée', (await js('window.__n')) > 5 && !(await js('Musique.err')), `${await js('window.__n')} temps, ${await js('Musique.ac && Musique.ac.state')}`);
+await js(`document.querySelector('[data-p=close]').click(); document.querySelector('[data-p=close]').click(); Store.set(s => { s.mus = false; s.defi = null; })`);
+
 // Mise à jour de l'application : les rappels sont reprogrammés sans l'ouvrir.
 adb('shell', 'input', 'keyevent', '3'); await sleep(1500); const coupees = alarmes();
 adb('install', '-r', 'android/app/build/outputs/apk/debug/app-debug.apk'); await sleep(6000);

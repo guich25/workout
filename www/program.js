@@ -28,13 +28,14 @@ function tempo(e,cle,slow=0){
   return l.map(q=>{q.p[1]=Math.round(q.p[1]*10)/10;return q.p})}
 function rx(x,d=ymd()){
   const V=ovOf(d),o=V&&V.ex&&V.ex[x]||{},s0=prog(x),s={...s0,lvl:o.niveau??s0.lvl,reps:o.repetitions??s0.reps},e=EXO[x],w=weekNo(d),easy=(w-1)%4===3,pi=PHASES.indexOf(phaseOf(w)),r={x,e,lvl:s.lvl,name:e.lvls[s.lvl]||e.n,pose:(e.poses||[])[s.lvl]||e.pose};
-  if(e.kind==='interval'){const[on,off]=e.iv[s.lvl],c=e.g==='cardio'?easy?.9:phaseOf(w).cad:1,vite=e.g==='cardio'&&!easy&&pi===2,n=allege(d,e.rounds,true);
-    return{...r,on,off,cad:c,vite,bpm:e.bpm&&Math.round(e.bpm*c/2)*2,cadence:i=>c*(vite&&i%2?1.08:1),sets:n,sec:n*(on+off)-off}}
+  const F=typeof Defi!=='undefined'&&!V?.ex?.[x]?Defi.seance(x,d):null;
+  if(e.kind==='interval'){let[on,off]=e.iv[s.lvl];if(F){on=Math.min(600,F.reps);off=60}const c=e.g==='cardio'?easy?.9:phaseOf(w).cad:1,vite=e.g==='cardio'&&!easy&&pi===2,n=F?Math.max(1,F.sets-(easy?1:0)):allege(d,e.rounds,true);
+    return{...r,on,off,defi:!!F,cad:c,vite,bpm:e.bpm&&Math.round(e.bpm*c/2)*2,cadence:i=>c*(vite&&i%2?1.08:1),sets:n,sec:n*(on+off)-off}}
   if(e.kind==='flow')return{...r,sets:e.flow.length,sec:e.flow.reduce((a,f)=>a+f[2]+5,0)};
-  let sets=e.sets+(pi>0&&EXTRA.includes(x)?1:0);if(easy||w===1)sets=Math.max(2,e.sets-1);sets=allege(d,o.series??sets);const rest=o.repos??e.rest;
-  if(e.kind==='hold'){const sd=e.side?2:1;return{...r,sets,reps:s.reps,rest,side:sd,sec:sets*sd*s.reps+sets*(sd-1)*10+(sets-1)*rest}};
-  const cle=o.rythme||rythme(x,d,easy,w),T=RYTHMES[cle],ph=tempo(e,cle,s.slow||0),reps=o.repetitions??(T?Math.max(Math.min(e.lo,s.reps),Math.round(s.reps*T.k)):s.reps),pause=o.repos??(T&&T.repos?Math.max(rest,Math.min(90,rest+T.repos)):rest),one=ph.reduce((a,p)=>a+p[1],0),sd=e.side?2:1;
-  return{...r,cle,ry:T,sets,reps,base:o.repetitions??s.reps,rest:pause,ph,one,side:sd,sec:sets*sd*reps*one+(sets*(sd-1))*10+(sets-1)*pause};
+  let sets=e.sets+(pi>0&&EXTRA.includes(x)?1:0);if(easy||w===1)sets=Math.max(2,e.sets-1);if(F)sets=easy?F.sets-1:F.sets;sets=allege(d,o.series??sets);const rest=o.repos??(F?90:e.rest);
+  if(e.kind==='hold'){const sd=e.side?2:1;const t=F?F.reps:s.reps;return{...r,sets,reps:t,defi:!!F,...(F?{base:s.reps}:{}),rest,side:sd,sec:sets*sd*t+sets*(sd-1)*10+(sets-1)*rest}};
+  const cle=o.rythme||(F?'regulier':rythme(x,d,easy,w)),T=RYTHMES[cle],ph=tempo(e,cle,s.slow||0),reps=o.repetitions??(F?F.reps:T?Math.max(Math.min(e.lo,s.reps),Math.round(s.reps*T.k)):s.reps),pause=o.repos??(T&&T.repos?Math.max(rest,Math.min(90,rest+T.repos)):rest),one=ph.reduce((a,p)=>a+p[1],0),sd=e.side?2:1;
+  return{...r,cle,ry:T,sets,reps,defi:!!F,base:o.repetitions??s.reps,rest:pause,ph,one,side:sd,sec:sets*sd*reps*one+(sets*(sd-1))*10+(sets-1)*pause};
 }
 const mins=s=>Math.max(1,Math.round(s/60));
 const num=v=>String(v).replace('.',',');
@@ -71,7 +72,7 @@ function plan(d){
   if((ty==='leger'||ty==='repos')&&(!D.court||D.done.walk))add('walk',l+90,'habit',{t:'Marche, 30 min',s:'Allure confortable',k:'walk'});
   for(const id in D.add||{})add(id,D.add[id].time,'work',{x:real(D.add[id].x),plus:1});
   for(const s of out){s.done=D.done[s.id];s.skip=!!(D.skip&&D.skip[s.id]);
-    if(s.type==='work'){const x=s.done&&s.done.x||s.x;if(x!==s.x)delete s.gene;s.x=x;s.r=rx(x,d);s.t=EXO[x].n;s.s=`${rxText(s.r)}, ${mins(s.r.sec)} min`}
+    if(s.type==='work'){const x=s.done&&s.done.x||s.x;if(x!==s.x)delete s.gene;s.x=x;s.r=rx(x,d);s.t=EXO[x].n;s.s=`${s.r.defi?'Défi : ':''}${rxText(s.r)}, ${mins(s.r.sec)} min`}
     s.pre=!s.done&&dt(d).setHours(0,s.time,0,0)<S().startAt-6e5}
   return out.sort((x,y)=>x.time-y.time);
 }

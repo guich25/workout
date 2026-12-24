@@ -16,6 +16,7 @@ const Coach={
     const s=S(),L=[],n1=v=>num(Math.round(v*10)/10),days=Array.from({length:7},(_,i)=>addD(src,i)).filter(d=>d>=s.start&&d<=ymd()),D=d=>fr(d,{weekday:'long',day:'numeric',month:'long'});
     L.push('Tu es mon coach sportif. Voici le récap de ma semaine d’entraînement, puis le programme prévu pour la semaine suivante. Adapte ce programme à mes résultats et à mon ressenti.','',
       'OBJECTIF',`Perdre du poids en gagnant du muscle, avec des blocs courts répartis dans la journée de travail.${o.perso&&s.p.cible?` Poids visé : ${kg(s.p.cible)} kg.`:''}`);
+    if(s.defi)L.push('','DÉFI EN COURS',`${s.defi.but} ${DEFIS[s.defi.k].u} d’affilée. Record actuel : ${Defi.record(s.defi.k)}.`);
     if(o.perso)L.push('','PROFIL',`${s.p.sexe==='f'?'Femme':'Homme'}, ${s.p.age} ans, ${s.p.taille} cm, ${kg(refKg())} kg à la dernière pesée.`);
     L.push('',`SEMAINE ÉCOULÉE (à partir du ${fr(src,{day:'numeric',month:'long',year:'numeric'})}, semaine ${weekNo(src)} du programme, phase ${phaseOf(weekNo(src)).n.toLowerCase()})`);
     if(!days.length)L.push('Aucun jour enregistré.');
