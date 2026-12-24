@@ -115,7 +115,7 @@ Les répartitions, seuils et gestes d'échauffement sont des choix de l'applicat
 
 ## Corps 3D
 
-Le corps vient de [MakeHuman](https://static.makehumancommunity.org/), dont les données sont en CC0 1.0 (domaine public). `scripts/corps.py` règle la morphologie, ajoute short, chaussures et cheveux, calcule les ombres de contact, puis écrit `www/corps-data.js`. Les mouvements sont calculés à partir d'images clés posées à la main, ce ne sont pas des captures de mouvement. Les muscles mis en couleur sont une indication pédagogique, pas une mesure.
+Le corps, la peau, les cheveux, les sourcils et les chaussures viennent de [MakeHuman](https://static.makehumancommunity.org/) (Data Collection AB, Joel Palmius, Jonas Hauquier), dont les données sont en CC0 1.0 (domaine public). Elles sont lues dans les paquets `anny` (PyPI) et `ara3d-data` (npm). `scripts/corps.py` règle la morphologie, accentue le relief des muscles, taille le short, cuit les textures de peau et de relief et calcule les ombres. Le visage ne reproduit celui de personne. `node scripts/traversees.cjs` mesure les membres qui se traversent ou passent sous le sol, pour chaque exercice.
 
 ## Limites connues
 

@@ -81,8 +81,8 @@ const Player=(()=>{
     if(big.innerHTML!==txt)big.innerHTML=txt;
     if(P.cap&&s.set!=null){const c=document.getElementById('capt'),t=Capteur.vu?`Capteur : ${Capteur.texte(P.x,Capteur.n,Capteur.cadence())}`:'Capteur : aucun signal reçu';if(c&&c.textContent!==t)c.textContent=t}
     if(matchMedia('(prefers-reduced-motion:reduce)').matches){q.t=q.tl=Math.round(q.t);q.br=.3}
-    const c=el.querySelector('.pf');if(c&&(P.run||!c.dataset.ok||FIG.view[s.pose])){const m=typeof P3==='undefined'?0:P3[s.pose]||0,sd=s.sd||(s.flow&&/côté/.test(s.l)?s.l:''),dur=s.k==='work'||s.k==='hold',o=FIG.live(s.pose,q,{e:dur&&!s.flow?P.el/s.dur:0,fx:dur?1:.35}),u=el.querySelector('.mu');
-      if(o.w&&u){const n=FIG.mus(o.w);if(u.textContent!==n)u.textContent=n}FIG.draw(c,s.pose,q.t,{...o,pad:.84,up:.02,mir:sd?sd.includes('gauche')!==!!m.gauche:!!m.alt&&q.rep%2===1});c.dataset.ok=1}}
+    const c=el.querySelector('.pf');if(c&&(P.run||!c.dataset.ok||FIG.view[s.pose])){const m=typeof P3==='undefined'?0:P3[s.pose]||0,sd=s.sd||(s.flow?/côté/.test(s.l)?s.l:'':s.k!=='work'&&s.k!=='hold'&&(P.st.slice(P.i+1).find(z=>z.sd&&z.pose===s.pose)||{}).sd||''),dur=s.k==='work'||s.k==='hold',o=FIG.live(s.pose,q,{e:dur&&!s.flow?P.el/s.dur:0,fx:dur?1:.35}),u=el.querySelector('.mu');
+      if(o.w&&u){const n=FIG.mus(o.w);if(u.textContent!==n)u.textContent=n}FIG.draw(c,s.pose,q.t,{...o,pad:.84,up:.02,cote:!!sd,mir:sd?sd.includes('gauche')!==!!m.gauche:!!m.alt&&q.rep%2===1});c.dataset.ok=1}}
   function finish(){
     P.end=true;P.run=false;Musique.stop();const r=P.r,e=r.e;beep(880,250);buzz([120,80,240]);Voix.dire(P.o.suite&&P.o.suite.length?`${ton('bloc')} Dis-moi comment c’était, puis on enchaîne.`:`${ton('fin')} Comment c’était ?`);
     Capteur.fermer();const tot=P.log.reduce((a,b)=>a+b,0),u=r.on||e.kind==='hold'||e.kind==='flow'?'secondes'+(r.side>1?' par côté':''):'répétitions'+(r.side>1?' par côté':'');

@@ -52,7 +52,7 @@ const FIG={
   // Démonstration en 3D quand l'appareil le permet, sinon mannequin plat en SVG.
   view:{},q:1,
   // téléphone lent : la démonstration perd en finesse plutôt qu'en fluidité
-  pace(dt){FIG._n=(FIG._n||0)+1;FIG._s=(FIG._s||0)+dt;if(FIG._n<40)return;if(FIG._s/FIG._n>.055&&FIG.q>.5)FIG.q*=.75;FIG._n=FIG._s=0},
+  pace(dt){FIG._n=(FIG._n||0)+1;FIG._s=(FIG._s||0)+dt;if(FIG._n<40)return;if(FIG._s/FIG._n>.036&&FIG.q>.5)FIG.q*=.75;FIG._n=FIG._s=0},
   // réglages de rendu pour un instant du mouvement : e fatigue de la série, fx part de l'effort
   live(name,q,{e=0,fx=1}={}){if(!FIG.d3||!Corps.has(name))return{spin:q.spin||0};const w=Corps.work(name,q.ph);w.fx*=q.fx*fx;return{spin:q.spin||0,tl:q.tl,w,vie:{s:q.s,br:q.br,e}}},
   // muscles d'une phase, en toutes lettres
@@ -63,7 +63,8 @@ const FIG={
     const k=Math.min(2,devicePixelRatio||1)*(o.one?1:FIG.q),w=Math.round(el.clientWidth*k),h=Math.round(el.clientHeight*k);if(!w||!h)return;
     if(el.width!==w||el.height!==h){el.width=w;el.height=h}
     const vue=el.dataset.vue||name,v=FIG.view[vue]||(vue===name?null:FIG.view[vue]={az:P3[vue].az??38});if(v&&v.to!=null){const g=((v.to-v.az+540)%360)-180;v.az+=g*.16;if(Math.abs(g)<.5){v.az=v.to;v.to=null}}
-    Corps.paint(el,name,t,{...o,az:o.one?undefined:v&&v.az})},
+    // geste montré de l'autre côté : la caméra change de côté avec lui
+    el.dataset.inv=o.cote&&o.mir?1:'';Corps.paint(el,name,t,{...o,az:o.one?undefined:v&&v.az})},
   // images fixes : quelques-unes par image affichée, gardées en mémoire
   still:{},stills(){let n=0;for(const el of document.querySelectorAll('canvas.c3:not(.anim):not(.pf):not([data-ok])')){const b=el.getBoundingClientRect();if(!b.width||b.top>innerHeight+400||b.bottom<-400)continue;
       const key=el.dataset.pose+'|'+el.dataset.t+'|'+b.width+'|'+b.height,c=FIG.still[key];if(c){el.width=c.width;el.height=c.height;el.getContext('2d').drawImage(c,0,0);el.dataset.ok=1;continue}
@@ -101,9 +102,11 @@ const FIG={
 POSE.closep=POSE.pushup;POSE.pullupS=POSE.pullup;
 // Sans 3D, un geste proche sert d'illustration.
 for(const[k,v]of Object.entries({squat:'jsquat',penche:'rdl',ouvre:'reach',isch:'inch',quad:'calf',fente:'lunge',genoux:'bridge',triceps:'reach',declin:'pushup',archer:'pushup',pistolc:'bulg',pistol:'bulg',pikeup:'pike',atr:'pike',lsitg:'knee',lsit:'knee'}))POSE[k]=POSE[k]||POSE[v];
+// Les images fixes sont redessinées quand les matières du corps sont prêtes.
+if(Corps)Corps.change=()=>{FIG.still={};for(const c of document.querySelectorAll('canvas.c3[data-ok]'))delete c.dataset.ok};
 // Un doigt posé sur la démonstration la fait tourner.
-{let g=null;document.addEventListener('pointerdown',e=>{const c=e.target.closest&&e.target.closest('canvas.c3.anim,canvas.c3.pf');if(!c||c.closest('button'))return;const n=c.dataset.vue||c.dataset.pose;g={n,x:e.clientX,az:(FIG.view[n]||{az:P3[n].az??38}).az};c.setPointerCapture(e.pointerId)});
-document.addEventListener('pointermove',e=>{if(g)FIG.view[g.n]={az:g.az-(e.clientX-g.x)*.6}});for(const k of['pointerup','pointercancel'])document.addEventListener(k,()=>{g=null})}
+{let g=null;document.addEventListener('pointerdown',e=>{const c=e.target.closest&&e.target.closest('canvas.c3.anim,canvas.c3.pf');if(!c||c.closest('button'))return;const n=c.dataset.vue||c.dataset.pose;g={n,s:c.dataset.inv?-1:1,x:e.clientX,az:(FIG.view[n]||{az:P3[n].az??38}).az};c.setPointerCapture(e.pointerId)});
+document.addEventListener('pointermove',e=>{if(g)FIG.view[g.n]={az:g.az-(e.clientX-g.x)*.6*g.s}});for(const k of['pointerup','pointercancel'])document.addEventListener(k,()=>{g=null})}
 // Petites scènes pour les actions hors exercice
 const SCENE={
   water:p=>`<svg class="fig" viewBox="0 0 160 160" aria-hidden="true"><ellipse class="sh" cx="80" cy="150" rx="46" ry="5"/><path d="M42 18H118L108 146Q107 150 102 150H58Q53 150 52 146Z" fill="#fff" fill-opacity=".22"/><path d="M${45+(1-p)*6} ${40+(1-p)*80}Q62 ${34+(1-p)*80} 80 ${40+(1-p)*80}T${115-(1-p)*6} ${40+(1-p)*80}L107 142Q106 145 102 145H58Q54 145 53 142Z" fill="#8fdcff"/><path d="M42 18H118L108 146Q107 150 102 150H58Q53 150 52 146Z" fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round"/><path d="M56 34L62 118" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".7"/></svg>`,
