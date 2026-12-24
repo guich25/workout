@@ -115,10 +115,10 @@ await js(`document.querySelector('#sheet').close()`);
 await js(`window.__ph = null; { const c = document.createElement('canvas'); c.width = 900; c.height = 1200; c.getContext('2d').fillRect(0, 0, 900, 1200); c.toBlob(b => Photos.ajouter(b, ymd(), 'face').then(() => Photos.liste()).then(l => { window.__ph = l.length; }, e => { window.__ph = String(e); })); }`);
 await sleep(3000); check('photo gardée sur le téléphone', (await js('window.__ph')) === 1, await js('window.__ph'));
 await js(`document.querySelector('[data-t=prog]').click()`); await sleep(2500);
-const bouton = await js(`(() => { const b = document.querySelector('[data-a=phadd]'); b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(), k = devicePixelRatio; return { x: (r.x + r.width / 2) * k, y: (r.y + r.height / 2) * k }; })()`);
+await js(`document.querySelector('[data-a=phadd]').scrollIntoView({ block: 'center' })`);
 await js(`window.__cl = []; document.addEventListener('click', e => window.__cl.push(e.target.textContent.slice(0, 30)), true)`); adb('logcat', '-c');
-await sleep(1500); adb('shell', 'input', 'tap', String(Math.round(bouton.x)), String(Math.round(bouton.y))); await sleep(8000); shot('17-appareil-photo');
-console.log('touché', JSON.stringify(bouton), await js('JSON.stringify(window.__cl)')); console.log(adb('logcat', '-d').split('\n').filter(l => /FileChooser|Capacitor|IMAGE_CAPTURE|START u0|FATAL|AndroidRuntime/.test(l)).slice(-15).join('\n'));
+await sleep(1500); const vise = toucher(/^prendre une photo$/i); await sleep(8000); shot('17-appareil-photo');
+console.log('touché', vise, await js('JSON.stringify(window.__cl)')); console.log(adb('logcat', '-d').split('\n').filter(l => /FileChooser|Capacitor|IMAGE_CAPTURE|START u0|FATAL|AndroidRuntime/.test(l)).slice(-15).join('\n'));
 check('appareil photo ouvert', !devant(), adb('shell', 'dumpsys', 'window').split('\n').find(l => /mCurrentFocus/.test(l)));
 adb('shell', 'input', 'keyevent', '4'); await sleep(2000);
 
