@@ -105,3 +105,8 @@ details{margin-top:12px}summary{cursor:pointer;font-weight:650;min-height:44px;a
 .phase .ry{font-size:15px;color:var(--mut);margin-top:6px}.phase .ry b{display:inline;color:var(--ink)}
 @media(max-width:340px){#nav button{font-size:11px}}
 .kcal{list-style:none;padding:0;margin:6px 0 0}.kcal li{display:flex;justify-content:space-between;gap:14px;padding:9px 0;border-bottom:1px solid var(--line)}.kcal span{flex:1;min-width:0}.kcal b{white-space:nowrap;font-variant-numeric:tabular-nums}#player header .kc{display:block;color:#ffc3a8;font-weight:600}
+.raps{margin-top:0}.raps .gh{flex:1;min-width:150px}.gh[aria-pressed=true]{background:var(--act);color:light-dark(#fff,#0f1022)}div.note .gh{justify-self:start;margin-top:8px;background:var(--bg)}
+.seg.three{grid-template-columns:repeat(3,1fr)}.lab{font-weight:600;margin:14px 0 8px}
+.ecl{display:grid;gap:10px;margin:16px 0}.ecl li{display:flex;gap:14px;align-items:center}.ecl .fig{width:84px;height:84px;background:var(--blue);border-radius:14px;padding:5px;flex:none}.ecl b,.ecl small{display:block}.ecl small{color:var(--mut);font-size:14px}
+.foods .fav .ic{width:17px;height:17px;vertical-align:-3px;margin-right:6px;fill:var(--or);stroke:var(--or)}input[type=file]{padding:12px;font-size:15px}
+#sheet .seg+.chips{margin-top:12px}

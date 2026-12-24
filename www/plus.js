@@ -1,0 +1,78 @@
+// Autour du programme : forme du jour, journée chargée, séance courte, pauses debout, sauvegarde et voix.
+const SOMMEIL=['Mauvais','Moyen','Bon'];
+const ZONES={epaule:'Épaule',poignet:'Poignet ou coude',dos:'Bas du dos',genou:'Genou',cheville:'Cheville'};
+// Exercices écartés quand une zone est gênée. Choix prudent, pas un avis médical.
+const GENE=Object.fromEntries(Object.entries({
+  epaule:'rope swing pushup dips press pullup row closep pike thruster floorp halo hang side superman tap bear inch burpee climb jack',
+  poignet:'rope swing pushup dips press pullup row closep pike thruster floorp halo hang side tap bear inch burpee climb march rdl twist',
+  dos:'swing goblet rdl row press thruster halo superman twist legraise knee bicycle inch burpee march jsquat',
+  genou:'rope swing goblet lunge bulg jsquat thruster wallsit burpee jack high climb inch',
+  cheville:'rope jack burpee jsquat high calf lunge bulg climb march inch'}).map(([k,v])=>[k,v.split(' ')]));
+const gene=(d,x)=>(Store.day(d).mal||[]).find(z=>GENE[z]&&GENE[z].includes(x));
+// Remplace un exercice gênant par un autre du même groupe musculaire, sinon par un exercice au sol, sinon par la mobilité. Renvoie null, bloc retiré, quand elle est déjà au programme.
+function menage(d,x,pris=[]){if(!gene(d,x))return x;const e=EXO[x],ok=y=>real(y)===y&&!gene(d,y)&&!pris.includes(y)&&!EXO[y].bruit;
+  return Object.keys(EXO).filter(y=>e.mus&&EXO[y].mus===e.mus).find(ok)||['deadbug','bridge','plank','goblet'].find(ok)||(pris.includes('mob')?null:'mob')}
+// Journée chargée : deux blocs de force, sur des muscles différents. Les blocs déjà faits comptent.
+function essentiels(d,l){const D=Store.day(d).done||{},g=l.filter(b=>D['b'+b.i]),mus=new Set(g.map(b=>EXO[b.x].mus));
+  for(const tour of[b=>EXO[b.x].kind==='reps'&&!mus.has(EXO[b.x].mus),b=>EXO[b.x].kind!=='flow',()=>true])for(const b of l)if(g.length<2&&!g.includes(b)&&tour(b)){g.push(b);mus.add(EXO[b.x].mus)}
+  return l.filter(b=>g.includes(b))}
+// Effet du sommeil et de la journée chargée sur le nombre de séries ou de tours.
+function allege(d,n,tours){const D=Store.day(d);if(D.som===0)n=tours?Math.max(3,Math.round(n*.7)):Math.max(1,n-1);if(D.court)n=Math.min(n,tours?5:2);return n}
+
+/* ---------- J'ai 5 minutes ---------- */
+const Eclair={
+  // coupe une prescription pour qu'elle tienne dans un temps donné ; null si même une série dépasse
+  coupe(r,sec,max=99){const un=r.on?r.on+r.off:r.e.kind==='flow'?0:(r.side||1)*(r.ph?r.reps*r.one:r.reps)+((r.side||1)-1)*10+r.rest,moins=r.on?r.off:r.rest;
+    if(!un)return r.sec+8<=sec?r:null;const n=Math.min(r.sets,max,Math.floor((sec-8+moins)/un));return n<1||r.on&&n<Math.min(3,r.sets)?null:{...r,sets:n,sec:n*un-moins}},
+  dernier(){const o={};for(const w of allWork()){const m=EXO[w.x]&&EXO[w.x].mus;if(m)o[m]=Math.max(o[m]||0,w.at||+dt(w.d))}return o},
+  propose(min,{calme=false,seul=false,tour=0}={}){
+    const d=ymd(),fin=this.dernier(),out=[],mus=new Set();let reste=min*60;
+    const libre=x=>(!calme||!EXO[x].bruit)&&(!seul||!EXO[x].kb&&!EXO[x].need)&&!gene(d,x)&&real(x)===x;
+    const prevus=plan(d).filter(s=>s.type==='work'&&!s.done&&!s.skip&&libre(s.x)).map(s=>({x:s.x,id:s.id,why:`Prévu à ${hm(s.time)}`,t:-1}));
+    const pris=new Set(prevus.map(p=>p.x)),jour=x=>{const m=EXO[x].mus;if(!m)return'Pour le souffle';if(!fin[m])return`${MUS[m]} : pas encore travaillés`;const h=(Date.now()-fin[m])/36e5;return`${MUS[m]} : ${h<20?'déjà travaillés aujourd’hui':h<44?'travaillés hier':`au repos depuis ${Math.round(h/24)} jours`}`};
+    const autres=Object.keys(EXO).filter(x=>libre(x)&&!pris.has(x)&&EXO[x].kind!=='flow').map(x=>({x,why:jour(x),t:EXO[x].mus?fin[EXO[x].mus]||0:Date.now()-2*864e5})).sort((a,b)=>a.t-b.t);
+    const l=[...prevus,...autres],k=l.length?tour*2%l.length:0;
+    for(const p of[...l.slice(k),...l.slice(0,k)]){const m=EXO[p.x].mus||EXO[p.x].g;if(mus.has(m)||out.length>=4)continue;const r=this.coupe(rx(p.x,d),reste,min<=5?3:99);if(!r)continue;out.push({...p,r});mus.add(m);reste-=r.sec+20;if(reste<75)break}
+    return out},
+};
+
+/* ---------- Pauses debout ---------- */
+// Le téléphone ne sait pas si tu es assis : le rappel compte le temps depuis le dernier bloc, la dernière pause ou le bureau debout.
+function pauses(d){
+  const D=Store.day(d),{start:a,lunch:l,end:z}=S().h,N=S().pause||60,ty=dayType(d);if(ty!=='tele'&&ty!=='bureau')return[];
+  const min=t=>{const x=new Date(t);return x.getHours()*60+x.getMinutes()},m=[[l,l+45]];
+  for(const s of plan(d))if(!s.skip&&(s.type==='work'||s.k==='desk')){const t=s.done&&s.done.at?min(s.done.at):s.time;m.push([t,t+(s.k==='desk'?45:Math.round(s.r.sec/60))])}
+  for(const t of D.pause||[])m.push([min(t),min(t)]);
+  m.sort((x,y)=>x[0]-y[0]);const out=[];let t=a;
+  for(let k=0;t<z&&k<40;k++){const n=m.find(x=>x[1]>t&&x[0]<=t+N+10);if(n){t=n[1];continue}t+=N;if(t<z)out.push(t)}
+  return out}
+
+/* ---------- Sauvegarde ---------- */
+const Sauve={etat:null,timer:0,
+  texte:()=>JSON.stringify({v:1,quand:new Date().toISOString(),state:Store.state,days:Store.days}),
+  nom:()=>`workout-${ymd()}.json`,
+  // Une appli vide n'écrase jamais une bonne sauvegarde.
+  utile:()=>Store.state.poids.length>1||Object.values(Store.days).some(d=>Object.keys(d.done||{}).length),
+  lire(t){let o;try{o=JSON.parse(t)}catch(e){return null}const p=o&&o.state;return p&&p.p&&typeof p.p==='object'&&Array.isArray(p.poids)&&o.days&&typeof o.days==='object'?o:null},
+  restaurer(o){const jour=/^\d{4}-\d\d-\d\d$/;
+    for(const d of new Set([...Object.keys(Store.days),...Object.keys(o.days).filter(d=>jour.test(d))]))Store.edit(d,D=>{for(const k in D)delete D[k];Object.assign(D,o.days[d]||{});D.done=D.done||{}});
+    Store.set(s=>{for(const k in s)delete s[k];Object.assign(s,newState(),o.state)})},
+  resume(o){const n=Object.values(o.days).reduce((a,d)=>a+Object.values(d.done||{}).filter(v=>v&&v.x).length,0);const u=(k,m)=>`${k} ${m}${k>1?'s':''}`;return`${u(Object.keys(o.days).length,'jour')}, ${u(n,'bloc')} et ${u(o.state.poids.length,'pesée')}${o.quand&&!isNaN(new Date(o.quand))?`, enregistrés le ${new Date(o.quand).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'})}`:''}`},
+  telecharger(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([this.texte()],{type:'application/json'}));a.download=this.nom();document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)},
+  // Android : le fichier choisi une fois est tenu à jour tout seul.
+  bientot(){if(!this.etat||!this.etat.choisi)return;clearTimeout(this.timer);this.timer=setTimeout(()=>this.auto(),8000)},
+  async auto(){clearTimeout(this.timer);if(!Native.Fichier||!this.etat||!this.etat.choisi||!this.utile())return;try{this.etat=await Native.Fichier.ecrire({texte:this.texte()})}catch(e){this.etat={...this.etat,echec:true}}},
+};
+
+/* ---------- Coach vocal ---------- */
+const Voix={prete:null,
+  // voix : consignes parlées et bips ; bips : bips seuls ; muet
+  get mode(){return S().son?S().voix===false?'bips':'voix':'muet'},
+  suivant(){const m=this.mode;Store.set(s=>{s.son=m!=='bips';s.voix=m==='muet'});this.taire();return this.mode},
+  async preparer(){if(this.mode!=='voix'||this.prete!=null)return;
+    if(Native.VoixP){this.prete=false;try{this.prete=(await Native.VoixP.preparer()).prete}catch(e){}}else this.prete=!!window.speechSynthesis},
+  dire(t,suite=false){if(this.mode!=='voix'||!this.prete||!t)return;this.dit=t;
+    if(Native.VoixP){Native.VoixP.parler({texte:t,suite}).catch(()=>{});return}
+    try{if(!suite)speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';u.rate=1.05;speechSynthesis.speak(u)}catch(e){}},
+  taire(){if(Native.VoixP&&this.prete)Native.VoixP.taire().catch(()=>{});else try{speechSynthesis.cancel()}catch(e){}},
+};

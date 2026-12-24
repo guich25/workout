@@ -28,16 +28,25 @@ const Player=(()=>{
       else for(let s=0;s<r.side;s++){if(s)o.push({k:'rest',dur:10,l:'Change de côté',pose:r.pose,short:1});o.push(e.kind==='hold'?{k:'hold',dur:r.reps,l:e.pose==='march'?'Marche sur place':'Tiens la position',pose:r.pose,set:i,sd:r.side>1?(s?'côté droit':'côté gauche'):''}:{k:'work',dur:r.reps*r.one,pose:r.pose,set:i,sd:r.side>1?(s?'côté droit':'côté gauche'):''})}
     }
     return o}
-  function open(d,id,x,at){
-    const r=rx(x,d);P={d,id,x,r,st:steps(r),i:0,el:0,last:performance.now(),run:true,log:Array(r.sets).fill(0),tick:-1,t0:Date.now(),spent:0};
+  // o : series, nombre de séries imposé ; suite, blocs à enchaîner ensuite
+  function open(d,id,x,at,o={}){
+    const r0=rx(x,d),r=o.series&&r0.e.kind!=='flow'?Eclair.coupe(r0,1e6,o.series)||r0:r0;P={o,d,id,x,r,st:steps(r),i:0,el:0,last:performance.now(),run:true,log:Array(r.sets).fill(0),tick:-1,t0:Date.now(),spent:0};
     if(at&&at.i<P.st.length){P.i=at.i;P.log=at.log;P.spent=at.spent;P.run=false}
-    Native.awake(true);el.hidden=false;document.body.classList.add('lock');draw();loop();el.querySelector('[data-p=pause]')?.focus()}
-  function close(){Native.awake(false);cancelAnimationFrame(raf);P=null;el.hidden=true;document.body.classList.remove('lock');App.render()}
+    Native.awake(true);el.hidden=false;Voix.preparer().then(()=>{if(P&&P.i===0&&P.el<2)annonce()});document.body.classList.add('lock');draw();loop();el.querySelector('[data-p=pause]')?.focus()}
+  function close(){Native.awake(false);Voix.taire();cancelAnimationFrame(raf);P=null;el.hidden=true;document.body.classList.remove('lock');App.render()}
   const cur=()=>P.st[P.i];
   function credit(full){const s=cur();if(s.set==null)return;
     if(s.k==='work'){const n=full?P.r.reps:Math.min(P.r.reps,Math.floor(P.el/P.r.one+.15));P.log[s.set]=s.sd&&s.sd.includes('droit')?Math.min(P.log[s.set],n):n}
     else{const n=full?s.dur:Math.round(P.el);P.log[s.set]=s.sd&&s.sd.includes('droit')?Math.min(P.log[s.set],n):n}}
-  function go(n,full){credit(full);P.i=n;P.el=0;P.tick=-1;if(P.i>=P.st.length)return finish();const k=cur().k;beep(k==='rest'?440:880,180);buzz(k==='rest'?200:[80,60,80]);draw()}
+  function go(n,full){credit(full);P.i=n;P.el=0;P.tick=-1;if(P.i>=P.st.length)return finish();const k=cur().k;beep(k==='rest'?440:880,180);buzz(k==='rest'?200:[80,60,80]);draw();annonce()}
+  // Coach vocal : ce qui change à chaque étape
+  function annonce(){const s=cur(),r=P.r,e=r.e,rest=P.st.slice(P.i+1).find(q=>q.set!=null),n=q=>`${r.on?'Tour':'Série'} ${q.set+1} sur ${r.sets}`,cote=q=>q.sd?`, ${q.sd}`:'';
+    if(s.k==='prep')Voix.dire(`${e.n}. ${r.on?`${r.sets} tours de ${r.on} secondes`:e.kind==='flow'?`${r.sets} mouvements`:`${r.sets} série${r.sets>1?'s':''} de ${r.reps} ${e.kind==='hold'?'secondes':'répétitions'}${r.side>1?' par côté':''}`}. ${r.ry?`Rythme ${r.ry.n.toLowerCase()}. `:''}${e.cue[0]}.`);
+    else if(s.k==='rest')Voix.dire(s.short&&!r.on?`${s.l}.`:r.on?'Repos.':`Repos, ${Math.round(s.dur)} secondes.`);
+    else if(s.k==='hold')Voix.dire(s.flow?`${s.l}. ${s.tip||''}`:r.on?`${s.l} !`:`${n(s)}${cote(s)}. ${s.l}.`)}
+  const parole=(k,t,suite)=>{if(P.dit!==k){P.dit=k;if(P.run)Voix.dire(t,suite)}};
+  // Le compte se dit au début de chaque répétition ; les phases longues sont nommées sur les deux premières.
+  function compte(q){const r=P.r,p=r.ph[q.i],n=q.rep+1;if(q.i===0)Voix.dire(n===r.reps&&n>2?'Dernière':n<3&&r.one>=3?`${n}, ${p[0].toLowerCase()}`:String(n));else if(n<3&&p[1]>=1)Voix.dire(p[0].toLowerCase())}
   function loop(){cancelAnimationFrame(raf);const f=()=>{if(!P||P.end)return;const n=performance.now(),dt=Math.min(1.5,(n-P.last)/1000);P.last=n;
       if(P.run){P.el+=cur().k==='rest'?Math.max(dt,0):dt;P.spent+=dt;FIG.pace(dt);if(P.el>=cur().dur){go(P.i+1,true);if(!P||P.end)return}}
       paint();raf=requestAnimationFrame(f)};P.last=performance.now();raf=requestAnimationFrame(f)}
@@ -46,7 +55,7 @@ const Player=(()=>{
     const s=cur(),r=P.r,sets=P.st.filter(q=>q.set!=null&&!(q.sd&&q.sd.includes('droit'))),nx=P.st.slice(P.i+1).find(q=>q.set!=null);
     const work=s.k==='work'||s.k==='hold',prevSet=P.st.slice(0,P.i).reverse().find(q=>q.set!=null);
     el.className='pl-'+(s.k==='hold'?'work':s.k);
-    el.innerHTML=`<header><button class="ib" data-p="close" aria-label="Quitter la séance">${ico('x')}</button><div><strong>${r.e.n}</strong><span>${r.e.kind==='flow'?`Mouvement ${Math.min(r.sets,(work?s.set:nx?nx.set:0)+1)} sur ${r.sets}`:`${r.on?'Tour':'Série'} ${(work?s.set:nx?nx.set:r.sets-1)+1} sur ${r.sets}${s.sd?', '+s.sd:''}`}</span>${depense(r,work?s.set:nx?nx.set:0)?`<span class="kc">${kcalText(depense(r,work?s.set:nx?nx.set:0))}</span>`:''}</div><button class="ib" data-p="son" aria-label="${S().son?'Couper':'Activer'} le son" aria-pressed="${S().son}">${ico(S().son?'son':'mute')}</button></header>
+    el.innerHTML=`<header><button class="ib" data-p="close" aria-label="Quitter la séance">${ico('x')}</button><div><strong>${r.e.n}</strong><span>${r.e.kind==='flow'?`Mouvement ${Math.min(r.sets,(work?s.set:nx?nx.set:0)+1)} sur ${r.sets}`:`${r.on?'Tour':'Série'} ${(work?s.set:nx?nx.set:r.sets-1)+1} sur ${r.sets}${s.sd?', '+s.sd:''}`}</span>${depense(r,work?s.set:nx?nx.set:0)?`<span class="kc">${kcalText(depense(r,work?s.set:nx?nx.set:0))}</span>`:''}</div><button class="ib" data-p="son" aria-label="Son : ${{voix:'voix et bips',bips:'bips seuls',muet:'coupé'}[Voix.mode]}. Changer">${ico({voix:'voix',bips:'son',muet:'mute'}[Voix.mode])}</button></header>
       <div class="dots">${sets.map(q=>`<i class="${q.set<(work?s.set:nx?nx.set:99)?'on':work&&q.set===s.set?'cur':''}"></i>`).join('')}</div>
       <div class="stage"><svg class="ring" viewBox="0 0 300 300" aria-hidden="true"><circle cx="150" cy="150" r="140"/><circle id="arc" cx="150" cy="150" r="140" pathLength="100"/></svg>${FIG.tag(s.pose,0,'pf')}<p class="mu" aria-live="off"></p></div>
       <div class="read"><div id="big" class="big"></div><div id="cue" class="cue">${s.l||''}</div>${s.k==='work'?tempo(r):`<p class="tip">${s.k==='prep'?(r.name===r.e.n?'':r.name+'. ')+(r.ry?`Rythme : ${r.ry.n.toLowerCase()}. `:'')+r.e.cue[0]+'.':s.tip||(s.short?'':s.k==='rest'?`Ensuite : ${r.e.kind==='hold'?r.reps+' s':r.reps+' répétitions'}. ${r.e.cue[((nx?nx.set:0))%r.e.cue.length]}.`:s.jump&&r.e.bpm?`Cadence ${Math.round(r.e.bpm*r.cadence(s.set)/2)*2} sauts par minute, suis le bip.`:r.e.cue[s.set%r.e.cue.length]+'.')}</p>`}
@@ -57,10 +66,12 @@ const Player=(()=>{
     const s=cur(),r=P.r,left=Math.max(0,s.dur-P.el),big=document.getElementById('big'),arc=document.getElementById('arc');if(!big)return;
     let q,txt;
     if(s.k==='work'){q=sample(r,Math.min(P.el,s.dur-.001));txt=`${q.rep+1}<small>/${r.reps}</small>`;const key=q.rep*9+q.i;
-      if(key!==P.tick){P.tick=key;P.sec=0;if(P.run)beep(q.i===0?760:r.ph[q.i][2]===r.ph[q.i][3]?520:620,55);document.getElementById('cue').textContent=q.ph}
+      if(key!==P.tick){P.tick=key;P.sec=0;if(P.run){beep(q.i===0?760:r.ph[q.i][2]===r.ph[q.i][3]?520:620,55);compte(q)}document.getElementById('cue').textContent=q.ph}
       else{const n=Math.floor(q.f*r.ph[q.i][1]+.02);if(n>P.sec){P.sec=n;if(P.run&&q.f<.93)beep(400,28,.07)}}
       el.querySelectorAll('.tempo i').forEach((n,i)=>{n.classList.toggle('on',i===q.i);n.firstChild.style.width=(i<q.i?100:i===q.i?q.f*100:0)+'%'});arc.style.strokeDashoffset=100-100*P.el/s.dur}
     else{const c=Math.ceil(left);txt=c>=60?`${Math.floor(c/60)}:${pad(c%60)}`:c+'<small>s</small>';arc.style.strokeDashoffset=100*(1-left/s.dur);
+      if(s.dur>=20&&left<=10.5&&left>9)parole(P.i+'f',s.k==='rest'?`Dix secondes. ${r.on?'Tour':'Série'} ${(P.st.slice(P.i+1).find(z=>z.set!=null)||{set:0}).set+1} sur ${r.sets}.`:'Encore dix secondes.');
+      else if((s.k==='hold'&&!s.flow&&s.dur>=20||s.k==='rest'&&s.dur>=40)&&P.el>s.dur*.4&&P.el<s.dur*.4+1.5)parole(P.i+'m',r.e.cue[(s.set??P.i)%r.e.cue.length]+'.');
       if(s.jump){q=sample(r,P.el,{set:s.set});const key=q.rep*9+(q.i||0);if(key!==P.tick){P.tick=key;if(P.run)beep(c<=3?880:q.i?520:r.e.ph?660:560,40,.1);if(q.ph)document.getElementById('cue').textContent=q.ph}}
       else{q=sample(r,P.el,{pose:s.pose,fixe:s.k!=='hold',flow:s.flow});if(c!==P.tick){P.tick=c;if(P.run&&c<=3&&c>0)beep(520,70)}}}
     if(big.innerHTML!==txt)big.innerHTML=txt;
@@ -68,7 +79,7 @@ const Player=(()=>{
     const c=el.querySelector('.pf');if(c&&(P.run||!c.dataset.ok||FIG.view[s.pose])){const m=typeof P3==='undefined'?0:P3[s.pose]||0,sd=s.sd||(s.flow&&/côté/.test(s.l)?s.l:''),dur=s.k==='work'||s.k==='hold',o=FIG.live(s.pose,q,{e:dur&&!s.flow?P.el/s.dur:0,fx:dur?1:.35}),u=el.querySelector('.mu');
       if(o.w&&u){const n=FIG.mus(o.w);if(u.textContent!==n)u.textContent=n}FIG.draw(c,s.pose,q.t,{...o,pad:.84,up:.02,mir:sd?sd.includes('gauche')!==!!m.gauche:!!m.alt&&q.rep%2===1});c.dataset.ok=1}}
   function finish(){
-    P.end=true;P.run=false;const r=P.r,e=r.e;beep(880,250);buzz([120,80,240]);
+    P.end=true;P.run=false;const r=P.r,e=r.e;beep(880,250);buzz([120,80,240]);Voix.dire(P.o.suite&&P.o.suite.length?'Bloc terminé. Dis-moi comment c’était, puis on enchaîne.':'Terminé. Comment c’était ?');
     const tot=P.log.reduce((a,b)=>a+b,0),u=r.on||e.kind==='hold'||e.kind==='flow'?'secondes'+(r.side>1?' par côté':''):'répétitions'+(r.side>1?' par côté':'');
     el.className='pl-end';
     el.innerHTML=`<header><button class="ib" data-p="close" aria-label="Quitter sans enregistrer">${ico('x')}</button><div><strong>${e.n}</strong><span>Terminé en ${mins(P.spent)} min</span></div><span class="ib"></span></header>
@@ -76,15 +87,15 @@ const Player=(()=>{
       ${e.kind==='flow'?'<div class="feels"><button class="go" data-feel="good">Enregistrer</button></div>':`<p class="tip">${r.on?`${r.sets} tours de ${r.on} s prévus`:'Séries : '+P.log.join(', ')+`. Prévu : ${rxText(r)}`}.</p><h2>Comment c’était ?</h2><div class="feels">${[['easy','Facile','J’en avais encore 4 ou plus'],['good','Juste bien','Il m’en restait 1 à 3'],['hard','Trop dur','J’ai lutté ou coupé']].map(f=>`<button data-feel="${f[0]}"><b>${f[1]}</b><span>${r.on?{easy:'Je pouvais parler sans gêne',good:'Souffle court, mais tenable',hard:'J’ai dû m’arrêter'}[f[0]]:f[2]}</span></button>`).join('')}</div>`}</div>`}
   el.addEventListener('click',ev=>{
     const f=ev.target.closest('[data-feel]');
-    if(f&&P){const q=P,b=clone(prog(q.x)),n=saveWork(q.d,q.id,q.x,q.log,f.dataset.feel,q.spent);close();
+    if(f&&P){const q=P,b=clone(prog(q.x)),n=saveWork(q.d,q.id,q.x,q.log,f.dataset.feel,q.spent),nx=(q.o.suite||[])[0];close();if(nx)open(nx.d,nx.id,nx.x,null,{series:nx.series,suite:q.o.suite.slice(1)});
       const e=EXO[q.x];App.toast((ovOf(q.d)||{}).ex?.[q.x]?'Enregistré. Ton IA le verra dans le prochain récap.':e.kind==='flow'?'Mobilité enregistrée.':n.lvl>b.lvl?`Niveau supérieur : ${e.lvls[n.lvl]}.`:n.reps>b.reps?`Enregistré. Prochaine fois : ${n.reps} ${e.kind==='hold'?'s':'répétitions'}.`:n.slow>(b.slow||0)?'Enregistré. Prochaine fois : descente plus lente.':n.reps<b.reps||n.lvl<b.lvl?'Enregistré. La prochaine séance sera allégée.':'Enregistré.');return}
     const b=ev.target.closest('[data-p]');if(!b||!P)return;const a=b.dataset.p,s=!P.end&&cur();
     if(a==='close'){if(P.end||P.i===0||P.ask)return close();P.ask=1;P.run=false;draw();App.toast('Touche encore la croix pour quitter sans enregistrer.');setTimeout(()=>{if(P)P.ask=0},4000);return}
-    if(a==='pause'){P.run=!P.run;beep(600,40);b.textContent=P.run?'Pause':'Reprendre'}
+    if(a==='pause'){P.run=!P.run;if(!P.run)Voix.taire();beep(600,40);b.textContent=P.run?'Pause':'Reprendre'}
     if(a==='next')go(P.i+1,false);
     if(a==='back'){P.i=Math.max(0,P.el>2?P.i:P.i-1);P.el=0;P.tick=-1;draw()}
     if(a==='more'){s.dur+=15}
-    if(a==='son'){Store.set(x=>{x.son=!x.son});draw()}
+    if(a==='son'){const m=Voix.suivant();draw();Voix.preparer().then(()=>{App.toast({voix:Voix.prete?'Voix et bips.':'Aucune voix française trouvée sur cet appareil. Les bips restent actifs.',bips:'Bips seuls.',muet:'Son coupé.'}[m]);if(m==='voix')Voix.dire('Coach vocal activé.')})}
     if(a==='minus'||a==='plus'){const q=P.st.slice(0,P.i).reverse().find(z=>z.set!=null);P.log[q.set]=Math.max(0,P.log[q.set]+(a==='plus'?1:-1));document.getElementById('adj').textContent=P.log[q.set]}
   });
   document.addEventListener('visibilitychange',()=>{if(!P||P.end)return;if(document.hidden)P.away=Date.now();

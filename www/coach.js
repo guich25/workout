@@ -22,7 +22,7 @@ const Coach={
     let pr=0,dn=0;
     for(const d of days){const p=plan(d).filter(z=>z.type==='work'&&!z.pre),x=Object.entries(Store.day(d).done||{}).filter(([k,v])=>v.x&&k[0]==='x').map(([,v])=>v);
       const line=(v,q)=>{const e=EXO[v.x],r=e.kind==='reps'?`${v.sets.join(', ')} répétitions${v.side>1?' par côté':''}${q?` (prévu ${rxText(q)})`:''}`:e.kind==='hold'?`${v.sets.join(', ')} s${v.side>1?' par côté':''}`:`${mins(v.sec)} min`;return`${e.n}${v.ry?`, rythme ${RYTHMES[v.ry].n.toLowerCase()}`:''}${e.lvls.length>1?` [niveau ${v.lvl}]`:''} : ${r}, ressenti ${v.feel?FEEL[v.feel]:'non indiqué'}`};
-      L.push(`- ${cap(D(d))}, ${TYPES[dayType(d)].toLowerCase()}`);
+      const J=Store.day(d);L.push(`- ${cap(D(d))}, ${TYPES[dayType(d)].toLowerCase()}${J.court?', journée chargée (programme réduit)':''}${o.perso&&J.som!=null?`, sommeil ${SOMMEIL[J.som].toLowerCase()}`:''}${o.perso&&(J.mal||[]).length?`, gêne : ${J.mal.map(z=>ZONES[z].toLowerCase()).join(', ')}`:''}`);
       for(const z of p){if(d===ymd()&&!z.done&&!z.skip&&z.time>nowM()){L.push(`  - ${z.t} : prévu plus tard aujourd’hui`);continue}pr++;if(z.done){dn++;L.push('  - Fait. '+line(z.done))}else L.push(`  - ${z.skip?'Passé volontairement':'Non fait'}. ${z.t} (${rxText(z.r)})`)}
       for(const v of x)L.push('  - En plus. '+line(v))}
     L.push(`Blocs faits : ${dn} sur ${pr} prévus.`);

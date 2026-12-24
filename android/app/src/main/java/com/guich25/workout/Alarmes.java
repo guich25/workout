@@ -1,0 +1,140 @@
+package com.guich25.workout;
+
+import android.app.AlarmManager;
+import android.app.Notification;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Build;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+/**
+ * Rappels gardés hors de la page web : une action cochée depuis une notification est mise en file sans ouvrir l'application,
+ * qui la reprend à sa prochaine ouverture.
+ */
+final class Alarmes {
+
+    static final String AFFICHER = "com.guich25.workout.AFFICHER", FAIT = "com.guich25.workout.FAIT", PLUS_TARD = "com.guich25.workout.PLUS_TARD";
+    static final String CANAL = "planning", EXTRA = "rappel", ACTE = "acte";
+    static final long DEMI_HEURE = 30 * 60 * 1000L;
+
+    private Alarmes() {}
+
+    static SharedPreferences prefs(Context c) {
+        return c.getSharedPreferences("rappels", Context.MODE_PRIVATE);
+    }
+
+    static JSONArray lire(Context c, String cle) {
+        try {
+            return new JSONArray(prefs(c).getString(cle, "[]"));
+        } catch (JSONException e) {
+            return new JSONArray();
+        }
+    }
+
+    /** Remplace toutes les alarmes par cette liste. */
+    static synchronized void remplacer(Context c, JSONArray liste) throws JSONException {
+        JSONArray avant = lire(c, "liste");
+        for (int i = 0; i < avant.length(); i++) manager(c).cancel(intention(c, avant.getJSONObject(i)));
+        prefs(c).edit().putString("liste", liste.toString()).commit();
+        poser(c);
+    }
+
+    /** Programme ce qui est encore à venir : utilisé aussi après un redémarrage ou une mise à jour. */
+    static synchronized void poser(Context c) throws JSONException {
+        JSONArray l = lire(c, "liste");
+        long now = System.currentTimeMillis();
+        for (int i = 0; i < l.length(); i++) if (l.getJSONObject(i).getLong("at") > now) poser(c, l.getJSONObject(i));
+    }
+
+    private static void poser(Context c, JSONObject r) throws JSONException {
+        AlarmManager m = manager(c);
+        // Sans l'autorisation d'heure exacte, Android choisit un moment proche.
+        if (Build.VERSION.SDK_INT < 31 || m.canScheduleExactAlarms()) m.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, r.getLong("at"), intention(c, r));
+        else m.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, r.getLong("at"), intention(c, r));
+    }
+
+    static void afficher(Context c, JSONObject r) throws JSONException {
+        int id = r.getInt("id");
+        Notification.Builder b = new Notification.Builder(c, CANAL)
+            .setSmallIcon(R.drawable.ic_stat_workout)
+            .setColor(Color.parseColor("#2A3BFF"))
+            .setContentTitle(r.getString("titre"))
+            .setContentText(r.getString("corps"))
+            .setStyle(new Notification.BigTextStyle().bigText(r.getString("corps")))
+            .setCategory(Notification.CATEGORY_REMINDER)
+            .setAutoCancel(true)
+            .setContentIntent(ouvrir(c, r, "tap"));
+        JSONArray a = r.optJSONArray("actes");
+        for (int i = 0; a != null && i < a.length(); i++) {
+            switch (a.getString(i)) {
+                case "go" -> b.addAction(bouton("Commencer", ouvrir(c, r, "go")));
+                case "done" -> b.addAction(bouton("C’est fait", diffuser(c, r, FAIT)));
+                case "later" -> b.addAction(bouton("Dans 30 min", diffuser(c, r, PLUS_TARD)));
+                default -> { }
+            }
+        }
+        c.getSystemService(NotificationManager.class).notify(id, b.build());
+    }
+
+    /** Met l'action en file pour la page web et range la notification. */
+    static synchronized void noter(Context c, JSONObject r, String acte) throws JSONException {
+        long now = System.currentTimeMillis();
+        int id = r.getInt("id");
+        JSONArray file = lire(c, "file");
+        file.put(new JSONObject().put("acte", acte).put("quand", now).put("extra", r.optJSONObject("extra")));
+        JSONArray l = lire(c, "liste"), n = new JSONArray();
+        for (int i = 0; i < l.length(); i++) if (l.getJSONObject(i).getInt("id") != id) n.put(l.getJSONObject(i));
+        manager(c).cancel(intention(c, r));
+        if (acte.equals("later")) {
+            JSONObject plus = new JSONObject(r.toString()).put("at", now + DEMI_HEURE);
+            n.put(plus);
+            poser(c, plus);
+        }
+        prefs(c).edit().putString("file", file.toString()).putString("liste", n.toString()).commit();
+        c.getSystemService(NotificationManager.class).cancel(id);
+    }
+
+    static synchronized JSONArray vider(Context c) {
+        JSONArray f = lire(c, "file");
+        prefs(c).edit().remove("file").commit();
+        return f;
+    }
+
+    private static Notification.Action bouton(String t, PendingIntent p) {
+        return new Notification.Action.Builder(null, t, p).build();
+    }
+
+    private static Uri uri(JSONObject r) throws JSONException {
+        return Uri.parse("workout://rappel/" + r.getInt("id"));
+    }
+
+    private static PendingIntent diffuser(Context c, JSONObject r, String action) throws JSONException {
+        Intent i = new Intent(c, RappelReceiver.class).setAction(action).setData(uri(r)).putExtra(EXTRA, r.toString());
+        return PendingIntent.getBroadcast(c, 0, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    private static PendingIntent intention(Context c, JSONObject r) throws JSONException {
+        return diffuser(c, r, AFFICHER);
+    }
+
+    static PendingIntent ouvrir(Context c, JSONObject r, String acte) throws JSONException {
+        Intent i = new Intent(c, MainActivity.class)
+            .setAction("com.guich25.workout.OUVRIR." + acte)
+            .setData(uri(r))
+            .setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            .putExtra(EXTRA, r.toString())
+            .putExtra(ACTE, acte);
+        return PendingIntent.getActivity(c, 0, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    private static AlarmManager manager(Context c) {
+        return c.getSystemService(AlarmManager.class);
+    }
+}

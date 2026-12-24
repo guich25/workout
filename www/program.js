@@ -28,10 +28,10 @@ function tempo(e,cle,slow=0){
   return l.map(q=>{q.p[1]=Math.round(q.p[1]*10)/10;return q.p})}
 function rx(x,d=ymd()){
   const V=ovOf(d),o=V&&V.ex&&V.ex[x]||{},s0=prog(x),s={...s0,lvl:o.niveau??s0.lvl,reps:o.repetitions??s0.reps},e=EXO[x],w=weekNo(d),easy=(w-1)%4===3,pi=PHASES.indexOf(phaseOf(w)),r={x,e,lvl:s.lvl,name:e.lvls[s.lvl]||e.n,pose:(e.poses||[])[s.lvl]||e.pose};
-  if(e.kind==='interval'){const[on,off]=e.iv[s.lvl],c=e.g==='cardio'?easy?.9:phaseOf(w).cad:1,vite=e.g==='cardio'&&!easy&&pi===2;
-    return{...r,on,off,cad:c,vite,bpm:e.bpm&&Math.round(e.bpm*c/2)*2,cadence:i=>c*(vite&&i%2?1.08:1),sets:e.rounds,sec:e.rounds*(on+off)-off}}
+  if(e.kind==='interval'){const[on,off]=e.iv[s.lvl],c=e.g==='cardio'?easy?.9:phaseOf(w).cad:1,vite=e.g==='cardio'&&!easy&&pi===2,n=allege(d,e.rounds,true);
+    return{...r,on,off,cad:c,vite,bpm:e.bpm&&Math.round(e.bpm*c/2)*2,cadence:i=>c*(vite&&i%2?1.08:1),sets:n,sec:n*(on+off)-off}}
   if(e.kind==='flow')return{...r,sets:e.flow.length,sec:e.flow.reduce((a,f)=>a+f[2]+5,0)};
-  let sets=e.sets+(pi>0&&EXTRA.includes(x)?1:0);if(easy||w===1)sets=Math.max(2,e.sets-1);sets=o.series??sets;const rest=o.repos??e.rest;
+  let sets=e.sets+(pi>0&&EXTRA.includes(x)?1:0);if(easy||w===1)sets=Math.max(2,e.sets-1);sets=allege(d,o.series??sets);const rest=o.repos??e.rest;
   if(e.kind==='hold'){const sd=e.side?2:1;return{...r,sets,reps:s.reps,rest,side:sd,sec:sets*sd*s.reps+sets*(sd-1)*10+(sets-1)*rest}};
   const cle=o.rythme||rythme(x,d,easy,w),T=RYTHMES[cle],ph=tempo(e,cle,s.slow||0),reps=o.repetitions??(T?Math.max(Math.min(e.lo,s.reps),Math.round(s.reps*T.k)):s.reps),pause=o.repos??(T&&T.repos?Math.max(rest,Math.min(90,rest+T.repos)):rest),one=ph.reduce((a,p)=>a+p[1],0),sd=e.side?2:1;
   return{...r,cle,ry:T,sets,reps,base:o.repetitions??s.reps,rest:pause,ph,one,side:sd,sec:sets*sd*reps*one+(sets*(sd-1))*10+(sets-1)*pause};
@@ -57,20 +57,21 @@ function load(mon,ov){const f=()=>{const o={};for(const k in MUS)o[k]=0;for(let 
 function plan(d){
   const D=Store.day(d),bl=blocs(d),ty=dayType(d),{start:a,lunch:l,end:z}=S().h,out=[],t=S().t;
   const add=(id,time,type,o)=>out.push({id,time:(D.shift&&D.shift[id])??time,type,...o});
-  const wk=(i,time,x)=>{const y=real((D.swap&&D.swap['b'+i])||x);add('b'+i,time,'work',{x:y})};
-  add('kg',a-40,'habit',{t:'Pesée au réveil',s:'À jeun, après les toilettes',k:'scale'});
+  const pris=bl.slice(),wk=(i,time,x)=>{const sw=D.swap&&D.swap['b'+i],y=sw?real(sw):menage(d,x,pris);if(!y&&!D.done['b'+i])return;if(y!==x)pris.push(y);add('b'+i,time,'work',{x:y||x,...(y!==x&&!sw?{gene:gene(d,x),de:x}:{})})};
+  const garde=D.court?essentiels(d,bl.map((x,i)=>({x,i}))).map(b=>b.i):bl.map((_,i)=>i),chaque=f=>bl.forEach((x,i)=>{if(garde.includes(i))wk(i,f(i),x)});
+  if(!D.court||D.done.kg)add('kg',a-40,'habit',{t:'Pesée au réveil',s:'À jeun, après les toilettes',k:'scale'});
   add('crea',a-30,'crea',{t:'Créatine',s:`${num(t.crea)} g dans un verre d’eau`});
   const wt=[a-30,a+105,l-15,l+150,z-30,z+100,l+60,a+45],n=Math.min(8,Math.round(t.eau/500));
   wt.slice(0,n).sort((x,y)=>x-y).forEach((m,i)=>add('w'+i,m,'water',{t:'Boire 500 ml',s:`Bouteille ${i+1} sur ${n}`}));
   const g=protT(),ft=[['Petit-déjeuner',a-20,.2],['Déjeuner',l,.3],['Collation',l+210,.2],['Dîner',z+90,.3]];
   ft.forEach(([t,m,q],i)=>add('f'+i,m,'food',{t,g:g?Math.round(g*q):0,s:g?`Vise ${Math.round(g*q)} g de protéines`:'Une source de protéines'}));
-  if(ty==='tele'){bl.forEach((x,i)=>wk(i,[a,a+75,a+150,l+120,z-60][i],x));add('desk',l+45,'habit',{t:'Bureau debout, 45 min',s:'Alterne assis et debout l’après-midi',k:'desk'})}
-  if(ty==='bureau')bl.forEach((x,i)=>wk(i,i?z+60:a-75,x));
-  if(ty==='leger'||ty==='repos')bl.forEach((x,i)=>wk(i,i?l+240:a+90,x));
-  if(ty==='leger'||ty==='repos')add('walk',l+90,'habit',{t:'Marche, 30 min',s:'Allure confortable',k:'walk'});
+  if(ty==='tele'){chaque(i=>[a,a+75,a+150,l+120,z-60][i]);if(!D.court||D.done.desk)add('desk',l+45,'habit',{t:'Bureau debout, 45 min',s:'Alterne assis et debout l’après-midi',k:'desk'})}
+  if(ty==='bureau')chaque(i=>i?z+60:a-75);
+  if(ty==='leger'||ty==='repos')chaque(i=>i?l+240:a+90);
+  if((ty==='leger'||ty==='repos')&&(!D.court||D.done.walk))add('walk',l+90,'habit',{t:'Marche, 30 min',s:'Allure confortable',k:'walk'});
   for(const id in D.add||{})add(id,D.add[id].time,'work',{x:real(D.add[id].x),plus:1});
   for(const s of out){s.done=D.done[s.id];s.skip=!!(D.skip&&D.skip[s.id]);
-    if(s.type==='work'){const x=s.done&&s.done.x||s.x;s.x=x;s.r=rx(x,d);s.t=EXO[x].n;s.s=`${rxText(s.r)}, ${mins(s.r.sec)} min`}
+    if(s.type==='work'){const x=s.done&&s.done.x||s.x;if(x!==s.x)delete s.gene;s.x=x;s.r=rx(x,d);s.t=EXO[x].n;s.s=`${rxText(s.r)}, ${mins(s.r.sec)} min`}
     s.pre=!s.done&&dt(d).setHours(0,s.time,0,0)<S().startAt-6e5}
   return out.sort((x,y)=>x.time-y.time);
 }

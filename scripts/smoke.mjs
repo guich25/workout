@@ -23,6 +23,11 @@ const js = async expression => {
   if (r.result.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || 'Erreur JS');
   return r.result.result.value;
 };
+// Écran système : texte affiché et touche sur un élément par son libellé.
+const ecran = () => { adb('shell', 'uiautomator', 'dump', '/sdcard/u.xml'); return adb('shell', 'cat', '/sdcard/u.xml'); };
+const toucher = re => { const m = [...ecran().matchAll(/<node [^>]*?text="([^"]*)"[^>]*?content-desc="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/g)].find(n => re.test(n[1]) || re.test(n[2])); if (!m) return false; adb('shell', 'input', 'tap', String((+m[3] + +m[5]) >> 1), String((+m[4] + +m[6]) >> 1)); return true; };
+const alarmes = () => adb('shell', 'dumpsys', 'alarm').split('\n').filter(l => /^\s*(RTC_WAKEUP|RTC) #?\d*.*com\.guich25\.workout/.test(l)).length;
+const devant = () => new RegExp(PKG).test(adb('shell', 'dumpsys', 'window').split('\n').find(l => /mCurrentFocus/.test(l)) || '');
 const start = () => adb('shell', 'am', 'start', '-W', '-n', `${PKG}/.MainActivity`);
 
 // Le lanceur de l'émulateur plante parfois au démarrage : sa fenêtre d'erreur capterait nos touches.
@@ -41,13 +46,13 @@ check('profil conservé après fermeture forcée', (await js('Store.state.p.tail
 check('notifications autorisées', await until('autorisation', () => js('Native.perm === "granted"'), 10).catch(() => false));
 check('heure exacte autorisée', (await js('Native.exact')) === 'granted');
 await until('rappels programmés', () => js('Native.count > 0'));
-const n = await js('Native.LN.getPending().then(r => r.notifications.length)');
-const alarms = adb('shell', 'dumpsys', 'alarm').split('\n').filter(l => /^\s*(RTC_WAKEUP|RTC) #?\d*.*com\.guich25\.workout/.test(l)).length;
+const n = await js('Native.R.attente().then(r => r.nombre)');
+const alarms = alarmes();
 check('rappels en attente', n > 20, `${n} dans l'application, ${alarms} alarmes vues par Android`);
 check('alarmes Android', alarms > 20);
 check('erreur de rappel', !(await js('Native.err || ""')), await js('Native.err || "aucune"'));
 await js(`document.querySelector('[data-t=moi]').click()`); await sleep(800); await js(`document.querySelector('#nt-b').closest('section').scrollIntoView()`); await sleep(800); shot('3-rappels');
-check('aucune fenêtre au premier plan', new RegExp(PKG).test(adb('shell', 'dumpsys', 'window').split('\n').find(l => /mCurrentFocus/.test(l)) || ''), '');
+check('aucune fenêtre au premier plan', devant());
 await js(`Player.open(ymd(), 'essai', 'pushup')`); await sleep(11000); shot('4-seance');
 check('écran gardé allumé', /KEEP_SCREEN_ON/.test(adb('shell', 'dumpsys', 'window', 'windows')));
 const etat = () => js(`JSON.stringify({ ouvert: Player.shown, message: document.getElementById('toast').textContent, etape: document.getElementById('player').className })`);
@@ -64,4 +69,41 @@ await js('Native.test()'); adb('shell', 'input', 'keyevent', '3');
 await until('rappel affiché application en arrière-plan', () => /Rappel d.essai/.test(adb('shell', 'dumpsys', 'notification', '--noredact')), 30)
   .then(() => check('rappel reçu application en arrière-plan', true), e => check(e.message, false));
 adb('shell', 'cmd', 'statusbar', 'expand-notifications'); await sleep(5000); shot('6-notification');
+adb('shell', 'cmd', 'statusbar', 'collapse'); await sleep(1000);
+
+// Bouton d'une notification : l'action est notée sans que l'application passe au premier plan.
+start(); await sleep(2500);
+await js(`Native.R.programmer({ liste: [{ id: 4242, titre: 'Essai du bouton', corps: 'Boire 500 ml', actes: ['done', 'later'], extra: { d: ymd(), id: 'w0', ids: ['w0'] }, at: Date.now() + 9000 }] })`);
+adb('shell', 'am', 'force-stop', 'com.android.launcher3'); adb('shell', 'input', 'keyevent', '3');
+await until('notification avec boutons', () => /Essai du bouton/.test(adb('shell', 'dumpsys', 'notification', '--noredact')), 30)
+  .then(() => check('notification avec boutons', true), e => check(e.message, false));
+adb('shell', 'cmd', 'statusbar', 'expand-notifications'); await sleep(3000); shot('10-boutons');
+const tape = await until('bouton', () => toucher(/est fait/i), 6).catch(() => false);
+check('bouton « C’est fait » touché', tape); await sleep(2500);
+adb('shell', 'cmd', 'statusbar', 'collapse'); await sleep(1500);
+check('application restée fermée', !devant());
+check('notification rangée', !/Essai du bouton/.test(adb('shell', 'dumpsys', 'notification', '--noredact').split('Archive')[0]));
+start(); await sleep(3000);
+check('action reprise dans la page', await js('!!Store.day(ymd()).done.w0'), await js('JSON.stringify(Object.keys(Store.day(ymd()).done))'));
+await sleep(2500);
+
+// Voix, journée chargée et séance courte.
+console.log('voix française', await js('Voix.preparer().then(() => Voix.prete)'));
+await js(`App.render(); document.querySelector('[data-t=jour]').click()`); await sleep(1500); await js(`document.querySelector('.raps').scrollIntoView()`); await sleep(1500); shot('11-forme');
+await js(`document.querySelector('[data-a=eclair]').click()`); await sleep(3000); shot('12-cinq-minutes'); await js(`document.querySelector('#sheet').close()`);
+
+// Sauvegarde dans un fichier choisi, puis tenue à jour.
+await js(`window.__f = null; Native.Fichier.choisir({ nom: 'workout-essai.json', texte: Sauve.texte() }).then(e => { Sauve.etat = e; window.__f = 'ok'; }, e => { window.__f = 'erreur ' + e.message; }); 1`);
+await sleep(5000); shot('13-fichier');
+const enr = await until('bouton Enregistrer', () => toucher(/^(save|enregistrer)$/i), 8).catch(() => false);
+await until('écriture', () => js('window.__f'), 10).catch(() => {});
+check('sauvegarde écrite', (await js('window.__f')) === 'ok', `${enr} ${await js('JSON.stringify(Sauve.etat)')}`);
+await js('Store.edit(ymd(), D => { D.done.w1 = { at: Date.now() }; })'); await js('Sauve.auto()');
+const fichier = adb('shell', 'cat /sdcard/Download/workout-essai.json 2>/dev/null || true');
+check('sauvegarde tenue à jour', /"w1"/.test(fichier), `${fichier.length} caractères`);
+
+// Mise à jour de l'application : les rappels sont reprogrammés sans l'ouvrir.
+adb('shell', 'input', 'keyevent', '3'); await sleep(1500); const coupees = alarmes();
+adb('install', '-r', 'android/app/build/outputs/apk/debug/app-debug.apk'); await sleep(6000);
+check('rappels repris après une mise à jour', alarmes() > 20, `${coupees} avant, ${alarmes()} après`);
 process.exit(process.exitCode || 0);

@@ -33,6 +33,7 @@ L'APK `release` sort non signé. Pour qu'une mise à jour s'installe sans perdre
 |---|---|
 | `www/data.js` | Exercices, semaine type, phases, aliments, sources |
 | `www/program.js` | Planning du jour, prescription, progression, totaux |
+| `www/plus.js` | Journée chargée, « J'ai 5 minutes », sommeil, gênes, pauses debout, sauvegarde, voix |
 | `www/player.js` | Séance guidée : rythme, séries, répétitions, repos |
 | `www/poses.js` | Images clés et muscles de chaque démonstration 3D |
 | `www/corps.js` | Squelette, cinématique inverse, muscles en surbrillance, rendu WebGL2 |
@@ -40,6 +41,7 @@ L'APK `release` sort non signé. Pour qu'une mise à jour s'installe sans perdre
 | `www/figure.js` | Choix entre la 3D et un mannequin plat en SVG si WebGL2 manque |
 | `www/coach.js` | Récap de la semaine à coller dans une IA, contrôle et application de sa réponse |
 | `www/native.js` | Rappels Android, écran allumé, bouton retour |
+| `android/app/src/main/java/` | Rappels avec boutons, voix, fichier de sauvegarde, écran allumé |
 | `www/store.js` | Stockage local, synchronisation privée sur claude.ai |
 | `www/app.js`, `www/app.css` | Écrans et styles |
 | `www/vendor/` | Fichiers externes copiés par `npm run vendor` |
@@ -56,6 +58,14 @@ L'application n'appelle aucune API. Elle copie un récap de la semaine et le for
 
 `MET` (`www/data.js`) contient les valeurs publiées par exercice ; `depense()` (`www/program.js`) les multiplie par le dernier poids connu, divisé par 60. Quand le geste n'est pas cité par la source, la catégorie utilisée est écrite sur la fiche. Un exercice absent de la table n'affiche aucun chiffre : ne pas en ajouter sans source. Seule la descente lente a un effet chiffré sur la dépense par minute, mesuré au développé couché ; la corde suit des paliers de cadence.
 
+## Rappels et sauvegarde sur Android
+
+`Alarmes.java` garde la liste des rappels et les réveils. « C'est fait » et « Dans 30 min » sont notés sans ouvrir l'application, dans une file que la page relit à son ouverture. Les réveils sont remis en place après un redémarrage du téléphone ou une mise à jour.
+
+`FichierPlugin.java` écrit la sauvegarde dans un fichier que l'on choisit une fois, puis le tient à jour. Le fichier contient des données de santé : il ne va pas dans le dépôt.
+
+La voix est celle du téléphone. Sans voix française installée, l'application garde les bips.
+
 ## Corps 3D
 
 Le corps vient de [MakeHuman](https://static.makehumancommunity.org/), dont les données sont en CC0 1.0 (domaine public). `scripts/corps.py` règle la morphologie, ajoute short, chaussures et cheveux, calcule les ombres de contact, puis écrit `www/corps-data.js`. Les mouvements sont calculés à partir d'images clés posées à la main, ce ne sont pas des captures de mouvement. Les muscles mis en couleur sont une indication pédagogique, pas une mesure.
@@ -63,5 +73,7 @@ Le corps vient de [MakeHuman](https://static.makehumancommunity.org/), dont les 
 ## Limites connues
 
 - Les rappels sont programmés 7 jours à l'avance et renouvelés à chaque ouverture ou modification.
-- L'application Android garde ses données sur le téléphone. Elle ne se synchronise pas avec l'artefact claude.ai : utiliser Profil, « Copier une sauvegarde », puis « Restaurer ».
+- L'application Android garde ses données sur le téléphone. Elle ne se synchronise pas avec l'artefact claude.ai : utiliser la sauvegarde dans Profil, « Tes données », puis « Restaurer ».
+- Le téléphone ne sait pas si l'on est assis : le rappel de pause dépend du temps écoulé.
+- Les gênes et le sommeil adaptent la séance selon des règles choisies pour l'application, pas selon un avis médical.
 - Les choix d'exercices, de séries et d'horaires s'appuient sur les études citées dans `www/data.js`, sans garantie de résultat.
