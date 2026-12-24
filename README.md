@@ -48,9 +48,13 @@ L'APK `release` sort non signé. Pour qu'une mise à jour s'installe sans perdre
 
 L'application n'appelle aucune API. Elle copie un récap de la semaine et le format de réponse attendu (`workout-semaine-1`). La réponse collée est contrôlée : exercices connus, bornes, semaine, nombre de blocs. Les changements s'affichent avant d'être appliqués.
 
+## Rythme
+
+`RYTHMES` et `PHASES` (`www/data.js`) fixent le tempo des répétitions. Chaque phase alterne deux rythmes d'une séance à l'autre et la semaine allégée revient au rythme contrôlé. `program.js` en tire les durées de descente, de tenue et d'effort, les répétitions et le repos ; le lecteur cale l'animation et les bips dessus. Pour le cardio, c'est la cadence qui change. Une répétition ne dépasse pas 8 secondes. Les durées exactes et l'ordre des phases sont un choix de conception, pas le résultat d'une étude.
+
 ## Corps 3D
 
-Le corps vient de [MakeHuman](https://static.makehumancommunity.org/), dont les données sont en CC0 1.0 (domaine public). `scripts/corps.py` règle la morphologie, ajoute short, chaussures et cheveux, puis écrit `www/corps-data.js`. Les muscles mis en couleur sont une indication pédagogique, pas une mesure.
+Le corps vient de [MakeHuman](https://static.makehumancommunity.org/), dont les données sont en CC0 1.0 (domaine public). `scripts/corps.py` règle la morphologie, ajoute short, chaussures et cheveux, calcule les ombres de contact, puis écrit `www/corps-data.js`. Les mouvements sont calculés à partir d'images clés posées à la main, ce ne sont pas des captures de mouvement. Les muscles mis en couleur sont une indication pédagogique, pas une mesure.
 
 ## Limites connues
 

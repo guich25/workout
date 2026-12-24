@@ -6,9 +6,11 @@ const Coach={
   FORMAT:'workout-semaine-1',
   // Bornes acceptées pour un exercice. Tout ce qui en sort est refusé.
   lim(x){const e=EXO[x],n=e.lvls.length-1;if(e.kind==='flow')return null;if(e.kind==='interval')return{niveau:[0,n]};
-    return{niveau:[0,n],series:[1,x==='swing'?8:6],repetitions:e.kind==='hold'?[10,Math.max(90,e.hi)]:[1,e.hi],repos:[30,180]}},
+    return{niveau:[0,n],series:[1,x==='swing'?8:6],repetitions:e.kind==='hold'?[10,Math.max(90,e.hi)]:[1,e.hi],repos:[30,180],...(this.rythme(x)?{rythme:['auto',...Object.keys(RYTHMES)]}:{})}},
+  // Exercices dont le tempo peut changer : une descente freinée, sans saut.
+  rythme:x=>EXO[x].kind==='reps'&&EXO[x].ecc!=null&&!EXO[x].bruit&&EXO[x].ph.length<4,
   // Programme prévu pour une semaine, au format attendu en réponse.
-  base(mon){const jours={},ex={};for(let i=0;i<7;i++){const d=addD(mon,i);jours[JOURS[i]]=blocs(d);for(const x of jours[JOURS[i]])if(!ex[x]&&this.lim(x)){const r=rx(x,d);ex[x]=r.on?{niveau:r.lvl}:{niveau:r.lvl,series:r.sets,repetitions:r.reps,repos:r.rest}}}
+  base(mon){const jours={},ex={};for(let i=0;i<7;i++){const d=addD(mon,i);jours[JOURS[i]]=blocs(d);for(const x of jours[JOURS[i]])if(!ex[x]&&this.lim(x)){const r=rx(x,d);ex[x]=r.on?{niveau:r.lvl}:{niveau:r.lvl,series:r.sets,repetitions:r.reps,repos:r.rest,...(r.cle?{rythme:'auto'}:{})}}}
     return{format:this.FORMAT,semaine:mon,bilan:'deux ou trois phrases sur ma semaine',jours,exercices:ex,conseils:['un conseil court']}},
   recap(src,mon,o={}){
     const s=S(),L=[],n1=v=>num(Math.round(v*10)/10),days=Array.from({length:7},(_,i)=>addD(src,i)).filter(d=>d>=s.start&&d<=ymd()),D=d=>fr(d,{weekday:'long',day:'numeric',month:'long'});
@@ -19,7 +21,7 @@ const Coach={
     if(!days.length)L.push('Aucun jour enregistré.');
     let pr=0,dn=0;
     for(const d of days){const p=plan(d).filter(z=>z.type==='work'&&!z.pre),x=Object.entries(Store.day(d).done||{}).filter(([k,v])=>v.x&&k[0]==='x').map(([,v])=>v);
-      const line=(v,q)=>{const e=EXO[v.x],r=e.kind==='reps'?`${v.sets.join(', ')} répétitions${v.side>1?' par côté':''}${q?` (prévu ${rxText(q)})`:''}`:e.kind==='hold'?`${v.sets.join(', ')} s${v.side>1?' par côté':''}`:`${mins(v.sec)} min`;return`${e.n}${e.lvls.length>1?` [niveau ${v.lvl}]`:''} : ${r}, ressenti ${v.feel?FEEL[v.feel]:'non indiqué'}`};
+      const line=(v,q)=>{const e=EXO[v.x],r=e.kind==='reps'?`${v.sets.join(', ')} répétitions${v.side>1?' par côté':''}${q?` (prévu ${rxText(q)})`:''}`:e.kind==='hold'?`${v.sets.join(', ')} s${v.side>1?' par côté':''}`:`${mins(v.sec)} min`;return`${e.n}${v.ry?`, rythme ${RYTHMES[v.ry].n.toLowerCase()}`:''}${e.lvls.length>1?` [niveau ${v.lvl}]`:''} : ${r}, ressenti ${v.feel?FEEL[v.feel]:'non indiqué'}`};
       L.push(`- ${cap(D(d))}, ${TYPES[dayType(d)].toLowerCase()}`);
       for(const z of p){if(d===ymd()&&!z.done&&!z.skip&&z.time>nowM()){L.push(`  - ${z.t} : prévu plus tard aujourd’hui`);continue}pr++;if(z.done){dn++;L.push('  - Fait. '+line(z.done))}else L.push(`  - ${z.skip?'Passé volontairement':'Non fait'}. ${z.t} (${rxText(z.r)})`)}
       for(const v of x)L.push('  - En plus. '+line(v))}
@@ -34,6 +36,7 @@ const Coach={
     L.push('','MON COMMENTAIRE',(o.note||'').trim()||'Aucun commentaire.');
     const B=this.base(mon),ids=Object.keys(EXO).filter(x=>real(x)===x);
     L.push('','EXERCICES AUTORISÉS (identifiant : nom, muscles, niveaux du plus facile au plus dur, bornes)',...ids.map(x=>{const e=EXO[x],l=this.lim(x);return`- ${x} : ${e.n}, ${`${GRP[e.g].toLowerCase()}${e.mus?`, compte pour ${MUS[e.mus].toLowerCase()}`:''}${e.bruit?', avec sauts':''}`}. ${l?e.lvls.map((v,i)=>`${i} = ${v}`).join(' ; ')+(l.series?`. series ${l.series.join(' à ')}, repetitions ${l.repetitions.join(' à ')}${e.kind==='hold'?' (en secondes)':e.side?' (par côté)':''}, repos ${l.repos.join(' à ')} s`:''):'Rien à régler'}.`}),
+      '','RYTHMES (champ "rythme", seulement là où il figure dans l’exemple)','- auto : le programme choisit et alterne selon la phase.',...Object.entries(RYTHMES).map(([k,v])=>`- ${k} : ${v.d}`),'',
       'Matériel : kettlebell de 15 kg uniquement, corde, tapis, chaise romaine.',
       '','TYPE DE CHAQUE JOUR DE LA SEMAINE À PLANIFIER (nombre de blocs maximum)',...JOURS.map((j,i)=>{const t=dayType(addD(mon,i));return`- ${j} : ${TYPES[t].toLowerCase()}, ${MAXB[t]} au maximum`}),
       '','RÈGLES','- Appuie-toi seulement sur les données ci-dessus. Si une information te manque, dis-le au lieu de l’inventer.','- Change peu de choses à la fois : une ou deux répétitions, ou une série, par exercice. Allège ce qui était trop dur ou non fait.','- Garde au moins deux jours par semaine pour les pectoraux, le dos et les cuisses, sauf si mon commentaire l’empêche.','- Si je signale une douleur, retire les exercices concernés et conseille-moi de consulter.','- Utilise uniquement les identifiants et les bornes ci-dessus.',
@@ -65,7 +68,7 @@ const Coach={
     else for(const x of Object.keys(o.exercices||{})){
       if(!own(EXO,x)){err.push(`Exercice inconnu "${show(x)}".`);continue}
       const l=this.lim(x),v=o.exercices[x],r={};if(!l)continue;if(!obj(v)){err.push(`${EXO[x].n} : valeurs illisibles.`);continue}
-      for(const f in l){if(v[f]==null)continue;const n=v[f];if(!Number.isInteger(n)||n<l[f][0]||n>l[f][1])err.push(`${EXO[x].n} : "${f}" vaut ${show(n)}, il faut un entier entre ${l[f][0]} et ${l[f][1]}.`);else r[f]=n}
+      for(const f in l){if(v[f]==null)continue;if(f==='rythme'){if(!l.rythme.includes(v.rythme))err.push(`${EXO[x].n} : rythme inconnu "${show(v.rythme)}".`);else if(v.rythme!=='auto')r.rythme=v.rythme;continue}const n=v[f];if(!Number.isInteger(n)||n<l[f][0]||n>l[f][1])err.push(`${EXO[x].n} : "${f}" vaut ${show(n)}, il faut un entier entre ${l[f][0]} et ${l[f][1]}.`);else r[f]=n}
       if(Object.keys(r).length)ex[x]=r}
     if(err.length)return{err};
     // Les jours déjà passés, et aujourd'hui s'il est entamé, gardent leur programme.

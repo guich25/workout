@@ -26,7 +26,7 @@ const Corps=(()=>{
     if(!f.g&&!f.G){if(f.f)o.g=MIR(f.f);if(f.F)o.G=f.F}
     if(!f.ge&&f.fe)o.ge=MIR(f.fe);
     return o}
-  const flip=f=>{const m=k=>f[k]&&MIR(f[k]);return{...f,p:MIR(f.p),tw:-f.tw,hy:-f.hy,a:m('b'),b:m('a'),A:f.B,B:f.A,C:m('Cb'),Cb:m('C'),ae:m('be'),be:m('ae'),ad:m('bd'),bd:m('ad'),an:m('bn'),bn:m('an'),f:m('g'),g:m('f'),F:f.G,G:f.F,fe:m('ge'),ge:m('fe'),fp:f.gp,gp:f.fp,cur:f.cul,cul:f.cur,k:m('k'),kh:f.kh&&{a:'b',b:'a',ab:'ab'}[f.kh]}};
+  const flip=f=>{const m=k=>f[k]&&MIR(f[k]);return{...f,p:MIR(f.p),tw:-f.tw,hy:-f.hy,a:m('b'),b:m('a'),A:f.B,B:f.A,C:m('Cb'),Cb:m('C'),ae:m('be'),be:m('ae'),ad:m('bd'),bd:m('ad'),an:m('bn'),bn:m('an'),f:m('g'),g:m('f'),F:f.G,G:f.F,fe:m('ge'),ge:m('fe'),fp:f.gp,gp:f.fp,cur:f.cul,cul:f.cur,wr:f.wl,wl:f.wr,wf:f.wg,wg:f.wf,k:m('k'),kh:f.kh&&{a:'b',b:'a',ab:'ab'}[f.kh]}};
   // tronc : bassin, colonne, tête
   function trunk(f){const R=f.o==='side'?mm(rot([0,0,1],f.t),[[0,0,1],[1,0,0],[0,1,0]]):rot([0,0,1],-f.t),W=Array(OS.length),P=Array(OS.length),root=H0[0];
     const put=(n,m)=>{const i=ix[n],q=OS[i][1];W[i]=m;P[i]=q<0?f.p:add(P[q],ap(W[q],sub(H0[i],H0[q])))};
@@ -44,24 +44,34 @@ const Corps=(()=>{
       o['j'+s]={q,pole:unit(pole),rel:!!f[K]||f.o==='side'}}
     return o}
   const SHZ=H0[ix.upperarm_r][2];
-  const NUM=['t','c','h','tw','hy','cu','fp','gp','sp'],VEC=['p','ad','bd','an','bn','k'];
-  function between(A,B,u){if(u<=0)return A;if(u>=1)return B;const o={...(u<.5?A:B)};for(const k of NUM)if(k in A||k in B)o[k]=(A[k]??B[k])+((B[k]??A[k])-(A[k]??B[k]))*u;
-    for(const k of VEC)if(Array.isArray(A[k])&&Array.isArray(B[k]))o[k]=mix(A[k],B[k],u);
+  const lerp=mix,NUM=['t','c','h','tw','hy','cu','cur','cul','fp','gp','sp'],VEC=['p','ad','bd','an','bn','k'],doux=u=>u*u*(3-2*u);
+  // courbe sans dépassement entre deux images clés, qui passe sans à-coup par les images voisines (Z avant, N après)
+  const pente=(p,q)=>p*q<=0?0:2*p*q/(p+q);
+  function cub(z,a,b,n,u){if(Array.isArray(a))return a.map((v,i)=>cub(z&&z[i],v,b[i],n&&n[i],u));const d=b-a,m0=z==null?d:pente(a-z,d),m1=n==null?d:pente(d,n-b),v=u*u,w=v*u;return a+d*(3*v-2*w)+m0*(w-2*v+u)+m1*(w-v)}
+  // une image voisine décrite autrement donne une pente nulle : le membre suit alors simplement le tronc
+  const pareil=(X,k,a)=>!X?null:Array.isArray(X[k])===Array.isArray(a)&&X[k]!=null&&(!Array.isArray(a)||X[k].length===a.length)?X[k]:a;
+  function between(A,B,u,Z,N){if(u<=0)return A;if(u>=1)return B;const mix=(a,b,u,k)=>cub(k&&pareil(Z,k,a),a,b,k&&pareil(N,k,a),u);const o={...(u<.5?A:B)};for(const k of NUM)if(k in A||k in B){const a=A[k]??B[k],b=B[k]??A[k];o[k]=mix(a,b,u,k)}
+    for(const k of VEC)if(Array.isArray(A[k])&&Array.isArray(B[k]))o[k]=mix(A[k],B[k],u,k);
+    // main posée d'un côté, libre de l'autre : l'orientation vient progressivement
+    for(const[d,n,w]of[['ad','an','wr'],['bd','bn','wl']]){const a=!!A[n],b=!!B[n];if(a!==b){const X=a?A:B;o[n]=X[n];o[d]=X[d];o[w]=a?1-doux(u):doux(u)}}
     let ta,tb;const pair=(k,K,C,e)=>{for(const q of[k,K,C,e])if(q)delete o[q];
-      if(K&&A[K]&&B[K])o[K]=mix(A[K],B[K],u);else if(C&&A[C]&&B[C]){o[C]=mix(A[C],B[C],u);if(A[e]&&B[e])o[e]=mix(A[e],B[e],u);else if(A[e]||B[e])o[e]=A[e]||B[e]}
-      else{ta=ta||aim(A,trunk(A));tb=tb||aim(B,trunk(B));const n={a:'ar',b:'al',f:'jr',g:'jl'}[k];o[k]=mix(ta[n].q,tb[n].q,u);o[e]=mix(ta[n].pole,tb[n].pole,u);
-        if(n[0]==='j'){const d=len(sub(tb[n].q,ta[n].q));if(d>.12&&A.f&&B.f&&!A.nl)o[k][1]+=Math.sin(u*Math.PI)*Math.min(.12,d*.22)}}};
+      if(K&&A[K]&&B[K])o[K]=mix(A[K],B[K],u,K);else if(C&&A[C]&&B[C]){o[C]=mix(A[C],B[C],u,C);if(A[e]&&B[e])o[e]=mix(A[e],B[e],u,e);else if(A[e]||B[e])o[e]=A[e]||B[e]}
+      else{const n={a:'ar',b:'al',f:'jr',g:'jl'}[k],v=doux(u);if(!ta){const T=trunk(o);ta=aim(A,T);tb=aim(B,T)}
+        o[k]=A[k]&&B[k]?mix(A[k],B[k],u,k):lerp(ta[n].q,tb[n].q,v);o[e]=lerp(ta[n].pole,tb[n].pole,v);if(K&&n[0]==='j')o['w'+k]=(ta[n].rel?1-v:0)+(tb[n].rel?v:0);
+        if(n[0]==='j'){const d=len(sub(tb[n].q,ta[n].q));if(d>.12&&A.f&&B.f&&!A.nl)o[k][1]+=Math.sin(u*Math.PI)**2*Math.min(.14,d*.26)}}};
     pair('a','A','C','ae');pair('b','B','Cb','be');pair('f','F','','fe');pair('g','G','','ge');return o}
 
+  // rotation de la matrice A vers B, à la fraction w
+  function vers(A,B,w){if(w>=1)return B;if(w<=0)return A;const R=mm(B,tr(A)),ax=[R[1][2]-R[2][1],R[2][0]-R[0][2],R[0][1]-R[1][0]],s=len(ax),a=Math.atan2(s/2,(R[0][0]+R[1][1]+R[2][2]-1)/2)/D;return s<1e-6?B:mm(rot(mul(ax,1/s),a*w),A)}
   function solve(f){const T=trunk(f),{W,P,put,chest}=T,G=aim(f,T);
     for(const s of['r','l']){const z=s==='r'?1:-1,L=LIMB['a'+s],g=G['a'+s],M=LIMB['m'+s];
       // la clavicule accompagne le bras
       const cl='clavicle_'+s;put(cl,chest);const s0=add(P[ix[cl]],ap(chest,sub(H0[ix['upperarm_'+s]],H0[ix[cl]]))),want=unit(sub(g.q,s0)),r0=ap(chest,unit([0,-1,.25*z])),ax=cross(r0,want),an=Math.atan2(len(ax),dot(r0,want))/D;
-      if(len(ax)>.02)put(cl,mm(rot(ax,clamp((an-35)*.3,0,42)),chest));
+      if(len(ax)>.02)put(cl,mm(rot(ax,clamp((an-35)*.3,0,42)),chest));if(f.re)put(cl,mm(rot(ap(chest,[z,0,0]),f.re),W[ix[cl]]));
       const up='upperarm_'+s,lo='lowerarm_'+s,ha='hand_'+s,R=two(add(P[ix[cl]],ap(W[ix[cl]],sub(H0[ix[up]],H0[ix[cl]]))),g.q,g.pole,L);
       put(up,turn(L.d1,L.h1,R.d1,R.n));let fw=turn(L.d2,L.h2,R.d2,R.n);
       const ad=f[s==='r'?'ad':'bd'],anr=f[s==='r'?'an':'bn'];let hw=fw;
-      if(anr){const d=ad?unit(ad):R.d2,n=orth(anr,d);hw=turn(M.d,M.n,d,n);
+      if(anr){const d=ad?unit(ad):R.d2,n=orth(anr,d);hw=vers(fw,turn(M.d,M.n,d,n),f[s==='r'?'wr':'wl']??1);
         // la moitié de la rotation du poignet part dans l'avant-bras
         const a=ap(fw,M.n),pa=orth(a,R.d2),pb=orth(ap(hw,M.n),R.d2),tw=Math.atan2(dot(cross(pa,pb),R.d2),dot(pa,pb))/D;fw=mm(rot(R.d2,clamp(tw,-150,150)*.55),fw)}
       put(lo,fw);put(ha,hw);
@@ -72,11 +82,14 @@ const Corps=(()=>{
     for(const s of['r','l']){const L=LIMB['j'+s],g=G['j'+s],t='thigh_'+s;put(t,W[0]);const R=two(P[ix[t]],g.q,g.pole,L);put(t,turn(L.d1,L.h1,R.d1,R.n));const sh=turn(L.d2,L.h2,R.d2,R.n);put('calf_'+s,sh);
       const pt=f[s==='r'?'fp':'gp'];let ft,ball;
       if(g.rel){ft=mm(sh,rot([0,0,1],-pt));ball=ft}
+      else if(f['w'+(s==='r'?'f':'g')]){ft=ball=vers(rot([0,0,1],-pt),mm(sh,rot([0,0,1],-pt)),f['w'+(s==='r'?'f':'g')])}
       else{const kn=orth([R.n[2]>0?1:-1,0,0],[0,1,0]),yaw=rot([0,1,0],0);ft=rot([0,0,1],-pt);ball=pt>5&&pt<100?rot([0,0,1],-Math.max(0,pt-78)):ft}
       put('foot_'+s,ft);put('ball_'+s,ball)}
     return T}
   // deux segments : direction de chacun et axe de la charnière
-  function two(a,q,pole,L){let v=sub(q,a),d=len(v);const m=(L.l1+L.l2)*.9995;if(d>m){v=mul(v,m/d);d=m}const u=unit(v),p=orth(pole,u),x=(L.l1**2-L.l2**2+d*d)/(2*d),y=Math.sqrt(Math.max(0,L.l1**2-x*x)),k=add(mul(u,x),mul(p,y)),n=unit(cross(u,p));return{d1:unit(k),d2:unit(sub(v,k)),n}}
+  function two(a,q,pole,L){let v=sub(q,a),d=len(v);const m=(L.l1+L.l2)*.9995,s=.022;
+    // butée souple : le membre s'étend sans claquer
+    if(d>m-s){const e=m-s*Math.exp(-(d-m+s)/s);v=mul(v,e/d);d=e}const u=unit(v),p=orth(pole,u),x=(L.l1**2-L.l2**2+d*d)/(2*d),y=Math.sqrt(Math.max(0,L.l1**2-x*x)),k=add(mul(u,x),mul(p,y)),n=unit(cross(u,p));return{d1:unit(k),d2:unit(sub(v,k)),n}}
 
   /* ---------- Muscles sollicités : ellipsoïdes dans la pose de repos ---------- */
   const at=(n,m,k)=>mix(H0[ix[n]],H0[ix[m]],k),arm=k=>at('upperarm_r','lowerarm_r',k),th=k=>at('thigh_r','calf_r',k),ca=k=>at('calf_r','foot_r',k);
@@ -96,23 +109,25 @@ const Corps=(()=>{
   const VS=`#version 300 es
 precision highp float;
 #ifdef SKIN
-layout(location=0)in vec3 p;layout(location=1)in vec3 n;layout(location=2)in uvec4 j;layout(location=3)in vec4 w;layout(location=4)in float m;uniform vec4 B[106];
+layout(location=0)in vec3 p;layout(location=1)in vec3 n;layout(location=2)in uvec4 j;layout(location=3)in vec4 w;layout(location=4)in float m;layout(location=5)in float c;uniform vec4 B[106];uniform float R;
 #else
 layout(location=0)in vec3 p;layout(location=1)in vec3 n;uniform mat4 M;
 #endif
-uniform mat4 V;uniform mat4 L;out vec3 vn;out vec3 vp;out vec3 vr;out float vm;out vec4 vs;out float vu;
+uniform mat4 V;uniform mat4 L;out vec3 vn;out vec3 vp;out vec3 vr;out float vm;out float va;out vec4 vs;out float vu;
 void main(){
 #ifdef SKIN
-vec3 q=p*${CORPS.k};vec4 a=vec4(0),b=vec4(0),r0=B[int(j[0])*2];vec3 lp=vec3(0),ln=vec3(0);for(int i=0;i<4;i++){int k=int(j[i])*2;vec4 r=B[k],d=B[k+1];float g=dot(r,r0)<0.?-w[i]:w[i];a+=r*g;b+=d*g;
+vec3 q=p*${CORPS.k};
+// le muscle gonfle en se contractant, la cage thoracique s'ouvre à l'inspiration
+q+=n*(m*.0055+R*.0075*smoothstep(1.08,1.2,q.y)*(1.-smoothstep(1.3,1.4,q.y))*(1.-smoothstep(.13,.19,abs(q.z))));vec4 a=vec4(0),b=vec4(0),r0=B[int(j[0])*2];vec3 lp=vec3(0),ln=vec3(0);for(int i=0;i<4;i++){int k=int(j[i])*2;vec4 r=B[k],d=B[k+1];float g=dot(r,r0)<0.?-w[i]:w[i];a+=r*g;b+=d*g;
 lp+=w[i]*(q+2.*cross(r.xyz,cross(r.xyz,q)+r.w*q)+2.*(r.w*d.xyz-d.w*r.xyz+cross(r.xyz,d.xyz)));ln+=w[i]*(n+2.*cross(r.xyz,cross(r.xyz,n)+r.w*n));}
-float l=length(a);a/=l;b/=l;vp=q+2.*cross(a.xyz,cross(a.xyz,q)+a.w*q)+2.*(a.w*b.xyz-b.w*a.xyz+cross(a.xyz,b.xyz));vn=n+2.*cross(a.xyz,cross(a.xyz,n)+a.w*n);vp=mix(vp,lp,.6);vn=mix(vn,ln,.6);vr=q;vm=m;
+float l=length(a);a/=l;b/=l;vp=q+2.*cross(a.xyz,cross(a.xyz,q)+a.w*q)+2.*(a.w*b.xyz-b.w*a.xyz+cross(a.xyz,b.xyz));vn=n+2.*cross(a.xyz,cross(a.xyz,n)+a.w*n);vp=mix(vp,lp,.6);vn=mix(vn,ln,.6);vr=p*${CORPS.k};vm=m;va=c;
 #else
-vp=(M*vec4(p,1)).xyz;vn=mat3(M)*n;vr=p;vm=0.;
+vp=(M*vec4(p,1)).xyz;vn=mat3(M)*n;vr=p;vm=0.;va=1.;
 #endif
 vs=L*vec4(vp,1);vu=float(gl_VertexID);gl_Position=V*vec4(vp,1);}`;
   const FS=`#version 300 es
 precision highp float;precision highp sampler2DShadow;
-in vec3 vn;in vec3 vp;in vec3 vr;in float vm;in vec4 vs;in float vu;out vec4 o;uniform vec3 C;uniform vec3 E;uniform int K;uniform sampler2DShadow S;uniform vec3 G;uniform vec3 Q;
+in vec3 vn;in vec3 vp;in vec3 vr;in float vm;in float va;in vec4 vs;in float vu;out vec4 o;uniform vec3 C;uniform vec3 E;uniform int K;uniform sampler2DShadow S;uniform vec3 G;uniform vec3 Q;
 float sh(float bias){vec3 q=vs.xyz*.5+.5;if(q.x<0.||q.x>1.||q.y<0.||q.y>1.)return 1.;float s=0.;for(int i=0;i<9;i++)s+=texture(S,vec3(q.xy+vec2(i%3-1,i/3-1)*.0016,q.z-bias));return s/9.;}
 void main(){
 if(K==9){float s=sh(.002),r=length((vp.xz-G.xy)/G.z);o=vec4(0,0,0,(1.-s)*.34*smoothstep(1.25,.55,r));return;}
@@ -124,6 +139,9 @@ if(K==1){c=vec3(.96,.75,.62);vec3 hot=vec3(1.,.36,.13);
  float hr=smoothstep(-.002,.004,vr.y-he)*(1.-smoothstep(.0,.004,az-.0815)*(1.-smoothstep(1.645,1.65,vr.y)));
  float br=smoothstep(.0,.004,vr.x-.118)*(1.-smoothstep(.0022,.0042,abs(vr.y-${(CORPS.oeil[1]+.0215).toFixed(4)}+.12*abs(az-.034))))*smoothstep(.010,.014,az)*(1.-smoothstep(.050,.054,az));
  float st=step(${(CORPS.short[0]+.012).toFixed(4)},vr.y)*step(vr.y,${(CORPS.short[1]-.012).toFixed(4)})*step(az,.3);
+ // peau : lèvres, joues, coudes et genoux un peu plus rouges
+ c=mix(c,vec3(.80,.47,.42),.55*smoothstep(.0,.004,vr.x-.128)*(1.-smoothstep(.6,1.,length(vec2((vr.y-${(CORPS.oeil[1]-.0665).toFixed(4)})/.0105,vr.z/.027)))));
+ c*=mix(vec3(1.),vec3(1.,.90,.87),smoothstep(.55,.98,1.-va)*.8+.35*(1.-smoothstep(.03,.075,abs(vr.y-.515))));
  c=mix(c,hot,smoothstep(.12,.8,vm)*.92);c=mix(c,vec3(.17,.13,.14),max(hr,br*.8));c=mix(c,mix(vec3(.085,.09,.19),vec3(1.,.36,.13),smoothstep(.2,.95,vm)*.8),st);sp=mix(.16,.04,max(hr,st));}
 if(K==2){if(vr.y<${CORPS.short[0]}||vr.y>${CORPS.short[1]})discard;c=vr.y>${(CORPS.short[1]-.028).toFixed(4)}?vec3(.17,.19,.42):vec3(.085,.09,.19);c=mix(c,vec3(1.,.36,.13),smoothstep(.2,.95,vm)*.8);sp=.05;}
 if(K==3){float q=length(vec2(vr.y-${CORPS.oeil[1]},az-${CORPS.oeil[2]}));c=vr.x>${CORPS.oeil[0]}&&q<.0062?vec3(.12,.09,.10):vec3(.95);sp=.3;}
@@ -132,10 +150,10 @@ float d=dot(n,l),s=mix(1.,sh(.0035),smoothstep(-.05,.25,d)),k=max(0.,d*.82+.18)*
 vec3 a=mix(vec3(.46,.42,.52),vec3(.74,.74,.88),n.y*.5+.5);
 float rim=pow(1.-max(0.,dot(n,v)),3.)*.38*(.4+.6*max(0.,n.y*.5+.5));
 vec3 h=normalize(l+v);float g=pow(max(0.,dot(n,h)),28.)*sp*s;
-c=c*(a*.62+vec3(1.,.97,.92)*k*.74)+vec3(.75,.8,1.)*rim*(.35+.65*c)+g;
+float oc=mix(.42,1.,va);a*=mix(vec3(oc),vec3(1.),vec3(.12,.0,.0));c=c*(a*.62+vec3(1.,.97,.92)*k*.74*mix(.72,1.,va))+vec3(.75,.8,1.)*rim*(.35+.65*c)+g;
 o=vec4(c,1);}`;
   function prog(skin){const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,VS],[gl.FRAGMENT_SHADER,FS]]){const h=gl.createShader(t);gl.shaderSource(h,skin?s.replace('\nprecision','\n#define SKIN\nprecision'):s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(h));gl.attachShader(p,h)}
-    gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));const u={};for(const n of['B','M','V','L','C','E','K','S','G','Q'])u[n]=gl.getUniformLocation(p,n);return{p,u}}
+    gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));const u={};for(const n of['B','M','V','L','C','E','K','S','G','Q','R'])u[n]=gl.getUniformLocation(p,n);return{p,u}}
   function mesh(P,N,I){const a=gl.createVertexArray();gl.bindVertexArray(a);for(const[i,d]of[[0,P],[1,N]]){gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(d),gl.STATIC_DRAW);gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,0,0)}
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(I),gl.STATIC_DRAW);return{a,n:I.length}}
   // surface de révolution autour de y : profil [rayon, hauteur]
@@ -147,11 +165,11 @@ o=vec4(c,1);}`;
       cv=document.createElement('canvas');gl=cv.getContext('webgl2',{alpha:true,antialias:true,premultipliedAlpha:false,preserveDrawingBuffer:true});if(!gl)throw 0;
       cv.addEventListener('webglcontextlost',e=>{e.preventDefault();gl=null});
       PR=[prog(false),prog(true)];
-      const bin=Uint8Array.from(atob(CORPS.b),c=>c.charCodeAt(0)),n=CORPS.n,tot=CORPS.tri.reduce((a,b)=>a+b,0);let o=0;const cut=l=>{const r=bin.slice(o,o+l);o+=l;return r},P=cut(n*6),N=cut(n*3),J=cut(n*4),W=cut(n*4),I=cut(tot*2);
+      const bin=Uint8Array.from(atob(CORPS.b),c=>c.charCodeAt(0)),n=CORPS.n,tot=CORPS.tri.reduce((a,b)=>a+b,0);let o=0;const cut=l=>{const r=bin.slice(o,o+l);o+=l;return r},P=cut(n*6),N=cut(n*3),J=cut(n*4),O=cut(n),W=cut(n*4),I=cut(tot*2);
       rest={P:new Int16Array(P.buffer),N:new Int8Array(N.buffer)};
       const a=gl.createVertexArray();gl.bindVertexArray(a);const buf=d=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,d,gl.STATIC_DRAW);return b};
       buf(P);gl.vertexAttribPointer(0,3,gl.SHORT,false,0,0);buf(N);gl.vertexAttribPointer(1,3,gl.BYTE,true,0,0);buf(J);gl.vertexAttribIPointer(2,4,gl.UNSIGNED_BYTE,0,0);buf(W);gl.vertexAttribPointer(3,4,gl.UNSIGNED_BYTE,true,0,0);
-      const mb=buf(new Uint8Array(n));gl.vertexAttribPointer(4,1,gl.UNSIGNED_BYTE,true,0,0);for(let i=0;i<5;i++)gl.enableVertexAttribArray(i);
+      const mb=buf(new Uint8Array(n));gl.vertexAttribPointer(4,1,gl.UNSIGNED_BYTE,true,0,0);buf(O);gl.vertexAttribPointer(5,1,gl.UNSIGNED_BYTE,true,0,0);for(let i=0;i<6;i++)gl.enableVertexAttribArray(i);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,I,gl.STATIC_DRAW);body={a,mb,n};
       const cp=[],cn=[],ci=[];for(let f=0;f<6;f++){const k=f>>1,s=f&1?1:-1,u=(k+1)%3,v=(k+2)%3;for(const[x,y]of[[-1,-1],[1,-1],[1,1],[-1,1]]){const p=[0,0,0],q=[0,0,0];p[k]=s*.5;p[u]=x*.5;p[v]=y*.5;q[k]=s;cp.push(...p);cn.push(...q)}const b=f*4;ci.push(b,b+1,b+2,b,b+2,b+3)}cube=mesh(cp,cn,ci);
       cyl=lathe([[0,0],[1,0],[1,.001],[1,.999],[1,1],[0,1]],18);
@@ -199,7 +217,16 @@ o=vec4(c,1);}`;
     return o}
 
   const cache={},framesOf=n=>cache[n]||(cache[n]=(P3[n].K||[P3[n].A,P3[n].B]).map(full));
-  function frame(n,t,mir){const F=framesOf(n),j=clamp(Math.floor(t),0,Math.max(0,F.length-2)),f=F.length<2?F[0]:between(F[j],F[j+1],clamp(t-j,0,1));return mir?flip(f):f}
+  function frame(n,t,mir){const F=framesOf(n),j=clamp(Math.floor(t),0,Math.max(0,F.length-2)),f=F.length<2?F[0]:between(F[j],F[j+1],clamp(t-j,0,1),F[j-1],F[j+2]),M=P3[n].marche;
+    if(M&&t>M[0]&&t<M[1]){const x=(t-M[0])/(M[1]-M[0])*M[2],i=Math.floor(x),x0=F[M[0]].a[0],x1=F[M[1]].a[0];for(const[k,u]of[['a',clamp((x-i)*2,0,1)],['b',clamp((x-i)*2-1,0,1)]]){f[k]=[...f[k]];f[k][0]=x0+(x1-x0)*(i+doux(u))/M[2];f[k][1]+=.07*Math.sin(u*Math.PI)**2}}
+    return mir?flip(f):f}
+  // Ce qui fait vivant : la tête et les bras libres suivent le tronc avec un léger retard, le corps respire, cherche son équilibre et tremble quand la série devient dure.
+  function anime(n,t,o){const p=P3[n],k=p.pas||1;let f=frame(n,t*k,o.mir);
+    if(o.tl!=null&&o.tl!==t){const g=frame(n,o.tl*k,o.mir);f={...f,h:g.h,hy:g.hy,c:(f.c+g.c)/2};// le retard s'efface près d'une image où la main est posée
+      const F=framesOf(n),pres=(x,q)=>{const j=Math.min(Math.floor(x),Math.max(0,F.length-2)),u=x-j;let d=1;if(F[j-1]&&!F[j-1][q])d=Math.min(d,u/.35);if(F[j+2]&&!F[j+2][q])d=Math.min(d,(1-u)/.35);return doux(clamp(d,0,1))};
+      for(const q of['A','B','C','Cb'])if(f[q]&&g[q]&&(p.kb!==1||p.elan)){const r=o.mir?{A:'B',B:'A',C:'Cb',Cb:'C'}[q]:q;f[q]=mix(f[q],g[q],(p.elan||.6)*pres(t*k,r)*pres(o.tl*k,r))}}
+    const v=o.vie;if(!v)return f;const s=v.s,e=(v.e||0)**2,y=clamp(f.p[1]/.9,.18,1.2),S=(w,d)=>Math.sin(w*s+d),tr=Math.sin(s*53)*.6+Math.sin(s*71+1)*.4;
+    return{...f,p:[f.p[0]+(.0032*S(1.3,0)+.0018*S(2.9,1))*y,f.p[1]+(.0012*S(1.7,2)+.0022*e*tr)*y,f.p[2]+.0042*S(.9,.5)*y],t:f.t+.35*S(1.1,2)+.22*e*tr,tw:f.tw+.6*S(.8,4),h:f.h+.9*S(.7,1)+.3*e*tr,hy:f.hy+1.6*S(.43,3),c:f.c-1.6*v.br,re:2.6*v.br}}
   // cadrage : contient tous les points du corps, à toutes les images clés, quel que soit l'angle
   const boxes={};
   function box(n,one){if(!one&&boxes[n])return boxes[n];const pts=[];for(const f of one||framesOf(n))for(const g of one?[f]:[f,flip(f)]){const T=solve(g);T.P.forEach((q,i)=>{const k=OS[i][0];pts.push(q);if(k==='head')pts.push(add(q,ap(T.W[i],[.01,.15,0])),add(q,ap(T.W[i],[.1,.05,0])));if(k.startsWith('ball'))pts.push(add(q,ap(T.W[i],[.08,0,0])))})}
@@ -207,7 +234,7 @@ o=vec4(c,1);}`;
   function paint(el,n,t=0,o={}){
     const p=P3[n];if(!p||!init())return false;const w=el.width,h=el.height;if(!w||!h)return false;
     if(cv.width<w||cv.height<h){cv.width=Math.max(cv.width,w);cv.height=Math.max(cv.height,h)}
-    const f=frame(n,t*(p.pas||1),o.mir),T=solve(f),b=box(n,o.one&&[f]),az=((o.az??p.az??38))*D,el2=(o.el??p.el??9)*D,dir=[Math.sin(az)*Math.cos(el2),Math.sin(el2),Math.cos(az)*Math.cos(el2)];
+    const f=anime(n,t,o),T=solve(f),b=box(n,o.one&&[f]),az=((o.az??p.az??38))*D,el2=(o.el??p.el??9)*D,dir=[Math.sin(az)*Math.cos(el2),Math.sin(el2),Math.cos(az)*Math.cos(el2)];
     // distance : la plus petite qui garde tous les points dans l'image
     const r=unit(cross(mul(dir,-1),[0,1,0])),u=cross(r,mul(dir,-1)),ta=Math.tan(FOV/2)*(o.pad??.9),as=w/h;let cx=0,cy=0,dist=0;
     for(let it=0;it<3;it++){let x0=9,x1=-9,y0=9,y1=-9;dist=0;for(const q0 of b.pts){const q=sub(q0,b.c),X=dot(q,r)-cx,Y=dot(q,u)-cy,Z=dot(q,dir);x0=Math.min(x0,X);x1=Math.max(x1,X);y0=Math.min(y0,Y);y1=Math.max(y1,Y);dist=Math.max(dist,Math.abs(X)/ta/as+Z,Math.abs(Y)/ta+Z)}cx+=(x0+x1)/2;cy+=(y0+y1)/2}
@@ -215,10 +242,10 @@ o=vec4(c,1);}`;
     const ld=unit([Math.sin(az+.42)*.75,.95,Math.cos(az+.42)*.75]),R=Math.max(1.05,len(sub(b.hi,b.lo))*.56+.12),L=m4([1/R,0,0,0,0,1/R,0,0,0,0,-1/(2*R),0,0,0,-1,1],look(add(b.c,mul(ld,2*R)),b.c));
     const U=new Float32Array(OS.length*8);OS.forEach((_,i)=>{const m=T.W[i],q=sub(T.P[i],ap(m,H0[i])),r=quat(m);U.set(r,i*8);U.set([.5*(q[0]*r[3]+q[1]*r[2]-q[2]*r[1]),.5*(-q[0]*r[2]+q[1]*r[3]+q[2]*r[0]),.5*(q[0]*r[1]-q[1]*r[0]+q[2]*r[3]),-.5*(q[0]*r[0]+q[1]*r[1]+q[2]*r[2])],i*8+4)});
     const things=props(p,f,T,o.spin||0);glow(el,o.w||work(n),o.mir,o.one);
-    const pass=(vm,shadow)=>{const[S,B]=PR;gl.useProgram(B.p);gl.uniformMatrix4fv(B.u.V,false,vm);gl.uniformMatrix4fv(B.u.L,false,L);gl.uniform3fv(B.u.E,e);gl.uniform4fv(B.u.B,U);gl.uniform1i(B.u.S,0);gl.uniform3fv(B.u.Q,ld);gl.bindVertexArray(body.a);let s=0;CORPS.tri.forEach((q,i)=>{gl.uniform1i(B.u.K,shadow?8:i+1);gl.drawElements(gl.TRIANGLES,q,gl.UNSIGNED_SHORT,s*2);s+=q});
+    const pass=(vm,shadow)=>{const[S,B]=PR;gl.useProgram(B.p);gl.uniformMatrix4fv(B.u.V,false,vm);gl.uniformMatrix4fv(B.u.L,false,L);gl.uniform3fv(B.u.E,e);gl.uniform4fv(B.u.B,U);gl.uniform1f(B.u.R,o.vie?o.vie.br:.3);gl.uniform1i(B.u.S,0);gl.uniform3fv(B.u.Q,ld);gl.bindVertexArray(body.a);let s=0;CORPS.tri.forEach((q,i)=>{gl.uniform1i(B.u.K,shadow?8:i+1);gl.drawElements(gl.TRIANGLES,q,gl.UNSIGNED_SHORT,s*2);s+=q});
       gl.useProgram(S.p);gl.uniformMatrix4fv(S.u.V,false,vm);gl.uniformMatrix4fv(S.u.L,false,L);gl.uniform3fv(S.u.E,e);gl.uniform1i(S.u.S,0);gl.uniform3fv(S.u.Q,ld);gl.uniform1i(S.u.K,shadow?8:0);for(const[m,M,C]of things){if(shadow&&C===COL.mur)continue;gl.uniformMatrix4fv(S.u.M,false,M);gl.uniform3fv(S.u.C,C);gl.bindVertexArray(m.a);gl.drawElements(gl.TRIANGLES,m.n,gl.UNSIGNED_SHORT,0)}
       if(!shadow){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.uniform1i(S.u.K,9);gl.uniform3f(S.u.G,b.c[0],b.c[2],R);gl.uniformMatrix4fv(S.u.M,false,model(ID,[b.c[0],-.0005,b.c[2]],[R*2.6,.0001,R*2.6]));gl.bindVertexArray(cube.a);gl.drawElements(gl.TRIANGLES,cube.n,gl.UNSIGNED_SHORT,0);gl.depthMask(true);gl.disable(gl.BLEND)}};
     gl.enable(gl.DEPTH_TEST);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,null);gl.bindFramebuffer(gl.FRAMEBUFFER,sm.fb);gl.viewport(0,0,1024,1024);gl.clear(gl.DEPTH_BUFFER_BIT);pass(L,true);
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindTexture(gl.TEXTURE_2D,sm.tx);gl.viewport(0,cv.height-h,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);pass(V,false);
     const x=el.getContext('2d');x.clearRect(0,0,w,h);x.drawImage(cv,0,0,w,h,0,0,w,h);return true}
-  return{paint,init,has:n=>!!P3[n],get ok(){return!dead},work,names:l=>[...new Set(l.map(k=>MUSN[k.split('.')[0]]))],solve,frame}})();
+  return{paint,init,anime,OS,has:n=>!!P3[n],get ok(){return!dead},work,names:l=>[...new Set(l.map(k=>MUSN[k.split('.')[0]]))],solve,frame}})();

@@ -53,6 +53,8 @@ const FIG={
   view:{},q:1,
   // téléphone lent : la démonstration perd en finesse plutôt qu'en fluidité
   pace(dt){FIG._n=(FIG._n||0)+1;FIG._s=(FIG._s||0)+dt;if(FIG._n<40)return;if(FIG._s/FIG._n>.055&&FIG.q>.5)FIG.q*=.75;FIG._n=FIG._s=0},
+  // réglages de rendu pour un instant du mouvement : e fatigue de la série, fx part de l'effort
+  live(name,q,{e=0,fx=1}={}){if(!FIG.d3||!Corps.has(name))return{spin:q.spin||0};const w=Corps.work(name,q.ph);w.fx*=q.fx*fx;return{spin:q.spin||0,tl:q.tl,w,vie:{s:q.s,br:q.br,e}}},
   // muscles d'une phase, en toutes lettres
   mus:w=>{const t=Corps.names(w.m).join(', ');return t?t[0].toUpperCase()+t.slice(1):''},
   get d3(){return!!(Corps&&Corps.init())},

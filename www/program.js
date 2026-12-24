@@ -16,19 +16,30 @@ const EXTRA=['goblet','pushup','pullup','row','dips'];
 let TRY=null;
 const ovOf=d=>{const m=mondayOf(d);return TRY&&TRY.mon===m?TRY.ov:(S().sem||{})[m]||null};
 function withOv(mon,ov,fn){const o=TRY;TRY={mon,ov};try{return fn()}finally{TRY=o}}
+// Rythme du jour : la phase en propose deux, et chaque retour de l'exercice dans la semaine passe au suivant. Semaine allégée : contrôlé.
+function rythme(x,d,easy,w){const e=EXO[x];if(!e.ph||e.ecc==null||e.bruit||e.kind!=='reps'||e.ph.length>3)return null;if(easy)return'controle';
+  let n=0;const m=mondayOf(d);for(let c=m;c<d;c=addD(c,1))if(blocs(c).includes(x))n++;return phaseOf(w).ry[n%2]}
+function tempo(e,cle,slow=0){
+  const T=RYTHMES[cle],ph=e.ph.map((p,i)=>({p:[...p],r:i===e.ecc?'desc':p[2]===p[3]?'tenue':'eff'}));if(!T)return e.ph.map((p,i)=>i===e.ecc?[p[0],Math.max(p[1],Math.min(p[1]+slow,p[1]+8-e.ph.reduce((a,q)=>a+q[1],0))),p[2],p[3]]:p);
+  if(T.tenue&&!ph.some(q=>q.r==='tenue')){const z=ph[0].p[3];ph.splice(1,0,{p:['Tiens',T.tenue,z,z],r:'tenue'})}
+  for(const q of ph){const p=q.p;if(q.r==='desc')p[1]=Math.max(p[1],T.desc||0)+(T.plus||0)+slow;
+    if(q.r==='tenue'&&T.tenue!=null)p[1]=T.tenue?Math.max(p[1],T.tenue):0;if(q.r==='eff')p[1]=Math.max(p[1]*(T.eff||1),T.effMin||.5)}
+  const l=ph.filter(q=>q.p[1]>0),tot=l.reduce((a,q)=>a+q.p[1],0),de=l.find(q=>q.r==='desc');if(tot>8&&de)de.p[1]=Math.max(2,de.p[1]-(tot-8));
+  return l.map(q=>{q.p[1]=Math.round(q.p[1]*10)/10;return q.p})}
 function rx(x,d=ymd()){
   const V=ovOf(d),o=V&&V.ex&&V.ex[x]||{},s0=prog(x),s={...s0,lvl:o.niveau??s0.lvl,reps:o.repetitions??s0.reps},e=EXO[x],w=weekNo(d),easy=(w-1)%4===3,pi=PHASES.indexOf(phaseOf(w)),r={x,e,lvl:s.lvl,name:e.lvls[s.lvl]||e.n,pose:(e.poses||[])[s.lvl]||e.pose};
-  if(e.kind==='interval'){const[on,off]=e.iv[s.lvl];return{...r,on,off,sets:e.rounds,sec:e.rounds*(on+off)-off}}
+  if(e.kind==='interval'){const[on,off]=e.iv[s.lvl],c=e.g==='cardio'?easy?.9:phaseOf(w).cad:1,vite=e.g==='cardio'&&!easy&&pi===2;
+    return{...r,on,off,cad:c,vite,bpm:e.bpm&&Math.round(e.bpm*c/2)*2,cadence:i=>c*(vite&&i%2?1.08:1),sets:e.rounds,sec:e.rounds*(on+off)-off}}
   if(e.kind==='flow')return{...r,sets:e.flow.length,sec:e.flow.reduce((a,f)=>a+f[2]+5,0)};
   let sets=e.sets+(pi>0&&EXTRA.includes(x)?1:0);if(easy||w===1)sets=Math.max(2,e.sets-1);sets=o.series??sets;const rest=o.repos??e.rest;
   if(e.kind==='hold'){const sd=e.side?2:1;return{...r,sets,reps:s.reps,rest,side:sd,sec:sets*sd*s.reps+sets*(sd-1)*10+(sets-1)*rest}};
-  const slow=(s.slow||0)+(pi===2?1:0),ph=e.ph.map((p,i)=>i===e.ecc?[p[0],p[1]+slow,p[2],p[3]]:p),one=ph.reduce((a,p)=>a+p[1],0),sd=e.side?2:1;
-  return{...r,sets,reps:s.reps,rest,ph,one,side:sd,sec:sets*sd*s.reps*one+(sets*(sd-1))*10+(sets-1)*rest};
+  const cle=o.rythme||rythme(x,d,easy,w),T=RYTHMES[cle],ph=tempo(e,cle,s.slow||0),reps=o.repetitions??(T?Math.max(Math.min(e.lo,s.reps),Math.round(s.reps*T.k)):s.reps),pause=o.repos??(T&&T.repos?Math.max(rest,Math.min(90,rest+T.repos)):rest),one=ph.reduce((a,p)=>a+p[1],0),sd=e.side?2:1;
+  return{...r,cle,ry:T,sets,reps,base:o.repetitions??s.reps,rest:pause,ph,one,side:sd,sec:sets*sd*reps*one+(sets*(sd-1))*10+(sets-1)*pause};
 }
 const mins=s=>Math.max(1,Math.round(s/60));
 const num=v=>String(v).replace('.',',');
 const rxText=r=>r.on?`${r.sets} × ${r.on} s, ${r.off} s de repos`:r.e.kind==='flow'?`${r.sets} mouvements`:r.e.kind==='hold'?`${r.sets} × ${r.reps} s${r.side>1?' par côté':''}`:`${r.sets} × ${r.reps}${r.side>1?' par côté':''}`;
-const tempoText=r=>r.ph.map(p=>`${p[0].toLowerCase()} ${num(p[1])} s`).join(', ');
+const tempoText=r=>(r.ry?r.ry.n.toLowerCase()+' : ':'')+r.ph.map(p=>`${p[0].toLowerCase()} ${num(p[1])} s`).join(', ');
 
 const dayType=d=>Store.day(d).type||S().types[wd(d)];
 // Liste des blocs d'un jour : proposition validée si elle existe, sinon semaine type.
@@ -66,18 +77,18 @@ function totals(d){const D=Store.day(d);let eau=0,prot=0,kcal=0;
 
 // Progression : le ressenti et les répétitions faites décident de la prochaine séance.
 function nextProg(x,sets,feel,from){
-  const e=EXO[x],s={slow:0,...prog(x),...from};
+  const e=EXO[x],s={slow:0,...prog(x),...from},but=s.but||s.reps;delete s.but;
   if(e.kind==='flow')return s;
   if(e.kind==='interval'){if(feel==='easy')s.lvl=Math.min(e.iv.length-1,s.lvl+1);if(feel==='hard')s.lvl=Math.max(0,s.lvl-1);return s}
-  const step=e.kind==='hold'?5:1,ok=sets.length&&sets.every(v=>v>=s.reps);
+  const step=e.kind==='hold'?5:1,ok=sets.length&&sets.every(v=>v>=but);
   if(feel==='hard'||!ok)s.reps-=(feel==='hard'?step:0);else s.reps+=feel==='easy'?2*step:step;
   if(s.reps>e.hi){if(s.lvl<e.lvls.length-1){s.lvl++;s.reps=e.lo;s.slow=0}else if(e.ph&&e.ecc!=null&&s.slow<2){s.slow++;s.reps=Math.round((e.lo+e.hi)/2)}else s.reps=e.hi}
   if(s.reps<e.lo){if(s.lvl>0){s.lvl--;s.reps=Math.round((e.lo+e.hi)/2)}else s.reps=Math.max(1,s.reps)}
   return s;
 }
 function saveWork(d,id,x,sets,feel,sec){
-  const r=rx(x,d),prev=clone(prog(x)),nx=feel?nextProg(x,sets,feel,r.reps?{lvl:r.lvl,reps:r.reps}:{lvl:r.lvl}):prev;
-  Store.edit(d,D=>{D.done[id]={at:Date.now(),x,sets,lvl:r.lvl,side:r.side||1,feel:feel||null,sec:Math.round(sec||r.sec),prev,nx};if(D.skip)delete D.skip[id]});
+  const r=rx(x,d),prev=clone(prog(x)),nx=feel?nextProg(x,sets,feel,r.reps?{lvl:r.lvl,reps:r.base||r.reps,but:r.reps}:{lvl:r.lvl}):prev;
+  Store.edit(d,D=>{D.done[id]={at:Date.now(),x,sets,lvl:r.lvl,ry:r.cle||null,side:r.side||1,feel:feel||null,sec:Math.round(sec||r.sec),prev,nx};if(D.skip)delete D.skip[id]});
   if(feel)Store.set(s=>{s.prog[x]=nx});
   return nx;
 }

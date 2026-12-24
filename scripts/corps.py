@@ -4,6 +4,7 @@ Source : maillage, morphologies et poids de MakeHuman / MPFB2, sous licence CC0 
 tels que livrés dans le paquet PyPI « anny » (dossier anny/data/mpfb2).
 
   pip download anny==0.6.2 --no-deps && unzip anny-*.whl -d anny
+  pip install numpy trimesh embreex
   python3 scripts/corps.py anny/anny/data/mpfb2
 """
 import base64, gzip, json, pathlib, sys
@@ -138,10 +139,20 @@ P = swap(P) / 10; H = swap(heads - [0, ground, 0]) / 10; T = swap(tails - [0, gr
 w = W; top = np.argsort(-w, 1)[:, :4]; tw = np.take_along_axis(w, top, 1)
 assert (tw.sum(1) > .5).all(), 'sommet sans os'
 tw = np.round(tw / tw.sum(1, keepdims=True) * 255).astype(int); tw[:, 0] += 255 - tw.sum(1)
+# --- creux du corps : part du ciel visible à moins de 12 cm, dans la pose de repos
+import trimesh
+keep = np.array(tris[:counts[0]] + tris[counts[0] + counts[1]:]).reshape(-1, 3)   # sans le short, posé à même la peau
+mesh = trimesh.Trimesh(P, keep, process=False)
+PN = np.array(nor) @ np.array([[0, 0, -1], [0, 1, 0], [1, 0, 0]]); rng = np.random.default_rng(1); hit = np.zeros(len(P)); RAYS = 96
+for _ in range(RAYS):
+    d = rng.normal(size=(len(P), 3)); d /= np.linalg.norm(d, axis=1, keepdims=True); d = d + PN * 1.02; d /= np.linalg.norm(d, axis=1, keepdims=True)
+    o = P + PN * .0025; loc, ray, _t = mesh.ray.intersects_location(o, d, multiple_hits=False)
+    hit[ray] += np.clip(1 - np.linalg.norm(loc - o[ray], axis=1) / .12, 0, 1)
+ao = 1 - hit / RAYS
 S = 16000
 assert len(P) < 65536 and abs(P * S / 2).max() < 32767
 b = b''.join([np.array(P * S / 2).round().astype('<i2').tobytes(), (np.array(nor) @ np.array([[0, 0, -1], [0, 1, 0], [1, 0, 0]]) * 127).round().astype('i1').tobytes(),
-              top.astype('u1').tobytes(), tw.astype('u1').tobytes(), np.array(tris).astype('<u2').tobytes()])
+              top.astype('u1').tobytes(), (ao * 255).round().astype('u1').tobytes(), tw.astype('u1').tobytes(), np.array(tris).astype('<u2').tobytes()])
 meta = {'n': len(P), 'tri': counts, 'oeil': swap(joint({'strategy': 'CUBE', 'cube_name': 'joint-r-eye'})[None] - [0, ground, 0])[0].__truediv__(10).round(4).tolist(), 'short': [round((hem - ground) / 10, 4), round((waist - ground) / 10, 4)], 'k': 2 / S, 'os': [[n, order.index(rig[n]['parent']) if rig[n]['parent'] in order else -1, *H[i].round(4).tolist(), *T[i].round(4).tolist()] for i, n in enumerate(order)]}
 out.write_text('// Corps 3D issu de MakeHuman (CC0 1.0). Fichier généré par scripts/corps.py, ne pas modifier à la main.\nconst CORPS=' + json.dumps(meta, separators=(',', ':'), ensure_ascii=False)[:-1] + ',"b":"' + base64.b64encode(b).decode() + '"};\n')
 print(meta['n'], 'sommets', sum(counts) // 3, 'triangles', out.stat().st_size, 'octets ; taille', P[:, 1].max())

@@ -55,7 +55,7 @@ const HI=[[20,40],[30,30],[40,20]],HL=['20 s / 40 s','30 s / 30 s','40 s / 20 s'
 Object.assign(EXO,{
   climb:{n:'Mountain climbers',g:'cardio',kind:'interval',pose:'climb',iv:HI,lvls:HL,rounds:6,ph:[['Gauche',.4,0,1],['Droite',.4,1,0]],go:'Alterne les genoux',st:0,
     cue:['Mains sous les épaules, bras tendus','Ramène un genou vers la poitrine, puis l’autre','Garde le bassin à hauteur des épaules'],err:'Monter les fesses pour aller plus vite.'},
-  burpee:{n:'Burpees',g:'cardio',bruit:1,kind:'interval',pose:'burpee',iv:HI,lvls:HL,rounds:5,ph:[['Descends',.8,1,2],['Planche',.5,2,3],['Ramène les pieds',.5,3,2],['Relève-toi',.6,2,1],['Saute',.4,1,0],['Retombe',.4,0,1]],go:'Enchaîne',st:0,
+  burpee:{n:'Burpees',g:'cardio',bruit:1,kind:'interval',pose:'burpee',iv:HI,lvls:HL,rounds:5,ph:[['Descends',.8,1,2],['Planche',.5,2,4],['Ramène les pieds',.5,4,2],['Relève-toi',.6,2,1],['Saute',.4,1,0],['Retombe',.4,0,1]],go:'Enchaîne',st:0,
     cue:['Pose les mains avant de lancer les pieds','Gaine le ventre en planche','Atterris souplement, genoux fléchis'],err:'Laisser le bas du dos se creuser en planche. Sans saut, l’exercice reste utile et silencieux.'},
   jack:{n:'Jumping jacks',g:'cardio',bruit:1,kind:'interval',pose:'jack',iv:HI,lvls:HL,rounds:6,ph:[['Ouvre',.45,0,1],['Ferme',.45,1,0]],go:'Ouvre et ferme',st:1,
     cue:['Petits sauts sur l’avant du pied','Bras tendus jusqu’au-dessus de la tête','Genoux souples à la réception'],err:'Atterrir jambes raides.'},
@@ -73,7 +73,7 @@ Object.assign(EXO,{
     cue:['Talons proches des fessiers','Pousse dans les talons','Genoux, hanches et épaules alignés en haut'],err:'Cambrer le dos au lieu de serrer les fessiers.'},
   thruster:{n:'Thruster kettlebell',g:'complet',mus:'jam',kind:'reps',pose:'thruster',kb:1,sets:3,lo:5,hi:15,start:6,rest:90,ecc:0,lvls:['Kettlebell à deux mains'],ph:[['Descends',2,1,0],['Pousse',1.2,0,2],['Ramène',1,2,1]],st:2,
     cue:['Squat complet, dos droit','Utilise l’élan des jambes pour pousser','Ramène la charge à la poitrine avec contrôle'],err:'Pousser avec les bras avant d’avoir tendu les jambes.'},
-  inch:{n:'Inchworm (marche en planche)',g:'complet',kind:'reps',pose:'inch',sets:3,lo:4,hi:12,start:5,rest:60,ecc:0,lvls:['Debout, planche, debout'],ph:[['Penche-toi',1.5,0,1],['Avance les mains',2,1,2],['Reviens',2,2,1],['Redresse-toi',1.5,1,0]],st:1,
+  inch:{n:'Inchworm (marche en planche)',g:'complet',kind:'reps',pose:'inch',sets:3,lo:4,hi:12,start:5,rest:60,ecc:0,lvls:['Debout, planche, debout'],ph:[['Penche-toi',1.5,0,1],['Avance les mains',2,1,3],['Reviens',2,3,1],['Redresse-toi',1.5,1,0]],st:1,
     cue:['Pose les mains, genoux souples si besoin','Avance les mains jusqu’à la planche','Ventre serré pendant tout le trajet'],err:'Laisser le bassin tomber en planche.'},
   closep:{n:'Pompes serrées',g:'poussee',mus:'pec',kind:'reps',pose:'closep',sets:3,lo:4,hi:20,start:6,rest:90,ecc:0,lvls:['Mains sous les épaules'],ph:[['Descends',2,0,1],['Tiens',.5,1,1],['Pousse',1,1,0]],
     cue:['Mains à largeur d’épaules ou un peu moins','Coudes le long du corps','Corps gainé'],err:'Écarter les coudes en fatigue.'},
@@ -117,10 +117,21 @@ const WEEK = [
   ['mob'],
 ];
 const TYPES = {tele:'Télétravail', bureau:'Au bureau', leger:'Légère', repos:'Repos'};
+/* Rythmes d'une répétition. Quand un exercice revient dans la semaine, il alterne entre les deux rythmes de la phase (ry).
+   desc : descente au moins égale à, ou plus : secondes ajoutées ; tenue : pause au point le plus dur ; eff : temps d'effort multiplié par
+   k : part des répétitions gardée, car un rythme lent en laisse faire moins ; repos : secondes de repos en plus, sans dépasser 90
+   cad : cadence du cardio par rapport à la cadence de base */
+const RYTHMES = {
+  controle:{n:'Contrôlé',desc:3,tenue:1,effMin:1.5,k:.9,d:'Descente de 3 s et courte pause, pour poser le geste.'},
+  regulier:{n:'Régulier',k:1,d:'Le rythme de base de l’exercice.'},
+  dynamique:{n:'Dynamique',tenue:0,eff:.7,k:1,d:'Descente maîtrisée, puis remontée rapide sans pause.'},
+  lent:{n:'Descente lente',plus:2,k:.8,repos:15,d:'Deux secondes de plus à la descente, un peu moins de répétitions.'},
+  pause:{n:'Avec pause',tenue:2,k:.85,repos:15,d:'Deux secondes d’arrêt au point le plus dur.'},
+};
 const PHASES = [
-  {a:1,b:4,n:'Bases',d:'Apprendre les rythmes et trouver tes charges de travail. La semaine 4 est allégée.'},
-  {a:5,b:8,n:'Volume',d:'Une série de plus sur les exercices de force. La semaine 8 est allégée.'},
-  {a:9,b:12,n:'Intensité',d:'Même volume, variantes plus dures et descentes plus lentes. La semaine 12 est allégée et sert de bilan.'},
+  {a:1,b:4,n:'Bases',ry:['controle','regulier'],cad:.92,d:'Apprendre les gestes et trouver ton niveau. La semaine 4 est allégée.'},
+  {a:5,b:8,n:'Volume',ry:['regulier','dynamique'],cad:1,d:'Une série de plus sur les exercices de force. La semaine 8 est allégée.'},
+  {a:9,b:12,n:'Intensité',ry:['lent','pause'],cad:1.08,d:'Même volume, variantes plus dures. La semaine 12 est allégée et sert de bilan.'},
 ];
 
 const FOODS = [['Œufs, 2',13,140],['Poulet cuit, 150 g',45,240],['Thon en boîte, 100 g',26,115],['Skyr, 150 g',15,90],['Fromage blanc, 200 g',15,150],['Whey, 30 g',24,115],['Lentilles cuites, 200 g',18,230],['Tofu ferme, 125 g',17,180]];
@@ -131,6 +142,8 @@ const SRC = [
   {t:'Répartir les séries',q:'25 études. À volume hebdomadaire égal, la fréquence ne change pas significativement la prise de muscle.',u:'Tu peux étaler tes séries sur la journée et la semaine : c’est leur total qui guide le programme.',c:'Méta-analyse sur la fréquence, PMID 30558493',l:'https://pubmed.ncbi.nlm.nih.gov/30558493/'},
   {t:'Charges légères',q:'Chez des personnes non entraînées, les charges légères font aussi progresser nettement. Tendance en faveur du lourd, non significative.',u:'Avec 15 kg fixes, tu progresses en répétitions, en lenteur et en variantes.',c:'Méta-analyse charges légères et lourdes, PMID 25530577',l:'https://pubmed.ncbi.nlm.nih.gov/25530577/'},
   {t:'Durée du repos',q:'9 études. Petit avantage probable à se reposer plus de 60 s. Pas de gain net détecté au-delà de 90 s.',u:'Repos réglés entre 60 et 90 s selon l’exercice.',c:'Singer et al., Frontiers in Sports and Active Living, 2024',l:'https://pubmed.ncbi.nlm.nih.gov/39205815/'},
+  {t:'Durée d’une répétition',q:'8 études. La prise de muscle est comparable entre 0,5 et 8 s par répétition. Au-delà de 10 s, le résultat semble moins bon.',u:'Tous les rythmes restent à 8 s par répétition au plus. Les varier entretient l’intérêt et l’apprentissage, ce n’est pas une promesse de muscle en plus.',c:'Schoenfeld et al., Sports Medicine, 2015',l:'https://pubmed.ncbi.nlm.nih.gov/25601394/'},
+  {t:'Descente lente, remontée rapide',q:'Revue de la littérature. Pour le muscle, l’association d’une descente plus lente et d’une remontée plus rapide paraît la plus favorable. Un rythme lent fait baisser le nombre de répétitions possibles.',u:'Les rythmes « descente lente » et « avec pause » demandent donc moins de répétitions. Les durées précises et leur ordre dans les phases sont mon choix.',c:'Wilk et al., Sports Medicine, 2021',l:'https://pmc.ncbi.nlm.nih.gov/articles/PMC8310485'},
   {t:'Swing kettlebell',q:'21 hommes, 6 semaines. Force au demi-squat en hausse d’environ 10 %, détente verticale d’environ 20 %, comme avec des squats sautés.',u:'Le swing ouvre deux journées par semaine.',c:'Essai swing et squat sauté, PMID 22580981',l:'https://pubmed.ncbi.nlm.nih.gov/22580981/'},
   {t:'Corde à sauter',q:'40 étudiants, 8 semaines. La corde seule n’a pas fait baisser le poids de façon significative. Les groupes en restriction calorique ont perdu environ 1 kg de masse grasse.',u:'La corde sert le cardio. La perte de poids passe d’abord par le déficit calorique.',c:'Tang et al., Nutrients, 2021',l:'https://pmc.ncbi.nlm.nih.gov/articles/PMC8467906/'},
   {t:'Protéines',q:'49 études, 1 863 participants. Au-delà d’environ 1,6 g/kg/jour (intervalle de 1,0 à 2,2), pas de gain musculaire supplémentaire visible.',u:'Cible par défaut de 1,8 g/kg, dans cet intervalle, pour garder une marge en déficit.',c:'Morton et al., British Journal of Sports Medicine, 2018',l:'https://pubmed.ncbi.nlm.nih.gov/28698222/'},

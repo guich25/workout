@@ -1,16 +1,30 @@
 // Séance guidée : préparation, travail au rythme, repos, bilan.
 const Player=(()=>{
   const el=document.getElementById('player');let P=null,raf=0,ac=null;
-  const ease=t=>t*t*(3-2*t);
+  // vitesse conservée quand deux phases vont dans le même sens, arrêt franc quand le mouvement s'inverse
+  const allure=p=>(p[3]-p[2])/p[1];
+  const glisse=(ph,i,u)=>{const p=ph[i],d=allure(p);if(!d)return 0;const lien=q=>{const v=allure(q);return v*d>0?2*v/(v+d):0},a=lien(ph[(i+ph.length-1)%ph.length]),b=lien(ph[(i+1)%ph.length]),v=u*u,w=v*u;return 3*v-2*w+a*(w-2*v+u)+b*(w-v)};
   function beep(f=660,ms=70,v=.16){if(!S().son)return;try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();ac.resume();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.setValueAtTime(v,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+ms/1000);o.connect(g).connect(ac.destination);o.start();o.stop(ac.currentTime+ms/1000)}catch(e){}}
   const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
-  const phaseAt=(ph,one,s)=>{const rep=Math.floor(s/one+1e-6);let q=Math.max(0,s-rep*one);for(let i=0;i<ph.length;i++){if(q<ph[i][1]||i===ph.length-1){const f=Math.min(1,q/ph[i][1]);return{rep,i,f,t:ph[i][2]+(ph[i][3]-ph[i][2])*ease(f)}}q-=ph[i][1]}};
+  const phaseAt=(ph,one,s)=>{const rep=Math.floor(s/one+1e-6);let q=Math.max(0,s-rep*one);for(let i=0;i<ph.length;i++){if(q<ph[i][1]||i===ph.length-1){const f=Math.min(1,q/ph[i][1]);return{rep,i,f,t:ph[i][2]+(ph[i][3]-ph[i][2])*glisse(ph,i,f)}}q-=ph[i][1]}};
+  // Où en est le mouvement à l'instant s : position, répétition, phase, souffle (inspire au retour, expire à l'effort).
+  const DOUX=/^(Descends|Reviens|Retombe|Repose|Ramène$|Accompagne|Ferme)/,RETARD=.07;
+  function sample(r,s,o={}){
+    const e=r.e,p=o.pose||r.pose,v=r.cadence?r.cadence(o.set||0):1,onde=(w,x)=>.5+.5*Math.sin(x*w);
+    if(o.fixe)return{t:0,tl:0,rep:0,ph:'',s,br:onde(1.7,s),fx:1};
+    if(p==='rope'){const w=e.bpm*v/60,at=x=>Math.sin((x*w%1)*Math.PI),f=s*w%1;return{t:at(s),tl:at(Math.max(0,s-.05)),spin:f+.5,rep:Math.floor(s*w),ph:'',s,br:onde(2.6,s),fx:f<.2||f>.8?1:.5}}
+    if(!o.flow&&(r.ph||e.ph)&&!(e.kind==='hold')){
+      const ph=o.boucle&&e.kind!=='interval'?[...r.ph,['',.6,r.ph[0][2],r.ph[0][2]]]:r.ph||e.ph,k=e.kind==='interval'?v:1,one=ph.reduce((a,b)=>a+b[1],0),q=phaseAt(ph,one,s*k),l=phaseAt(ph,one,Math.max(0,s*k-RETARD*k)),forte=b=>b[0]&&b[2]!==b[3]&&!DOUX.test(b[0]);
+      let br=forte(ph.find(b=>b[2]!==b[3]))?1:0;for(let i=0;i<=q.i;i++){const b=ph[i];if(!b[0]||b[2]===b[3])continue;const but=forte(b)?0:1;br=i<q.i?but:br+(but-br)*(q.f*q.f*(3-2*q.f))}
+      return{t:q.t,tl:l.t,rep:q.rep,i:q.i,f:q.f,ph:ph[q.i][0],s,br:one/k<2?onde(2.6,s):br,fx:1}}
+    const at=x=>p==='hipflex'?1-Math.exp(-Math.max(0,x)/1.6):.5-.5*Math.cos(x/(o.flow||e.kind==='flow'?5:p==='march'?2:3.5)*2*Math.PI);
+    return{t:at(s),tl:at(s-RETARD),rep:0,ph:'',s,br:onde(1.7,s),fx:.88+.12*Math.sin(s*2.2)}}
   function steps(r){
     const o=[{k:'prep',dur:8,l:'Prépare-toi',pose:r.pose}],e=r.e;
     if(e.kind==='flow'){e.flow.forEach((f,i)=>{if(i)o.push({k:'rest',dur:5,l:'Change de position',short:1,pose:f[1]});o.push({k:'hold',flow:1,dur:f[2],l:f[0],tip:f[3],pose:f[1],set:i})});return o}
     for(let i=0;i<r.sets;i++){
       if(i)o.push({k:'rest',dur:r.on?r.off:r.rest,l:'Repos',pose:r.pose,adj:!r.on&&e.kind!=='hold',short:r.on?1:0});
-      if(r.on)o.push({k:'hold',jump:1,dur:r.on,l:e.go||'Saute',pose:r.pose,set:i});
+      if(r.on)o.push({k:'hold',jump:1,dur:r.on,l:r.vite&&i%2?'Tour rapide':e.go||'Saute',pose:r.pose,set:i});
       else for(let s=0;s<r.side;s++){if(s)o.push({k:'rest',dur:10,l:'Change de côté',pose:r.pose,short:1});o.push(e.kind==='hold'?{k:'hold',dur:r.reps,l:e.pose==='march'?'Marche sur place':'Tiens la position',pose:r.pose,set:i,sd:r.side>1?(s?'côté droit':'côté gauche'):''}:{k:'work',dur:r.reps*r.one,pose:r.pose,set:i,sd:r.side>1?(s?'côté droit':'côté gauche'):''})}
     }
     return o}
@@ -35,24 +49,24 @@ const Player=(()=>{
     el.innerHTML=`<header><button class="ib" data-p="close" aria-label="Quitter la séance">${ico('x')}</button><div><strong>${r.e.n}</strong><span>${r.e.kind==='flow'?`Mouvement ${Math.min(r.sets,(work?s.set:nx?nx.set:0)+1)} sur ${r.sets}`:`${r.on?'Tour':'Série'} ${(work?s.set:nx?nx.set:r.sets-1)+1} sur ${r.sets}${s.sd?', '+s.sd:''}`}</span></div><button class="ib" data-p="son" aria-label="${S().son?'Couper':'Activer'} le son" aria-pressed="${S().son}">${ico(S().son?'son':'mute')}</button></header>
       <div class="dots">${sets.map(q=>`<i class="${q.set<(work?s.set:nx?nx.set:99)?'on':work&&q.set===s.set?'cur':''}"></i>`).join('')}</div>
       <div class="stage"><svg class="ring" viewBox="0 0 300 300" aria-hidden="true"><circle cx="150" cy="150" r="140"/><circle id="arc" cx="150" cy="150" r="140" pathLength="100"/></svg>${FIG.tag(s.pose,0,'pf')}<p class="mu" aria-live="off"></p></div>
-      <div class="read"><div id="big" class="big"></div><div id="cue" class="cue">${s.l||''}</div>${s.k==='work'?tempo(r):`<p class="tip">${s.k==='prep'?(r.name===r.e.n?'':r.name+'. ')+r.e.cue[0]+'.':s.tip||(s.short?'':s.k==='rest'?`Ensuite : ${r.e.kind==='hold'?r.reps+' s':r.reps+' répétitions'}. ${r.e.cue[((nx?nx.set:0))%r.e.cue.length]}.`:s.jump&&r.e.bpm?`Cadence ${r.e.bpm} sauts par minute, suis le bip.`:r.e.cue[s.set%r.e.cue.length]+'.')}</p>`}
+      <div class="read"><div id="big" class="big"></div><div id="cue" class="cue">${s.l||''}</div>${s.k==='work'?tempo(r):`<p class="tip">${s.k==='prep'?(r.name===r.e.n?'':r.name+'. ')+(r.ry?`Rythme : ${r.ry.n.toLowerCase()}. `:'')+r.e.cue[0]+'.':s.tip||(s.short?'':s.k==='rest'?`Ensuite : ${r.e.kind==='hold'?r.reps+' s':r.reps+' répétitions'}. ${r.e.cue[((nx?nx.set:0))%r.e.cue.length]}.`:s.jump&&r.e.bpm?`Cadence ${Math.round(r.e.bpm*r.cadence(s.set)/2)*2} sauts par minute, suis le bip.`:r.e.cue[s.set%r.e.cue.length]+'.')}</p>`}
       ${s.adj&&prevSet?`<div class="adj"><span>Répétitions faites</span><button data-p="minus" aria-label="Une répétition de moins">${ico('minus')}</button><output id="adj">${P.log[prevSet.set]}</output><button data-p="plus" aria-label="Une répétition de plus">${ico('plus')}</button></div>`:''}</div>
       <footer><button class="ib" data-p="back" aria-label="Étape précédente">${ico('prev')}</button><button class="go" data-p="pause">${P.run?'Pause':'Reprendre'}</button>${s.k==='rest'&&!s.short?`<button class="ib" data-p="more" aria-label="Ajouter 15 secondes de repos">+15</button>`:''}<button class="ib" data-p="next" aria-label="${work?'Terminer la série':'Passer'}">${ico('next')}</button></footer>`;
     paint()}
   function paint(){
     const s=cur(),r=P.r,left=Math.max(0,s.dur-P.el),big=document.getElementById('big'),arc=document.getElementById('arc');if(!big)return;
-    let t=0,spin=0,rep=0,ph='',fx=1,txt;
-    if(s.k==='work'){const q=phaseAt(r.ph,r.one,Math.min(P.el,s.dur-.001));t=q.t;rep=q.rep;ph=r.ph[q.i][0];txt=`${q.rep+1}<small>/${r.reps}</small>`;const key=q.rep*9+q.i;
-      if(key!==P.tick){P.tick=key;if(P.run)beep(q.i===0?760:r.ph[q.i][2]===r.ph[q.i][3]?520:620,55);document.getElementById('cue').textContent=r.ph[q.i][0]}
+    let q,txt;
+    if(s.k==='work'){q=sample(r,Math.min(P.el,s.dur-.001));txt=`${q.rep+1}<small>/${r.reps}</small>`;const key=q.rep*9+q.i;
+      if(key!==P.tick){P.tick=key;P.sec=0;if(P.run)beep(q.i===0?760:r.ph[q.i][2]===r.ph[q.i][3]?520:620,55);document.getElementById('cue').textContent=q.ph}
+      else{const n=Math.floor(q.f*r.ph[q.i][1]+.02);if(n>P.sec){P.sec=n;if(P.run&&q.f<.93)beep(400,28,.07)}}
       el.querySelectorAll('.tempo i').forEach((n,i)=>{n.classList.toggle('on',i===q.i);n.firstChild.style.width=(i<q.i?100:i===q.i?q.f*100:0)+'%'});arc.style.strokeDashoffset=100-100*P.el/s.dur}
     else{const c=Math.ceil(left);txt=c>=60?`${Math.floor(c/60)}:${pad(c%60)}`:c+'<small>s</small>';arc.style.strokeDashoffset=100*(1-left/s.dur);
-      if(s.jump&&r.e.ph){const one=r.e.ph.reduce((a,p)=>a+p[1],0),q=phaseAt(r.e.ph,one,P.el);t=q.t;ph=r.e.ph[q.i][0];const key=q.rep*9+q.i;if(key!==P.tick){P.tick=key;if(P.run)beep(c<=3?880:q.i?520:660,45,.1);document.getElementById('cue').textContent=r.e.ph[q.i][0]}}
-      else if(s.jump){const b=60/r.e.bpm,j=P.el/b,f=j%1;t=Math.sin(f*Math.PI);spin=f+.5;fx=f<.2||f>.8?1:.5;if(Math.floor(j)!==P.tick){P.tick=Math.floor(j);if(P.run)beep(c<=3?880:560,35,.1)}}
-      else{if(s.flow&&s.pose!=='hipflex'||s.k==='hold')t=.5-.5*Math.cos(P.el/(s.flow?5:s.pose==='march'?2:3.5)*2*Math.PI);if(s.k==='hold'&&s.pose==='hipflex')t=Math.min(1,P.el/4);
-        if(c!==P.tick){P.tick=c;if(P.run&&c<=3&&c>0)beep(520,70)}}}
+      if(s.jump){q=sample(r,P.el,{set:s.set});const key=q.rep*9+(q.i||0);if(key!==P.tick){P.tick=key;if(P.run)beep(c<=3?880:q.i?520:r.e.ph?660:560,40,.1);if(q.ph)document.getElementById('cue').textContent=q.ph}}
+      else{q=sample(r,P.el,{pose:s.pose,fixe:s.k!=='hold',flow:s.flow});if(c!==P.tick){P.tick=c;if(P.run&&c<=3&&c>0)beep(520,70)}}}
     if(big.innerHTML!==txt)big.innerHTML=txt;
-    if(matchMedia('(prefers-reduced-motion:reduce)').matches)t=Math.round(t);
-    const c=el.querySelector('.pf');if(c&&(P.run||!c.dataset.ok||FIG.view[s.pose])){const o={},m=typeof P3==='undefined'?0:P3[s.pose]||0,sd=s.sd||(s.flow&&/côté/.test(s.l)?s.l:'');if(FIG.d3&&m){const w=Corps.work(s.pose,ph),n=FIG.mus(w),u=el.querySelector('.mu');w.fx*=s.k==='rest'||s.k==='prep'?.35:fx*(s.k==='hold'&&!s.jump?.85+.15*Math.sin(P.el*2.2):1);o.w=w;if(u&&u.textContent!==n)u.textContent=n}FIG.draw(c,s.pose,t,{...o,spin,pad:.84,up:.02,mir:sd?sd.includes('gauche')!==!!m.gauche:!!m.alt&&rep%2===1});c.dataset.ok=1}}
+    if(matchMedia('(prefers-reduced-motion:reduce)').matches){q.t=q.tl=Math.round(q.t);q.br=.3}
+    const c=el.querySelector('.pf');if(c&&(P.run||!c.dataset.ok||FIG.view[s.pose])){const m=typeof P3==='undefined'?0:P3[s.pose]||0,sd=s.sd||(s.flow&&/côté/.test(s.l)?s.l:''),dur=s.k==='work'||s.k==='hold',o=FIG.live(s.pose,q,{e:dur&&!s.flow?P.el/s.dur:0,fx:dur?1:.35}),u=el.querySelector('.mu');
+      if(o.w&&u){const n=FIG.mus(o.w);if(u.textContent!==n)u.textContent=n}FIG.draw(c,s.pose,q.t,{...o,pad:.84,up:.02,mir:sd?sd.includes('gauche')!==!!m.gauche:!!m.alt&&q.rep%2===1});c.dataset.ok=1}}
   function finish(){
     P.end=true;P.run=false;const r=P.r,e=r.e;beep(880,250);buzz([120,80,240]);
     const tot=P.log.reduce((a,b)=>a+b,0),u=r.on||e.kind==='hold'||e.kind==='flow'?'secondes'+(r.side>1?' par côté':''):'répétitions'+(r.side>1?' par côté':'');
@@ -76,5 +90,5 @@ const Player=(()=>{
   document.addEventListener('visibilitychange',()=>{if(!P||P.end)return;if(document.hidden)P.away=Date.now();
     else{const s=cur(),g=(Date.now()-(P.away||Date.now()))/1000;P.last=performance.now();if(s.k==='rest')P.el=Math.min(s.dur-.01,P.el+g);else if(g>2){P.run=false;draw()}}});
   document.addEventListener('keydown',e=>{if(!P)return;if(e.key==='Escape')el.querySelector('[data-p=close]').click();if(e.key==='ArrowRight')el.querySelector('[data-p=next]')?.click()});
-  return{open,phaseAt,get active(){return P&&!P.end?{d:P.d,id:P.id,x:P.x,i:P.i,log:P.log,spent:P.spent}:null},back(){el.querySelector('[data-p=close]')?.click()},get shown(){return!!P},_skip(n){if(P)P.el=n}};
+  return{open,phaseAt,sample,get active(){return P&&!P.end?{d:P.d,id:P.id,x:P.x,i:P.i,log:P.log,spent:P.spent}:null},back(){el.querySelector('[data-p=close]')?.click()},get shown(){return!!P},_skip(n){if(P)P.el=n}};
 })();
