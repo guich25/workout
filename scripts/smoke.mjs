@@ -24,7 +24,8 @@ const js = async expression => {
   return r.result.result.value;
 };
 // Écran système : texte affiché et touche sur un élément par son libellé.
-const ecran = () => { adb('shell', 'uiautomator', 'dump', '/sdcard/u.xml'); return adb('shell', 'cat', '/sdcard/u.xml'); };
+// Android tue parfois uiautomator quand la mémoire manque : on réessaie.
+const ecran = () => { for (let i = 0; ; i++) { try { adb('shell', 'rm -f /sdcard/u.xml; uiautomator dump /sdcard/u.xml'); break; } catch (e) { if (i > 3) throw e; } } return adb('shell', 'cat', '/sdcard/u.xml'); };
 const toucher = re => { const m = [...ecran().matchAll(/<node [^>]*?text="([^"]*)"[^>]*?content-desc="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/g)].find(n => re.test(n[1]) || re.test(n[2])); if (!m) return false; adb('shell', 'input', 'tap', String((+m[3] + +m[5]) >> 1), String((+m[4] + +m[6]) >> 1)); return true; };
 // Vrai toucher sur un élément de la page : la WebView commence sous la barre d'état.
 const viser = async sel => {
@@ -56,6 +57,8 @@ await until('rappels programmés', () => js('Native.count > 0'));
 const n = await js('Native.R.attente().then(r => r.nombre)');
 const alarms = alarmes();
 check('rappels en attente', n > 20, `${n} dans l'application, ${alarms} alarmes vues par Android`);
+const rac = adb('shell', 'cmd', 'shortcut', 'get-shortcuts', '--flags', '1', PKG) + adb('shell', 'dumpsys', 'shortcut');
+console.log(rac.split('\n').filter(l => l.includes(PKG) || /id=/.test(l)).slice(0, 12).join('\n') || `aucun raccourci dans ${rac.length} caractères`, adb('logcat', '-d', '-s', 'ShortcutService:*', 'ShortcutParser:*').split('\n').slice(-8).join('\n')); check('raccourcis déclarés', ['eclair', 'eau', 'sortie', 'souffle'].every(i => new RegExp(`id="?${i}\\b`).test(rac)));
 check('alarmes Android', alarms > 20);
 check('erreur de rappel', !(await js('Native.err || ""')), await js('Native.err || "aucune"'));
 await js(`document.querySelector('[data-t=moi]').click()`); await sleep(800); await js(`document.querySelector('#nt-b').closest('section').scrollIntoView()`); await sleep(800); shot('3-rappels');
@@ -214,8 +217,6 @@ await js('Store.edit(ymd(), D => { D.eau = []; })'); await sleep(3500); check('e
 console.log(adb('logcat', '-d', '-s', 'Capacitor/Sante:*', 'HealthConnectManager:*').split('\n').slice(-6).join('\n'));
 
 // Raccourcis de l'icône et respiration.
-const rac = adb('shell', 'cmd', 'shortcut', 'get-shortcuts', '--flags', '1', PKG) + adb('shell', 'dumpsys', 'shortcut');
-console.log(rac.split('\n').filter(l => l.includes(PKG) || /id=/.test(l)).slice(0, 12).join('\n') || `aucun raccourci dans ${rac.length} caractères`, adb('logcat', '-d', '-s', 'ShortcutService:*', 'ShortcutParser:*').split('\n').slice(-8).join('\n')); check('raccourcis déclarés', ['eclair', 'eau', 'sortie', 'souffle'].every(i => new RegExp(`id="?${i}\\b`).test(rac)));
 console.log(rac.split('\n').filter(l => /acte|rappel/.test(l)).slice(0, 4).join('\n'));
 const eau0 = await js('totals(ymd()).eau'); adb('shell', `am start -a android.intent.action.VIEW -n ${PKG}/.MainActivity --es acte eau`); await sleep(2500);
 check('raccourci eau', (await js('totals(ymd()).eau')) === eau0 + 500);
