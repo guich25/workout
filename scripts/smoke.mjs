@@ -44,10 +44,14 @@ check('erreur de rappel', !(await js('Native.err || ""')), await js('Native.err 
 await js(`document.querySelector('[data-t=moi]').click()`); await sleep(800); await js(`document.querySelector('#nt-b').closest('section').scrollIntoView()`); await sleep(800); shot('3-rappels');
 await js(`Player.open(ymd(), 'essai', 'pushup')`); await sleep(11000); shot('4-seance');
 check('écran gardé allumé', /KEEP_SCREEN_ON/.test(adb('shell', 'dumpsys', 'window', 'windows')));
-adb('shell', 'input', 'keyevent', '4'); await sleep(800); adb('shell', 'input', 'keyevent', '4'); await sleep(800);
-check('retour ferme la séance', !(await js('Player.shown')));
+const etat = () => js(`JSON.stringify({ ouvert: Player.shown, message: document.getElementById('toast').textContent, etape: document.getElementById('player').className })`);
+console.log('avant retour', await etat());
+adb('shell', 'input', 'keyevent', '4'); await sleep(1200); const un = await etat();
+check('premier retour demande confirmation', /Touche encore/.test(un), un); shot('5-retour');
+adb('shell', 'input', 'keyevent', '4'); await sleep(1200); const deux = await etat();
+check('second retour ferme la séance', JSON.parse(deux).ouvert === false, deux);
 await js('Native.test()'); adb('shell', 'input', 'keyevent', '3');
 await until('rappel affiché application en arrière-plan', () => /Rappel d.essai/.test(adb('shell', 'dumpsys', 'notification', '--noredact')), 30)
   .then(() => check('rappel reçu application en arrière-plan', true), e => check(e.message, false));
-adb('shell', 'cmd', 'statusbar', 'expand-notifications'); await sleep(2000); shot('5-notification');
+adb('shell', 'cmd', 'statusbar', 'expand-notifications'); await sleep(2000); shot('6-notification');
 process.exit(process.exitCode || 0);
