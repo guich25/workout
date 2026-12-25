@@ -12,14 +12,14 @@ const Preuve={
   force(a,b){const G={};for(const w of allWork()){const e=EXO[w.x];if(w.d<a||w.d>b||!e||!w.feel||e.kind!=='reps'&&e.kind!=='hold')continue;(G[w.x]=G[w.x]||[]).push(w)}
     const l=[];for(const x in G){const W=G[x],n=Math.max(...W.map(w=>w.lvl||0)),q=W.filter(w=>(w.lvl||0)===n).map(w=>Math.max(...w.sets)),dur=n>Math.min(...W.map(w=>w.lvl||0));if(q.length<3){if(dur)l.push({x,dur,b:q[q.length-1]});continue}const A=moyV(q.slice(0,2)),B=moyV(q.slice(-2));if(A>0)l.push({x,a:Math.round(A),b:Math.round(B),p:B/A-1,dur})}
     const p=l.filter(q=>q.p!=null).map(q=>q.p);return{l:l.sort((q,r)=>!!r.dur-!!q.dur||(r.p||0)-(q.p||0)),moy:p.length?moyV(p):null,n:p.length}},
-  calc(m){const deb=m+'-01',fin=[this.dernier(m),ymd()].sort()[0],s=S(),T=s.tour.filter(t=>t.d<=fin),av=T.filter(t=>t.d<deb).pop(),du=T.filter(t=>t.d>=deb),t0=av||du[0],t1=du[du.length-1],P=s.poids.filter(p=>p.d<=fin);
+  calc(m){const deb=m+'-01',fin=[this.dernier(m),ymd()].sort()[0],s=S(),T=Ceto.nets(s.tour).filter(t=>t.d<=fin),av=T.filter(t=>t.d<deb).pop(),du=T.filter(t=>t.d>=deb),t0=av||du[0],t1=du[du.length-1],P=Ceto.nets(s.poids).filter(p=>p.d<=fin);
     let prevus=0,faits=0;for(const d of Mois.jours(m))for(const w of plan(d)){if(w.type!=='work'||w.pre||d===ymd()&&!w.done)continue;if(!w.rep&&!w.plus)prevus++;if(w.done)faits++}
     const F=(s.prevu||{})[m]||{},moisP=P.filter(p=>p.d>=deb),pr=[];
     if(F.poids){const r=moisP.filter(p=>p.d>F.poids.d).slice(-3);pr.push({n:'Poids',u:' kg',f:F.poids,r:r.length?Math.round(moyV(r.map(p=>p.v))*10)/10:null,bas:1})}
     for(const k in TESTS)if(F[k]){const r=(s.tests||[]).filter(t=>t[k]>0&&t.d>F[k].d&&t.d<=fin).pop();pr.push({n:TESTS[k][0],u:TESTS[k][1]==='répétitions'?'':' '+TESTS[k][1],f:F[k],r:r?r[k]:null})}
     return{force:this.force(deb,fin),force0:this.force(s.start,fin),taille:t1&&t0!==t1?[t0.v,t1.v]:null,taille0:T.length>1?[T[0].v,T[T.length-1].v]:null,poids:this.poids(moisP),poids0:this.poids(P),prevus,faits,pr}},
   // Ce qu'il reste à mesurer avant la fin du mois : [touche, nom].
-  manque(m){const l=[];if(!S().tour.some(t=>t.d>=addD(this.dernier(m),-9)))l.push(['vtour','ton tour de taille']);if(!(S().tests||[]).some(t=>t.d>=addD(this.dernier(m),-9)))l.push(['cal','un test de force']);return l},
+  manque(m){const l=[];if(!Ceto.nets(S().tour).some(t=>t.d>=addD(this.dernier(m),-9)))l.push(['vtour','ton tour de taille']);if(!(S().tests||[]).some(t=>t.d>=addD(this.dernier(m),-9)))l.push(['cal','un test de force']);return l},
 
   /* ---------- Affichage ---------- */
   signe:(v,u,n=1)=>`${v>0?'+':v<0?'−':''}${num(Math.abs(v).toFixed(n))}${u}`,
@@ -33,5 +33,5 @@ const Preuve={
   detail(m){const c=this.calc(m),man=m===ymd().slice(0,7)?this.manque(m):[],F=c.force.l.slice(0,6);
     return this.chiffres(c)+`<h3>Prévu contre réel</h3>${c.prevus?`<div class="pvr"><p><b>Blocs</b><span>${Math.round(c.faits/c.prevus*100)} %</span></p><div class="bar"><i style="width:${Math.min(100,c.faits/c.prevus*100)}%"></i></div><small>${c.faits} faits sur ${c.prevus} prévus.</small></div>`:''}${c.pr.map(q=>this.barre(q)).join('')}${c.pr.length?'':`<p>Aucune prévision n’a été notée ce mois-là. Elle se note en début de mois, avec une pesée et un test.</p>`}
     <h3>Force</h3>${F.length?`<ul class="log">${F.map(q=>`<li><span>${EXO[q.x].n}</span><b>${q.a!=null?`${q.a} → ${q.b}`:q.b}${EXO[q.x].kind==='hold'?' s':''}</b>${q.dur?'<small>Variante plus dure qu’en début de période</small>':''}</li>`).join('')}</ul><p class="hint">Meilleure série : deux premières séances contre deux dernières, à variante égale. Une partie du gain vient de l’habitude du geste.</p>`:'<p>Il faut trois séances notées du même exercice pour comparer.</p>'}
-    ${man.length?`<p class="hint">Pour compléter ce mois : ${man.map(q=>q[1]).join(' et ')}.</p>`:''}`},
+    ${S().poids.some(p=>p.d.startsWith(m)&&Ceto.faussee(p.d))?'<p class="hint">Les mesures prises pendant un cycle cétogène et la semaine qui suit sont écartées : l’eau les fausse.</p>':''}${man.length?`<p class="hint">Pour compléter ce mois : ${man.map(q=>q[1]).join(' et ')}.</p>`:''}`},
 };

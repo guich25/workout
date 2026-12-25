@@ -124,5 +124,5 @@ function change(t){
 const input=t=>{if(t.id==='acm'||t.id==='acd')kcalLive()};
 // Raccourcis de l'icône Android.
 function raccourci(a){if(a==='eau')App.eau();else if(a==='eclair')App.eclair();else if(a==='sortie')ACT.sortie();else if(a==='souffle')souffleSheet()}
-Object.assign(ACT,Bilan.ACT);Object.assign(FORMS,Bilan.FORMS);
+Object.assign(ACT,Bilan.ACT,Ceto.ACT);Object.assign(FORMS,Bilan.FORMS,Ceto.FORMS);
 return{bouger,mensCard,actCard,recCard,ACT,FORMS,change,input,raccourci}})();

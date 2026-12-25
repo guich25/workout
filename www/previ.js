@@ -17,7 +17,7 @@ const Previ={
   assidu(){let n=0,o=0,j=0;for(let i=1;i<=28;i++){const d=addD(ymd(),-i);if(d<S().start)break;j++;for(const s of plan(d))if(s.type==='work'&&!s.pre&&!s.plus){o++;if(s.done)n++}}return j>=10&&o?n/o:null},
 
   // Pente mesurée sur 28 jours et son incertitude, en kg par semaine.
-  pente(){const t=trend();if(t==null)return null;const a=S().poids.filter(v=>dt(v.d)>=dt(addD(ymd(),-28))),X=a.map(v=>dt(v.d)/6048e5),mx=X.reduce((p,c)=>p+c)/a.length,my=a.reduce((p,c)=>p+c.v,0)/a.length;
+  pente(){const t=trend();if(t==null)return null;const a=Ceto.nets(S().poids).filter(v=>dt(v.d)>=dt(addD(ymd(),-28))),X=a.map(v=>dt(v.d)/6048e5),mx=X.reduce((p,c)=>p+c)/a.length,my=a.reduce((p,c)=>p+c.v,0)/a.length;
     const r=a.reduce((p,c,i)=>p+(c.v-my-t*(X[i]-mx))**2,0)/(a.length-2),se=Math.sqrt(r/X.reduce((p,c)=>p+(c-mx)**2,0));return{m:t,e:Math.max(.08,se*1.5),n:a.length}},
   poids(){
     const cur=avg7(),but=S().p.cible,b=bmr();if(!cur)return{manque:'Il me faut au moins une pesée.'};

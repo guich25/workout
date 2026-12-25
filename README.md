@@ -57,6 +57,7 @@ L'APK `release` sort non signé. Pour qu'une mise à jour s'installe sans perdre
 | `android/app/src/main/java/` | Rappels avec boutons, voix, fichier de sauvegarde, écran allumé |
 | `www/store.js` | Stockage local, synchronisation privée sur claude.ai |
 | `www/app.js`, `www/app.css` | Écrans et styles |
+| `www/ceto.js` | Cycles cétogènes : plafond de glucides, suivi, comparaison, prévision de l'eau |
 | `test/` | Règles vérifiées sans navigateur : `npm test` |
 | `www/vendor/` | Fichiers externes copiés par `npm run vendor` |
 
@@ -77,6 +78,8 @@ L'application n'appelle aucune API. Elle copie un récap de la semaine et le for
 `previ.js` donne toujours une fourchette. Le poids part de deux calculs publiés, puis la tendance des pesées prend le dessus. Les répétitions partent de gains moyens publiés (`GAIN`), réduits selon la part de blocs faits, puis se recentrent sur les tests. Une mesure sans étude trouvée attend deux tests. `programme()` rejoue les règles de progression jusqu'à la fin du cycle. Ne pas ajouter de gain sans source.
 
 ## Récupération, défis, photos et musique
+
+Un cycle cétogène fausse la balance : ses pesées et celles des 7 jours suivants sont retirées de la tendance, de la moyenne et de la preuve du mois (`Ceto.nets`). L'eau prévue vient d'une étude de 7 jours, puis des cycles passés. La graisse prévue reste celle du déficit, sans bonus.
 
 La carte de récupération est une estimation d'après le temps passé, les séries et le ressenti. Un défi remplace les séries de son exercice par trois séances en boucle, calculées sur le dernier test. Les photos sont dans IndexedDB, réduites et sans données cachées ; elles ne vont ni dans la sauvegarde ni sur claude.ai. La musique est produite par le téléphone, sans fichier audio.
 

@@ -120,7 +120,8 @@ let faitsV=-1,faits=[];
 const allWork=()=>{if(faitsV!==Store.v){faitsV=Store.v;faits=tousFaits()}return faits};
 const tousFaits=()=>Object.keys(Store.days).sort().flatMap(d=>Object.entries(Store.days[d].done||{}).filter(([,v])=>v.x).map(([id,v])=>({d,id,...v})));
 function streak(){let d=ymd(),n=0;const good=x=>Object.values(Store.day(x).done||{}).some(v=>v.x);if(!good(d))d=addD(d,-1);while(good(d)){n++;d=addD(d,-1)}return n}
-function trend(){const a=S().poids.filter(v=>dt(v.d)>=dt(addD(ymd(),-28)));if(a.length<5||(dt(a[a.length-1].d)-dt(a[0].d))<12*864e5)return null;
+function trend(){const a=Ceto.nets(S().poids).filter(v=>dt(v.d)>=dt(addD(ymd(),-28)));if(a.length<5||(dt(a[a.length-1].d)-dt(a[0].d))<12*864e5)return null;
   const X=a.map(v=>dt(v.d)/864e5),mx=X.reduce((p,c)=>p+c)/a.length,my=a.reduce((p,c)=>p+c.v,0)/a.length;
   return a.reduce((p,c,i)=>p+(X[i]-mx)*(c.v-my),0)/X.reduce((p,c)=>p+(c-mx)**2,0)*7}
-const avg7=()=>{const a=S().poids;if(!a.length)return null;const l=a[a.length-1].d,z=a.filter(v=>dt(v.d)>dt(addD(l,-7)));return z.reduce((p,c)=>p+c.v,0)/z.length};
+// Sans aucune pesée hors cycle cétogène, toutes servent.
+const avg7=()=>{const n=Ceto.nets(S().poids),a=n.length?n:S().poids;if(!a.length)return null;const l=a[a.length-1].d,z=a.filter(v=>dt(v.d)>dt(addD(l,-7)));return z.reduce((p,c)=>p+c.v,0)/z.length};

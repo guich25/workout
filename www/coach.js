@@ -31,7 +31,7 @@ const Coach={
     L.push('','NUTRITION (seulement ce que j’ai noté, un jour absent n’est pas un zéro)',
       `Eau : ${w?`${n1(w[0]/1000)} L en moyenne sur ${w[1]} jours notés`:'non notée'}, cible ${num(s.t.eau/1000)} L.`,
       `Protéines : ${p?`${Math.round(p[0])} g en moyenne sur ${p[1]} jours notés`:'non notées'}${g&&o.perso?`, cible ${g} g`:''}.`,
-      `Créatine : notée ${T.filter(t=>t.crea).length} jour(s) sur ${days.length}.`);
+      `Créatine : notée ${T.filter(t=>t.crea).length} jour(s) sur ${days.length}.`,...(o.perso?Ceto.recap(src,addD(mon,6)):[]));
     if(o.perso){const end=addD(src,6),mean=(a,b)=>{const z=s.poids.filter(v=>v.d>=a&&v.d<=b);return z.length?z.reduce((q,c)=>q+c.v,0)/z.length:null},c=mean(src,end),b=mean(addD(src,-7),addD(src,-1)),t=s.tour.filter(v=>v.d<=end).slice(-2);
       L.push('','MESURES',`Poids moyen de la semaine : ${c?kg(c)+' kg':'non mesuré'}. Semaine précédente : ${b?kg(b)+' kg':'non mesuré'}.`,`Tour de taille : ${t.length?t.map(v=>`${kg(v.v)} cm le ${fr(v.d,{day:'numeric',month:'long'})}`).join(', puis '):'non mesuré'}.`)}
     L.push('','MON COMMENTAIRE',(o.note||'').trim()||'Aucun commentaire.');

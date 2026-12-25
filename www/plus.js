@@ -17,7 +17,7 @@ function essentiels(d,l,n=2){const D=Store.day(d).done||{},g=l.filter(b=>D['b'+b
   for(const tour of[b=>EXO[b.x].kind==='reps'&&!mus.has(EXO[b.x].mus),b=>EXO[b.x].kind!=='flow',()=>true])for(const b of l)if(g.length<n&&!g.includes(b)&&tour(b)){g.push(b);mus.add(EXO[b.x].mus)}
   return l.filter(b=>g.includes(b))}
 // Effet du sommeil et de la journée chargée sur le nombre de séries ou de tours.
-function allege(d,n,tours){const D=Store.day(d);if(D.som===0)n=tours?Math.max(3,Math.round(n*.7)):Math.max(1,n-1);if(D.court)n=Math.min(n,tours?5:2);return n}
+function allege(d,n,tours){const D=Store.day(d);if(tours&&Ceto.souple(d))n=Math.max(3,n-2);if(D.som===0)n=tours?Math.max(3,Math.round(n*.7)):Math.max(1,n-1);if(D.court)n=Math.min(n,tours?5:2);return n}
 
 /* ---------- J'ai 5 minutes ---------- */
 const ZONES_S={haut:['Haut du corps',['poussee','tirage']],bas:['Bas du corps',['jambes']],tronc:['Abdos',['abdos']],souffle:['Souffle',['cardio']]};

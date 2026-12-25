@@ -1,6 +1,6 @@
 // Fonctions propres à l'application Android : rappels, écran allumé, bouton retour. Sans effet dans un navigateur.
 const Native={on:!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform()),perm:'prompt',exact:'granted',count:0,again:false,busy:false,timer:0,
-  IDS:['kg','crea','desk','walk',...Array.from({length:8},(_,i)=>'w'+i),...Array.from({length:4},(_,i)=>'f'+i),...Array.from({length:6},(_,i)=>'b'+i),...Array.from({length:8},(_,i)=>'a'+i),...Array.from({length:12},(_,i)=>'p'+i),...Array.from({length:3},(_,i)=>'r'+i)],
+  IDS:['kg','crea','desk','walk',...Array.from({length:8},(_,i)=>'w'+i),...Array.from({length:4},(_,i)=>'f'+i),...Array.from({length:6},(_,i)=>'b'+i),...Array.from({length:8},(_,i)=>'a'+i),...Array.from({length:12},(_,i)=>'p'+i),...Array.from({length:3},(_,i)=>'r'+i),'glu'],
   nid(d,id){return Math.round((dt(d)-dt('2026-01-01'))/864e5)*100+this.IDS.indexOf(id)+1},
   kind:s=>({work:'b',water:'w',crea:'c',food:'f'}[s.type]||'h'),
   // Rappels des 7 prochains jours. Les actions à moins de 10 min d'écart partagent un seul rappel (Android limite les réveils rapprochés).
@@ -16,6 +16,7 @@ const Native={on:!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNa
       if(at>now+5000&&!out.some(g=>Math.abs(g.at-at)<6e5))list.push({id:this.nid(d,'p'+k),titre:'Lève-toi 2 minutes',corps:'Passe debout, marche un peu ou étire-toi.',actes:['done','later'],extra:{d,id:'pause',ids:['pause']},at})})}
     if(nt.r!==false){const x=addD(ymd(new Date(now)),(6-wd(ymd(new Date(now)))+7)%7),at=dt(x).setHours(0,S().h.end,0,0);if(at>now+5000)list.push({id:99999903,titre:'Prépare ta semaine',corps:'Ton récap est prêt à copier dans ton IA.',extra:{recap:1},at})}
     if(nt.r!==false){const j=ymd(new Date(now)),m=j.slice(0,7),at=dt(Mois.voisin(m,1)+'-01').setHours(9,0,0,0);if(at<now+7*864e5&&Mois.existe(m))list.push({id:99999904,titre:'Ta preuve de progrès est prête',corps:'Force, tour de taille, poids, et ce qui était prévu.',extra:{mois:m},at})}
+    if(nt.k!==false)for(const r of Ceto.rappels(now))list.push({id:this.nid(r.d,'glu'),titre:r.titre,corps:r.corps,extra:{ceto:1},at:r.at});
     if(list.length)list.push({id:99999901,titre:'Tes rappels s’arrêtent ici',corps:'Ouvre l’application pour programmer la semaine suivante.',extra:{},at:dt(addD(ymd(new Date(now)),7)).setHours(9,0,0,0)});
     return list},
   // Tout ce qui reste à faire sur 7 jours, pour le widget : même les actions sans notification.

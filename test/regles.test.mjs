@@ -106,3 +106,33 @@ test('rappels : un numéro par action, tous à venir', () => {
   const a = pret(), l = a.json('Native.build()'); assert.ok(l.length > 20);
   assert.equal(new Set(l.map(n => n.id)).size, l.length); const t = +new Date('2026-12-28T09:00:00'); for (const n of l) assert.ok(n.at > t);
 });
+
+// Quatre semaines stables à 75 kg, puis un cycle de 7 jours qui fait tomber la balance.
+const cycle = () => { const a = app('2027-02-10T12:00'); a.x(PROFIL);
+  a.x("Store.set(s => { s.start = '2027-01-04'; s.poids = []; s.tour = [{ d: '2027-02-01', v: 88 }]; for (let i = 0; i < 30; i++) { const d = addD('2027-01-08', i); s.poids.push({ d, v: d <= '2027-02-01' ? 75 : 75 - Math.min(2, .5 * (dt(d) - dt('2027-02-01')) / 864e5) }); } s.tour.push({ d: '2027-02-08', v: 86 }); s.ceto = { max: 40, l: [{ d: '2027-02-01', fin: '2027-02-07', max: 40 }] }; })");
+  return a; };
+
+test('cétogène : le cycle et la semaine de reprise ne faussent pas la tendance', () => {
+  const a = cycle(); assert.equal(a.x('avg7()'), 75); assert.ok(Math.abs(a.x('trend()')) < .01);
+  assert.deepEqual(['2027-02-01', '2027-02-02', '2027-02-14', '2027-02-15'].map(d => a.x(`Ceto.faussee('${d}')`)), [false, true, true, false]);
+  a.x('Store.set(s => { s.ceto.l = []; })'); assert.ok(a.x('trend()') < -.2);
+});
+
+test('cétogène : écarts du cycle, reprise mesurée au bon moment', () => {
+  const a = cycle(); let m = a.json('Ceto.mesures(Ceto.liste()[0])'); assert.equal(m.kg.a, 75); assert.equal(m.kg.f, 73); assert.equal(m.kg.r, null); assert.deepEqual([m.cm.a, m.cm.f], [88, 86]);
+  assert.equal(a.x("Ceto.etat('2027-02-04').j"), 4); assert.equal(a.x("Ceto.etat('2027-02-10').phase"), 'reprise'); assert.equal(a.x("Ceto.etat('2027-02-15').phase"), null);
+  a.x("Store.set(s => { s.poids.push({ d: '2027-02-12', v: 74 }, { d: '2027-02-16', v: 74.6 }, { d: '2027-02-17', v: 74.4 }); })"); m = a.json('Ceto.mesures(Ceto.liste()[0])'); assert.equal(m.kg.r, 74.5);
+});
+
+test('cétogène : la prévision annonce l’eau, puis la rend', () => {
+  const a = app('2027-02-10T12:00'); a.x(PROFIL); a.x("Store.set(s => { s.ceto = { max: 40, l: [{ d: '2027-02-10', fin: '2027-02-16', max: 40 }] }; })");
+  const p = a.json('Ceto.prevoir(Ceto.liste()[0])'); assert.ok(p.fin[1] < p.apres[1] && p.fin[0] < p.apres[0] - 1, JSON.stringify(p));
+  assert.deepEqual(a.json("Ceto.eau('2027-02-10')"), [0, 0]); assert.deepEqual(a.json("Ceto.eau('2027-02-24')"), [0, 0]);
+  const b = cycle(), q = b.json('Ceto.perte()'); assert.equal(q.n, 1); assert.ok(q.part > 0 && q.part < 1);
+});
+
+test('cétogène : refusé aux mineurs, aux points de santé et aux poids trop bas ; corde allégée le deuxième jour', () => {
+  const a = cycle(); assert.equal(a.x('Ceto.refus()'), ''); const r = f => { a.x(`Store.set(s => { ${f} })`); return a.x('Ceto.refus()'); };
+  assert.ok(r('s.p.age = 16')); assert.equal(r('s.p.age = 30'), ''); assert.ok(r('s.medic = 1')); assert.ok(r("s.medic = 0; s.bilan = { sante: ['enceinte'] }")); assert.ok(r('s.bilan = null; s.p.taille = 215'));
+  a.x('Store.set(s => { s.p.taille = 175; })'); const n = d => a.x(`rx('rope', '${d}').sets`); assert.equal(n('2027-02-01'), n('2027-02-02') + 2); assert.equal(n('2027-02-08') , a.x("EXO.rope.rounds"));
+});

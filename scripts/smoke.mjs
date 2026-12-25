@@ -183,6 +183,11 @@ check('réunion saisie évitée', await js(`plan(addD(ymd(), 1)).filter(s => s.t
 await js(`Store.set(s => { s.reu = []; }); document.querySelector('[data-t=jour]').click(); Ecrans.ACT.mois({ dataset: {} })`); await sleep(1500); shot('33-preuve');
 check('preuve du mois', await js(`/Prévu contre réel/.test(document.querySelector('#sheet').textContent)`), await js('JSON.stringify(S().prevu || null)')); await js(`document.querySelector('#sheet').close()`);
 
+// Cycle cétogène : lancé, noté, rappel du soir programmé, puis retiré.
+await js(`Store.set(s => { s.ceto = { max: 40, l: [{ d: ymd(), fin: addD(ymd(), 6), max: 40 }] }; }); document.querySelector('[data-t=nutri]').click(); Ceto.ACT.glu({ dataset: { v: 18 } })`); await sleep(1500); shot('34-ceto');
+check('glucides du cycle', await js(`/encore 22 g/.test(document.querySelector('.ceto').textContent)`)); check('rappels de glucides', await js(`Native.build().filter(n => n.extra.ceto).length`) === 6);
+await js(`Ceto.ACT.cycle({ dataset: { d: ymd() } })`); await sleep(1200); shot('35-cycle'); await js(`document.querySelector('#sheet').close(); Store.set(s => { s.ceto.l = []; }); Ceto.ACT.gluno()`);
+
 // Capteur de mouvement : Android transmet bien l'accélération à la page.
 await js(`Player.open(ymd(), 'x1', 'goblet')`); await sleep(1500); await js(`document.querySelector('[data-p=cap]').click()`); await sleep(1500);
 adb('emu', 'sensor', 'set', 'acceleration', '0:9.81:0'); await sleep(1500); await js('Player._skip(99)'); await sleep(1200);
