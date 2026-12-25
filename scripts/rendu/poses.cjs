@@ -24,6 +24,6 @@ fs.writeFileSync(out, JSON.stringify({ os: Corps.OS.map(o => o[0]), liste }));
 // instants montrés en vignette dans la banque, et force de chaque muscle sur ces images
 const vig = { _m: {} };
 for (const [x, e] of Object.entries(EXO)) for (const p of new Set([e.pose, ...(e.poses || [])])) if (liste[p]) (vig[p] ||= new Set()).add(x === 'rope' ? .3 : e.st ?? .75);
-for (const p in liste) { const w = Corps.work(p); vig._m[p] = Object.fromEntries([...w.s.map(k => [k, .42]), ...w.m.map(k => [k, 1])]) }
+for (const p in liste) if (P3[p]) { const w = Corps.work(p); vig._m[p] = Object.fromEntries([...w.s.map(k => [k, .42]), ...w.m.map(k => [k, 1])]) }
 fs.writeFileSync(path.join(path.dirname(out), 'vignettes.json'), JSON.stringify(vig, (k, v) => v instanceof Set ? [...v] : v));
 console.log(Object.entries(liste).map(([n, l]) => n + ':' + l.f.length).join(' '), 'total', Object.values(liste).reduce((a, l) => a + l.f.length, 0));

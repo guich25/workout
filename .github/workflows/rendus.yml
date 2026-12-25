@@ -24,7 +24,7 @@ jobs:
         run: |
           sudo apt-get update -q && sudo apt-get install -yq libsm6 libxi6 libxkbcommon0 libegl1 libgl1 libxxf86vm1 libxfixes3 libxrender1
           pip install -q uv && uv venv -q -p 3.13 /tmp/py
-          uv pip install -q -p /tmp/py bpy==5.2.6 numpy==2.5.5 scipy==1.18.1 pillow==13.0.0 opencv-python-headless==5.1.0.95 OpenEXR==3.5.5 trimesh
+          uv pip install -q -p /tmp/py bpy==5.2.6 numpy==2.5.5 scipy==1.18.1 pillow==13.0.0 opencv-python-headless==5.1.0.95 OpenEXR==3.5.5 trimesh rtree embreex
           mkdir -p /tmp/m/anny hd images && cd /tmp/m && npm pack --silent ara3d-data@1.4.0 && tar xzf ara3d-data-*.tgz
           uvx -q pip download -q anny==0.6.2 --no-deps -d . && unzip -q anny-*.whl -d anny
       - name: Rendre
