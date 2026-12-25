@@ -9,7 +9,7 @@ concurrency:
   group: rendus-${{ github.ref }}
   cancel-in-progress: true
 env:
-  FILTRE: '.'   # suites à calculer, voir poses.cjs ; « [@!] » pour les angles et les erreurs seulement
+  FILTRE: '^(archer@d|archer@f|bear@d|bear@f|bicycle|bicycle@d|bicycle@f|bridge@d|bridge@f|bulg@d|bulg@f|burpee@d|burpee@f|catcow@d|catcow@f|child|child@d|child@f|climb@d|climb@f|closep@d|closep@f|deadbug@d|deadbug@f|declin@d|declin@f|dips@d|dips@f|fente@d|fente@f|floorp@d|floorp@f|genoux|genoux@d|genoux@f|genoux@p|goblet@d|goblet@f|high@d|high@f|hipflex@d|hipflex@f|inch@d|inch@f|isch@d|isch@f|jsquat@d|jsquat@f|knee@d|knee@f|legraise@d|legraise@f|lsit@d|lsit@f|lsitg@d|lsitg@f|lunge@d|lunge@f|lungec@d|lungec@f|march@d|march@f|penche@d|penche@f|pike|pike@d|pike@f|pikeup|pikeup@d|pikeup@f|pistol@d|pistol@f|pistolc@d|pistolc@f|plank@d|plank@f|pushup@d|pushup@f|pushupK@d|pushupK@f|quad@d|quad@f|rdl@d|rdl@f|row@d|row@f|side@d|side@f|squat@d|squat@f|superman@d|superman@f|swing@d|swing@f|tap@d|tap@f|thruster@d|thruster@f|triceps@d|twist|twist@d|twist@f|twist~|wallsit@d|wallsit@f)$'   # suites à calculer, voir poses.cjs ; « [@!] » pour les angles et les erreurs seulement
 jobs:
   images:
     runs-on: ubuntu-latest

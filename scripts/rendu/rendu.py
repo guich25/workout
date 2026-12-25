@@ -76,6 +76,15 @@ def corps(f):
     M = [np.array(f['W'][OS.index(n)]).T for n in ('spine_03', 'upperarm_r', 'upperarm_l')]; av = M[0] @ [1, 0, 0]; v = []
     for m, c in zip(M[1:], 'rl'): u = os_('lowerarm_' + c) - os_('upperarm_' + c); v.append(ss(.25, .95, m @ (u / np.linalg.norm(u)) @ av))
     k = .010 + .018 * np.where(d['P'][:, 2] * os_('upperarm_r')[2] > 0, v[0], v[1]); return B - N0 * (sous * .013)[:, None] - np.outer(PEC * k, [1, 0, 0])
+DOUBLURE = (abs(d['P'][Q][:, :, 2]).max(1) < .4) & (Y[Q].min(1) > ourlet + .012) & (Y[Q].max(1) < taille - .008) & ((abs(d['P'][Q][:, :, 2]).min(1) > .06) | (Y[Q].max(1) < ourlet + .10))   # corps couvert de tissu sous le short : sans elle, le jour passe par l'ouverture
+def tendre(X, S, pose, n=60, chute=.09):                                 # hanche pliée : le tissu se tend entre les fesses au lieu de suivre le creux du corps
+    R = lambda k: pose.M[OS.index(k)]; pli = max(float(np.arccos(np.clip((np.trace(R('pelvis').T @ R('thigh_' + c)) - 1) / 2, -1, 1))) for c in 'rl'); w = ss(.6, 1.3, pli)
+    if w < .01: return X
+    w = (w * np.exp(-(S[:, 2] / .075) ** 2) * ss(ourlet + .02, ourlet + .10, S[:, 1]) * (1 - ss(taille - .09, taille - .04, S[:, 1])))[:, None]
+    for _ in range(n): X = X + (adoucir(X, 1) - X) * w
+    bas = sum(R('thigh_' + c) @ (os_('calf_' + c) - os_('thigh_' + c)) for c in 'rl'); bas = bas / max(np.linalg.norm(bas), .3) - R('pelvis')[:, 1]; bas = bas / max(np.linalg.norm(bas), .3); X = X + bas * (chute * np.exp(-(S[:, 2] / .05) ** 2) * (1 - ss(.86, .93, S[:, 1])))[:, None] * w   # l'entrejambe descend un peu entre les cuisses
+    for _ in range(12): X = X + (adoucir(X, 1) - X) * w
+    return X
 def muscle(m):                                                # même découpage que l'application (corps.js, mask)
     o = np.zeros(len(B))
     for c, r, sens in m['z']:
@@ -236,11 +245,12 @@ def habille(pose, f):
     m = Mat('oeil', Roughness=.05, Coat_Weight=1., Coat_Roughness=.02, Subsurface_Weight=.2, Subsurface_Scale=.003); t = m.img(TX / 'eyes_brown.png'); m.l(t.outputs[0], m.b.inputs['Base Color']); m.l(t.outputs[1], m.b.inputs['Alpha']); proxy('oeil', 1).data.materials.append(m.m)
     m = Mat('cils', Roughness=.6, Base_Color=(.01, .008, .006, 1)); m.l(m.img(TX / 'eyelashes_eyelashes01.png').outputs[1], m.b.inputs['Alpha']); proxy('cils').data.materials.append(m.m)
     # short
-    S = d['S']; k = d['dans']; o = obj('short', pose(S, W, .8), Q[k], d['U'], d['QU'][k], 2, {'ry': S[:, 1], 'rz': S[:, 2], 'rx': S[:, 0], 'an': np.arctan2(S[:, 2], S[:, 0]), **mus}); s = o.modifiers.new('e', 'SOLIDIFY'); s.thickness = .0022; s.offset = 1
+    S = d['S']; k = d['dans']; o = obj('short', tendre(pose(S, W, .8), S, pose), Q[k], d['U'], d['QU'][k], 2, {'ry': S[:, 1], 'rz': S[:, 2], 'rx': S[:, 0], 'an': np.arctan2(S[:, 2], S[:, 0]), **mus}); s = o.modifiers.new('e', 'SOLIDIFY'); s.thickness = .0022; s.offset = 1
     m = Mat('tissu', Base_Color=(.020, .022, .030, 1), Roughness=.82, Sheen_Weight=.35, Sheen_Roughness=.45); y = m.att('ry'); m.l(m.math('MULTIPLY', m.math('GREATER_THAN', y, ourlet), m.math('LESS_THAN', y, taille)), m.b.inputs['Alpha'])
     co = m.n('ShaderNodeCombineXYZ'); [m.l(m.att(a), co.inputs[i]) for i, a in enumerate(('rx', 'rz', 'ry'))]; mp = m.n('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (1, 1, .55); m.l(co.outputs[0], mp.inputs[0]); trait = lambda v, c, l: m.math('MAXIMUM', m.math('SUBTRACT', 1., m.math('DIVIDE', m.math('ABSOLUTE', m.math('SUBTRACT', v, c), 0.), l)), 0.)
     ceint = m.math('GREATER_THAN', y, taille - .034); cotes = m.math('MULTIPLY', m.math('SINE', m.math('MULTIPLY', m.att('an'), 150.), 0.), ceint); cout = m.math('ADD', m.math('ADD', trait(y, taille - .035, .0022), trait(y, ourlet + .022, .0018)), m.math('MULTIPLY', trait(m.att('rx'), float(os_('thigh_r')[0]), .0022), m.math('LESS_THAN', y, taille - .035)))
     m.bosse((m.bruit('Voronoi', co.outputs[0], Scale=420.), .35, .0006), (m.bruit('Noise', mp.outputs[0], Scale=8., Detail=2., Distortion=.6), .8, .024), (cotes, .5, .0010), (cout, -.8, .0016)); m.muscles(.8); o.data.materials.append(m.m)
+    m = Mat('doublure', Base_Color=(.020, .022, .030, 1), Roughness=.82); m.muscles(.8); obj('doublure', tendre(pose(corps(f) + N0 * (.003 - .015 * ss(ourlet + .10, ourlet + .17, Y))[:, None], W), S, pose), Q[DOUBLURE], None, None, 2, mus).data.materials.append(m.m)
     # chaussures, sans leur chaussette d'origine, puis chaussettes côtelées tirées de la peau
     c = d['chauss_U'][d['chauss_QU']].mean(1); m = Mat('chaussure', Roughness=.62); m.l(m.img(CHAUSS).outputs[0], m.b.inputs['Base Color']); m.bosse((m.bruit('Voronoi', m.n('ShaderNodeTexCoord').outputs['UV'], Scale=260.), .25, .0008)); proxy('chauss', 2, ~((c[:, 0] > .755) & (c[:, 1] < .155))).data.materials.append(m.m)
     c = B[Q]; h = ank[1] + .068; k = (abs(c[:, :, 2]).mean(1) < .4) & (c[:, :, 1].max(1) < h + .03) & (c[:, :, 1].min(1) > ank[1] - .02) & (c[:, :, 0].max(1) < ank[0] + .062)
@@ -257,7 +267,9 @@ FOV = math.radians(24) / 2; dr = np.array(L['dir']); cR = np.cross(-dr, [0, 1, 0
 ASP = float(np.clip((np.ptp(X) + .12) / (np.ptp(Y_) + .12), .56, 1.7)); LW, LH = (COTE, round(COTE / ASP / 2) * 2) if ASP > 1 else (round(COTE * ASP / 2) * 2, COTE)
 cx = cy = 0
 for _ in range(4):
-    x, y = X - cx, Y_ - cy; ta = math.tan(FOV) * .9; dist = max((abs(x) / ta / ASP + Z).max(), (abs(y) / ta + Z).max()); u, v = x / (dist - Z), y / (dist - Z); cx += (u.max() + u.min()) / 2 * dist; cy += (v.max() + v.min()) / 2 * dist
+    x, y = X - cx, Y_ - cy; ta = math.tan(FOV) * .9; dist = max((abs(x) / ta / ASP + Z).max(), (abs(y) / ta + Z).max())
+    if NOM[-2:] in ('@f', '@d'): tb = math.tan(FOV) * .97; dist = max(dist, ((abs(x) + .075) / tb / ASP + Z).max(), ((abs(y) + .075) / tb + Z).max())   # membres pointés vers l'œil : leur épaisseur compte
+    u, v = x / (dist - Z), y / (dist - Z); cx += (u.max() + u.min()) / 2 * dist; cy += (v.max() + v.min()) / 2 * dist
 CIB = C0 + cR * cx + cU * cy; OEIL = CIB + dr * dist
 
 def rendre(i):
