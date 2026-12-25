@@ -13,7 +13,7 @@ const Lieu={
 const BANC=['declin','pistolc','pikeup','bulg'];
 // Un exercice est possible si le lieu a son matériel et s'il n'est pas exclu.
 const orig=x=>EXO[x].base||x;
-function possible(x,d=ymd()){const e=EXO[x],q=Lieu.eq(d);return!e.off&&!(S().hors||[]).includes(x)&&!(e.need&&q[e.need]===false)&&!(e.kb&&q.kb===false)&&!(x==='rope'&&q.rope===false)&&!(BANC.includes(orig(x))&&q.banc===false)}
+function possible(x,d=ymd()){const e=EXO[x],q=Lieu.eq(d);return!e.off&&!(S().hors||[]).includes(x)&&!(e.need&&q[e.need]===false)&&!(e.kb&&q.kb===false)&&!(x==='rope'&&q.rope===false)&&!(BANC.includes(orig(x))&&q.banc===false)&&!(e.bruit&&q.calme)&&!(PLACE.includes(orig(x))&&q.petit)}
 // Remplaçant : la variante prévue, puis le même groupe et le même muscle, puis le même groupe, sinon la mobilité. Sans bruit de préférence.
 function real(x,d=ymd(),pris=[]){const vu=[];let y=x;while(y&&!vu.includes(y)){if(possible(y,d)&&!pris.includes(y))return y;vu.push(y);y=EXO[y].alt}
   const e=EXO[x],ok=z=>!EXO[z].avance&&EXO[z].kind!=='flow'&&possible(z,d)&&!pris.includes(z),K=Object.keys(EXO);
@@ -37,8 +37,10 @@ const Adapte={
 const Parcours={
   // Le parcours choisi vaut à partir de sa date : les jours passés gardent le leur.
   du(d){return((S().parc||[]).filter(p=>p.d<=d&&PARCOURS[p.k]).pop()||{k:'equilibre'}).k},
+  // Blocs par jour de télétravail, choisis au bilan de départ.
+  nb(d){return((S().parc||[]).filter(p=>p.d<=d).pop()||{}).nb||5},
   semaine(d){return PARCOURS[this.du(d)].w||WEEK},
-  choisir(k){const d=ymd();Store.set(s=>{s.parc=[...(s.parc||[]).filter(p=>p.d<d),{d,k}]})},
+  choisir(k,nb=this.nb(ymd())){const d=ymd();Store.set(s=>{s.parc=[...(s.parc||[]).filter(p=>p.d<d),{d,k,nb}]})},
 };
 
 /* ---------- Figures ---------- */

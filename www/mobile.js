@@ -9,18 +9,18 @@ const Agenda={cle:'workout-agenda',c:null,
   arreter(){this.garder({on:false,l:[],echec:false})},
   async lire(){if(!Native.AgendaP||!this.etat.on)return;const debut=new Date().setHours(0,0,0,0);
     try{this.garder({l:(await Native.AgendaP.lire({debut,fin:debut+8*864e5})).occupe,lu:Date.now(),echec:false})}catch(e){this.garder({l:[],echec:true})}},
-  // Créneaux occupés d'un jour, en minutes, réunis quand ils se touchent.
-  jour(d){if(!this.etat.on)return[];const z=+dt(d).setHours(0,0,0,0),out=[];
-    for(const e of[...this.etat.l].sort((a,b)=>a.a-b.a)){const a=Math.max(0,(e.a-z)/6e4),b=Math.min(1440,(e.b-z)/6e4);if(b<=a)continue;const p=out[out.length-1];if(p&&a<=p[1]+4)p[1]=Math.max(p[1],b);else out.push([a,b])}
+  // Créneaux occupés d'un jour, en minutes : l'agenda du téléphone et les réunions saisies, réunis quand ils se touchent.
+  jour(d){const z=+dt(d).setHours(0,0,0,0),out=[],l=(S().reu||[]).filter(r=>r.d?r.d===d:r.j.includes(wd(d))).map(r=>[r.a,r.b]);if(this.etat.on)for(const e of this.etat.l)l.push([Math.max(0,(e.a-z)/6e4),Math.min(1440,(e.b-z)/6e4)]);
+    for(const[a,b]of l.sort((x,y)=>x[0]-y[0])){if(b<=a)continue;const p=out[out.length-1];if(p&&a<=p[1]+4)p[1]=Math.max(p[1],b);else out.push([a,b])}
     return out},
   // Premier moment libre à partir de t pour une action de n minutes.
   libre(B,t,n){for(const[a,b]of B)if(t<b&&t+n>a)t=Math.ceil(b/5)*5;return t},
-  // Décale les actions prises dans un rendez-vous, et garde une demi-heure entre deux blocs. Après 21 h 30, l'heure prévue est conservée.
-  decaler(d,l){const B=this.jour(d);if(!B.length)return;let fin=-1;
-    for(const s of l.sort((a,b)=>a.time-b.time)){if(s.done||s.skip||s.k==='desk')continue;const w=s.type==='work',n=w?Math.ceil(s.r.sec/60)+2:s.k==='walk'?30:2;
-      if(s.fixe){if(w)fin=Math.max(fin,s.time+n+30);continue}
-      let t=this.libre(B,s.time,n);if(w&&t<fin&&t!==s.time)t=this.libre(B,fin,n);
-      if(t!==s.time&&t<=1290){s.prevu=s.time;s.time=t}if(w)fin=Math.max(fin,s.time+n+30)}},
+  // Sort les actions des rendez-vous. Un bloc va au moment libre le plus proche, à une demi-heure au moins des autres ; sans place, il est marqué « plein ».
+  decaler(d,l){const B=this.jour(d),W=l.filter(s=>s.type==='work'&&!s.skip&&!s.rpt);if(!B.length&&!W.some(s=>s.rep))return;
+    const libre=s=>!s.done&&!s.fixe,pris=Orga.occupes(W.filter(s=>!libre(s))),n0=d===ymd()?nowM():0;
+    if(W.length){const[a,hi]=Orga.bornes(d,W);for(const s of W.filter(libre).sort((x,y)=>!!x.rep-!!y.rep||x.time-y.time)){const n=duree(s),t=Orga.place(Orga.pris(d),pris,s.time,n,s.time<n0?s.time:Math.max(a,n0),hi);
+      if(t==null)s.plein=1;else if(t!==s.time){if(!s.rep&&s.prevu==null){s.cause=B.some(([x,y])=>s.time<y&&s.time+n>x)?'rdv':'ecart';s.prevu=s.time}s.time=t}pris.push([s.time,s.time+n])}}
+    for(const s of l){if(s.type==='work'||s.done||s.skip||s.k==='desk'||s.fixe)continue;const t=this.libre(B,s.time,s.k==='walk'?30:2);if(t!==s.time&&t<=1290){s.prevu=s.time;s.cause='rdv';s.time=t}}},
 };
 
 /* ---------- Code-barres ---------- */

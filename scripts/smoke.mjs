@@ -44,7 +44,13 @@ await sleep(15000);
 console.log(adb('shell', 'dumpsys', 'webviewupdate').split('\n').find(l => /Current WebView/.test(l)));
 start(); await attach(); await sleep(2000); shot('1-profil');
 check('profil demandé au premier lancement', await js(`document.querySelector('#sheet').open`));
-await js(`(() => { for (const [k, v] of Object.entries({ age: 40, taille: 175, poids: 75, cible: 73 })) document.getElementById('o-' + k).value = v; document.querySelector('#fob').requestSubmit(); })()`);
+// Bilan de départ : sept écrans, du but au programme. Rien n'est enregistré avant le dernier.
+const suite = () => js(`document.querySelector('#fbil').requestSubmit()`).then(() => sleep(500));
+await js(`document.querySelector('[data-k=but][data-v=gras]').click()`); await suite();
+await js(`for (const [k, v] of Object.entries({ age: 40, taille: 175, poids: 75, cible: 73 })) document.getElementById('b-' + k).value = v`);
+for (let i = 0; i < 5; i++) await suite();
+check('rien enregistré avant la fin du bilan', !(await js('S().p.age'))); await sleep(1000); shot('1b-programme');
+await suite(); check('bilan terminé', await js(`!!S().bilan && S().p.age === 40 && !document.querySelector('#sheet').open`));
 await sleep(1500); shot('2-accueil');
 await js('Store.set(s => { s.chauf = false; })'); await sleep(7000); // le stockage de la WebView écrit sur le disque avec retard
 adb('shell', 'pm', 'grant', PKG, 'android.permission.POST_NOTIFICATIONS');
@@ -170,6 +176,12 @@ const creneaux = await js(`JSON.stringify(Agenda.jour(addD(ymd(), 1)))`);
 check('seul le rendez-vous occupé est lu', creneaux === '[[600,720]]', creneaux);
 check('actions décalées', await js(`plan(addD(ymd(), 1)).every(s => s.k === 'desk' || s.time < 600 || s.time >= 720) && plan(addD(ymd(), 1)).some(s => s.prevu != null)`));
 await js('Agenda.arreter()');
+
+// Planning : une réunion saisie à la main libère son créneau, et le bilan du mois garde les prévisions notées.
+await js(`Store.set(s => { s.reu = [{ d: addD(ymd(), 1), a: 600, b: 720 }]; }); App.render()`);
+check('réunion saisie évitée', await js(`plan(addD(ymd(), 1)).filter(s => s.type === 'work').every(s => s.time + duree(s) <= 600 || s.time >= 720)`), await js(`plan(addD(ymd(), 1)).filter(s => s.type === 'work').map(s => hm(s.time)).join(' ')`));
+await js(`Store.set(s => { s.reu = []; }); document.querySelector('[data-t=jour]').click(); Ecrans.ACT.mois({ dataset: {} })`); await sleep(1500); shot('33-preuve');
+check('preuve du mois', await js(`/Prévu contre réel/.test(document.querySelector('#sheet').textContent)`), await js('JSON.stringify(S().prevu || null)')); await js(`document.querySelector('#sheet').close()`);
 
 // Capteur de mouvement : Android transmet bien l'accélération à la page.
 await js(`Player.open(ymd(), 'x1', 'goblet')`); await sleep(1500); await js(`document.querySelector('[data-p=cap]').click()`); await sleep(1500);

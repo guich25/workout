@@ -43,6 +43,9 @@ L'APK `release` sort non signé. Pour qu'une mise à jour s'installe sans perdre
 | `www/recettes.js` | Aliments, recettes, menu de la semaine, courses |
 | `www/sante.js` | Échange avec Santé Connect |
 | `www/ecrans.js` | Écrans des trois fichiers précédents |
+| `www/bilan.js` | Bilan de départ guidé et programme qui en découle |
+| `www/orga.js` | Planning qui se réorganise : réunions, retard, sommeil, blocs manqués |
+| `www/preuve.js` | Preuve de progrès du mois : prévu contre réel |
 | `www/player.js` | Séance guidée : rythme, séries, répétitions, repos |
 | `www/poses.js` | Images clés et muscles de chaque démonstration 3D |
 | `www/erreurs.js` | L'erreur la plus fréquente de chaque exercice, en 3D |

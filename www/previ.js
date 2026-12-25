@@ -30,7 +30,7 @@ const Previ={
 
   tests(k){return(S().tests||[]).filter(t=>t[k]>0).sort((a,b)=>a.d<b.d?-1:1)},
   // Prévision d'un test maximal : gain relatif par semaine tiré des études, corrigé par l'écart entre les tests.
-  test(k){
+  test(k,fin=this.fin()){
     const T=this.tests(k),G=GAIN[k],hold=k==='plank'||k==='corde',E=EXO[k];if(!T.length)return{k,manque:'test'};
     const z=T[T.length-1],fait=k in EXO?allWork().filter(w=>w.x===k&&w.d>z.d&&w.lvl===(E.lvls.length>1?Math.max(1,E.lvls.length-1):0)).flatMap(w=>w.sets):[],cur=Math.max(z[k],...fait);
     const as=this.assidu(),f=as==null?1:Math.min(1,as);
@@ -40,7 +40,7 @@ const Previ={
     // Les réponses individuelles varient beaucoup : la moyenne des études pèse donc peu face à tes tests. Tes tests déplacent la fourchette sans l'élargir.
     const r=this.mele(a,b);if(!r)return{k,cur,manque:'second',d:z.d};if(larg)r.e=larg;
     // Sans mesure personnelle, le gain n'est pas prolongé au-delà de la durée de l'étude. Course : VO2max = 22,351 × km − 11,288 (Bandyopadhyay 2014, d'après Cooper).
-    const fin=this.fin(),sem=this.jours(fin)/7,h=b?sem:Math.min(sem,G.sem),gain=q=>{const v=k==='course'?((cur-505)*(1+q*h)+505):cur*(1+q*h);return Math.max(0,v)};
+    const sem=this.jours(fin)/7,h=b?sem:Math.min(sem,G.sem),gain=q=>{const v=k==='course'?((cur-505)*(1+q*h)+505):cur*(1+q*h);return Math.max(0,v)};
     let lo=gain(r.m-1.5*r.e),hi=gain(r.m+1.5*r.e);const ar=k==='course'?v=>Math.round(v/10)*10:Math.round;lo=ar(lo);hi=Math.max(lo,ar(hi));
     return{k,cur,taux:[r.m-1.5*r.e,r.m+1.5*r.e],v:[lo,hi],part:r.part||0,etude:!!G,d:z.d,fin}},
 

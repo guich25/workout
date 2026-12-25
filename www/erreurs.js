@@ -7,6 +7,7 @@ const FAUTE=(()=>{
     pushupK:{e:[{p:[.15,.315],t:53,c:-26},{p:[.215,.215],t:79,c:-24}],z:['lom'],d:'Le bassin s’affaisse'},
     closep:{e:[{ae:[-.1,.2,1]},{ae:[-.1,.3,1.2]}],z:['cou'],d:'Les coudes partent sur les côtés'},
     goblet:{e:[{},GI],z:['gen'],d:'Les genoux rentrent',az:78},
+    squat:{e:[{},GI],z:['gen'],d:'Les genoux rentrent',az:78},
     lunge:{e:[{},{f:[.16,.10,.12],p:[-.16,.86]},{f:[.10,.075,.12],p:[-.02,.47],g:[-.42,.19,-.12]}],z:['gen.r'],d:'Pas trop court, le genou avant dépasse',az:12},
     rdl:{e:[{},{c:52,t:58,h:10,a:[.35,.52,.05]}],z:['lom'],d:'Le dos s’arrondit',az:-16},
     swing:{e:[{p:[-.12,.56],t:26,h:-8,C:[.16,-.47,.045],ae:[-.4,-1,.6]},{p:[-.06,.74],t:14},{}],z:['qua','del'],d:'Un squat au lieu d’un mouvement de hanches',az:28},

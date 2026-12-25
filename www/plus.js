@@ -6,15 +6,15 @@ const GENE=Object.fromEntries(Object.entries({
   epaule:'rope swing pushup dips press pullup row closep pike thruster floorp halo hang side superman tap bear inch burpee climb jack',
   poignet:'rope swing pushup dips press pullup row closep pike thruster floorp halo hang side tap bear inch burpee climb march rdl twist',
   dos:'swing goblet rdl row press thruster halo superman twist legraise knee bicycle inch burpee march jsquat',
-  genou:'rope swing goblet lunge bulg jsquat thruster wallsit burpee jack high climb inch',
-  cheville:'rope jack burpee jsquat high calf lunge bulg climb march inch'}).map(([k,v])=>[k,v.split(' ')]));
-const gene=(d,x)=>(Store.day(d).mal||[]).find(z=>GENE[z]&&GENE[z].includes(orig(x)));
+  genou:'rope swing goblet lunge bulg jsquat thruster wallsit burpee jack high climb inch squat fentes',
+  cheville:'rope jack burpee jsquat high calf lunge bulg climb march inch squat fentes'}).map(([k,v])=>[k,v.split(' ')]));
+const gene=(d,x)=>[...(Store.day(d).mal||[]),...(S().fragile||[])].find(z=>GENE[z]&&GENE[z].includes(orig(x)));
 // Remplace un exercice gênant par un autre du même groupe musculaire, sinon par un exercice au sol, sinon par la mobilité. Renvoie null, bloc retiré, quand elle est déjà au programme.
 function menage(d,x,pris=[]){if(!gene(d,x)&&Adapte.va(d,x))return x;const e=EXO[x],ok=y=>real(y,d)===y&&!EXO[y].avance&&!gene(d,y)&&Adapte.va(d,y)&&!pris.includes(y)&&!EXO[y].bruit;
   return Object.keys(EXO).filter(y=>e.mus&&EXO[y].mus===e.mus).find(ok)||['deadbug','bridge','plank','goblet'].find(ok)||(pris.includes('mob')||!Adapte.va(d,'mob')?null:'mob')}
-// Journée chargée : deux blocs de force, sur des muscles différents. Les blocs déjà faits comptent.
-function essentiels(d,l){const D=Store.day(d).done||{},g=l.filter(b=>D['b'+b.i]),mus=new Set(g.map(b=>EXO[b.x].mus));
-  for(const tour of[b=>EXO[b.x].kind==='reps'&&!mus.has(EXO[b.x].mus),b=>EXO[b.x].kind!=='flow',()=>true])for(const b of l)if(g.length<2&&!g.includes(b)&&tour(b)){g.push(b);mus.add(EXO[b.x].mus)}
+// Journée chargée ou deux mauvaises nuits : n blocs, d'abord de force et sur des muscles différents. Les blocs déjà faits comptent.
+function essentiels(d,l,n=2){const D=Store.day(d).done||{},g=l.filter(b=>D['b'+b.i]),mus=new Set(g.map(b=>EXO[b.x].mus));
+  for(const tour of[b=>EXO[b.x].kind==='reps'&&!mus.has(EXO[b.x].mus),b=>EXO[b.x].kind!=='flow',()=>true])for(const b of l)if(g.length<n&&!g.includes(b)&&tour(b)){g.push(b);mus.add(EXO[b.x].mus)}
   return l.filter(b=>g.includes(b))}
 // Effet du sommeil et de la journée chargée sur le nombre de séries ou de tours.
 function allege(d,n,tours){const D=Store.day(d);if(D.som===0)n=tours?Math.max(3,Math.round(n*.7)):Math.max(1,n-1);if(D.court)n=Math.min(n,tours?5:2);return n}

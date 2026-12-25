@@ -65,14 +65,14 @@ const Mois={
   voisin(m,n){const f=dt(m+'-01');f.setMonth(f.getMonth()+n);return ymd(f).slice(0,7)},
   existe(m){return this.jours(m).some(d=>Store.days[d])||S().poids.some(p=>p.d.startsWith(m))},
   calc(m){const J=this.jours(m),W=allWork().filter(w=>w.d.startsWith(m)),A=Activite.toutes().filter(a=>a.d.startsWith(m)),T=J.map(totals),g=protT(),moy=l=>l.length?l.reduce((a,b)=>a+b,0)/l.length:null,
-      P=S().poids.filter(p=>p.d.startsWith(m)),pas=J.map(d=>Store.day(d).pas).filter(n=>n>0),so=J.flatMap(d=>Store.day(d).souffle||[]);
+      pas=J.map(d=>Store.day(d).pas).filter(n=>n>0),so=J.flatMap(d=>Store.day(d).souffle||[]);
     const mus={};for(const w of W){const k=EXO[w.x]&&EXO[w.x].mus;if(k)mus[k]=(mus[k]||0)+w.sets.filter(v=>v>0).length}
     const sc=J.map(score),of=sc.reduce((a,s)=>a+s.of,0);
     // Record du mois : meilleure série au-dessus de tout ce qui a été noté avant, sur la même variante.
     const rec=[];for(const x of new Set(W.map(w=>w.x))){const e=EXO[x];if(!e||e.kind==='flow'||e.kind==='interval')continue;const l=Math.max(...W.filter(w=>w.x===x).map(w=>w.lvl||0)),b=Math.max(...W.filter(w=>w.x===x&&(w.lvl||0)===l).flatMap(w=>w.sets)),av=allWork().filter(w=>w.x===x&&w.d<m+'-01'&&(w.lvl||0)===l).flatMap(w=>w.sets),o=av.length?Math.max(...av):null;if(o!=null&&b>o)rec.push({x,b,o})}
     return{jours:J.length,blocs:W.length,actifs:new Set([...W,...A].map(w=>w.d)).size,series:W.reduce((a,w)=>a+w.sets.filter(v=>v>0).length,0),min:Math.round(W.reduce((a,w)=>a+(w.sec||0),0)/60),faits:of?sc.reduce((a,s)=>a+s.n,0)/of:null,
       act:A.length,actMin:Math.round(A.reduce((a,x)=>a+x.sec,0)/60),km:A.reduce((a,x)=>a+(x.km||0),0),pas:moy(pas),pasJ:pas.length,eau:T.filter(t=>t.eau>=S().t.eau).length,prot:g?T.filter(t=>t.prot>=g).length:null,crea:T.filter(t=>t.crea).length,
-      poids:P.length>1?[moy(P.slice(0,Math.min(3,P.length>>1)).map(p=>p.v)),moy(P.slice(-Math.min(3,P.length>>1)).map(p=>p.v))]:null,pesees:P.length,mus,rec:rec.sort((a,b)=>b.b/b.o-a.b/a.o).slice(0,5),souffle:Math.round(so.reduce((a,s)=>a+s.sec,0)/60)}},
+      mus,rec:rec.sort((a,b)=>b.b/b.o-a.b/a.o).slice(0,5),souffle:Math.round(so.reduce((a,s)=>a+s.sec,0)/60)}},
 };
 
 /* ---------- Exercices personnels ---------- */

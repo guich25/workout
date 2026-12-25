@@ -102,6 +102,7 @@ const FIG={
 POSE.closep=POSE.pushup;POSE.pullupS=POSE.pullup;
 // Sans 3D, un geste proche sert d'illustration.
 for(const[k,v]of Object.entries({squat:'jsquat',penche:'rdl',ouvre:'reach',isch:'inch',quad:'calf',fente:'lunge',genoux:'bridge',triceps:'reach',declin:'pushup',archer:'pushup',pistolc:'bulg',pistol:'bulg',pikeup:'pike',atr:'pike',lsitg:'knee',lsit:'knee'}))POSE[k]=POSE[k]||POSE[v];
+POSE.lungec={...POSE.lunge,kb:null};
 // Les images fixes sont redessinées quand les matières du corps sont prêtes.
 if(Corps)Corps.change=()=>{FIG.still={};for(const c of document.querySelectorAll('canvas.c3[data-ok]'))delete c.dataset.ok};
 // Un doigt posé sur la démonstration la fait tourner.

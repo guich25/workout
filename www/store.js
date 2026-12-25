@@ -44,7 +44,7 @@ const Store={
     this.ready=true;this.synced=true;this.mode='cloud';this.local();if(ch)Native.later();this.onChange(ch?'data':'mode');if(this.dirty.size)this.pump()},
   async connect(){
     if(!window.claude||!claude.use)return;
-    try{const[db,user]=await Promise.all([claude.use('db'),claude.use('user')]);const id=db&&user?await user.id():null;if(!id)return;
+    try{const[db,user]=await Promise.all([claude.use('db'),claude.use('user')]);const id=db&&user?await user.id():null;if(!id){this.seul=true;return}
       this.col=db.collection('data/users/'+id);
       this.col.onSnapshot(s=>{if(!s.metadata.fromCache)this.take(s.docs)},()=>{this.mode='err';this.onChange('mode')});
     }catch(e){this.mode='err';this.onChange('mode')}},

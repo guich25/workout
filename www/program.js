@@ -4,7 +4,8 @@ const mondayOf=d=>addD(d,-wd(d));
 const weekNo=d=>Math.max(1,Math.round((dt(mondayOf(d))-dt(mondayOf(S().start)))/6048e5)+1);
 const phaseOf=w=>PHASES[Math.min(2,Math.ceil(w/4)-1)];
 const refKg=()=>{const a=S().poids;return a.length?a[a.length-1].v:S().p.poids};
-const protT=()=>{const k=S().p.poids;return k?Math.round(k*S().t.prot/5)*5:null};
+// Au-delà d'un IMC de 27, les protéines se calculent sur le poids de cet IMC, pour ne pas grimper avec la masse grasse. Seuil choisi par l'application.
+const protT=()=>{const{poids:k,taille:h}=S().p;return k?Math.round(Math.min(k,h?27*(h/100)**2:k)*S().t.prot/5)*5:null};
 const bmr=()=>{const{sexe,age,taille}=S().p,k=refKg();return k&&age&&taille?10*k+6.25*taille-5*age+(sexe==='f'?-161:5):null};
 const kcalT=()=>{const b=bmr();return b?Math.round((b*S().t.act-S().t.deficit)/10)*10:null};
 const kgWeek=()=>S().t.deficit*7/7700;
@@ -55,15 +56,15 @@ function blocs(d){
   if(ty==='tele')r=l||w;else if(ty==='bureau')r=l?(l.length<=2?l:reps(l)):reps(w);else r=l&&l.length<=2?l:ty==='leger'?P[5]:P[6];
   if(!l&&ty==='tele')r=Figure.poser(d,r);
   // Un exercice impossible ce jour-là laisse sa place à un autre qui n'est pas déjà au programme.
-  r=r.slice(0,5);const ok=r.filter(x=>possible(x,d)),out=[];for(const x of r){const y=ok.includes(x)?x:real(x,d,[...ok,...out]);if(!out.includes(y))out.push(y)}return out}
+  r=l||ty!=='tele'?r.slice(0,5):Bilan.reduire(r,Parcours.nb(d));const ok=r.filter(x=>possible(x,d)),out=[];for(const x of r){const y=ok.includes(x)?x:real(x,d,[...ok,...out]);if(!out.includes(y))out.push(y)}return out}
 function load(mon,ov){const f=()=>{const o={};for(const k in MUS)o[k]=0;for(let i=0;i<7;i++){const d=addD(mon,i);for(const x of blocs(d))if(EXO[x].mus)o[EXO[x].mus]+=rx(x,d).sets}return o};return ov?withOv(mon,ov,f):f()}
 function plan(d){
   const D=Store.day(d),bl=blocs(d),ty=dayType(d),{start:a,lunch:l,end:z}=S().h,out=[],t=S().t;
-  const add=(id,time,type,o)=>out.push({id,time:(D.shift&&D.shift[id])??time,type,fixe:!!(D.shift&&D.shift[id]!=null),...o});
+  const T=(D.org||{}).t||{},add=(id,time,type,o)=>{const m=D.shift&&D.shift[id],g=m==null?T[id]:null;out.push({id,time:m??g??time,type,fixe:m!=null||g!=null,...(g!=null&&!D.done[id]?{prevu:time,cause:'tard'}:{}),...o})};
   const pris=bl.slice(),wk=(i,time,x)=>{const sw=D.swap&&D.swap['b'+i],y=sw?real(sw,d):menage(d,Adapte.autre(d,x),pris);if(!y&&!D.done['b'+i])return;if(y!==x)pris.push(y);add('b'+i,time,'work',{x:y||x,...(y!==x&&!sw?{gene:gene(d,x)||'ad',de:x}:{})})};
-  const garde=D.court?essentiels(d,bl.map((x,i)=>({x,i}))).map(b=>b.i):bl.map((_,i)=>i),chaque=f=>bl.forEach((x,i)=>{if(garde.includes(i))wk(i,f(i),x)});
+  const garde=D.court||Orga.dur(d)?essentiels(d,bl.map((x,i)=>({x,i})),D.court?2:3).map(b=>b.i):bl.map((_,i)=>i),chaque=f=>bl.forEach((x,i)=>{if(garde.includes(i))wk(i,f(i),x)});
   if(!D.court||D.done.kg)add('kg',a-40,'habit',{t:'Pesée au réveil',s:'À jeun, après les toilettes',k:'scale'});
-  add('crea',a-30,'crea',{t:'Créatine',s:`${num(t.crea)} g dans un verre d’eau`});
+  if(t.crea)add('crea',a-30,'crea',{t:'Créatine',s:`${num(t.crea)} g dans un verre d’eau`});
   const wt=[a-30,a+105,l-15,l+150,z-30,z+100,l+60,a+45],n=Math.min(8,Math.round(t.eau/500));
   wt.slice(0,n).sort((x,y)=>x-y).forEach((m,i)=>add('w'+i,m,'water',{t:'Boire 500 ml',s:`Bouteille ${i+1} sur ${n}`}));
   const g=protT(),ft=[['Petit-déjeuner',a-20,.2],['Déjeuner',l,.3],['Collation',l+210,.2],['Dîner',z+90,.3]];
@@ -72,8 +73,10 @@ function plan(d){
   if(ty==='bureau')chaque(i=>i?z+60:a-75);
   if(ty==='leger'||ty==='repos')chaque(i=>i?l+240:a+90);
   if((ty==='leger'||ty==='repos')&&(!D.court||D.done.walk))add('walk',l+90,'habit',{t:'Marche, 30 min',s:'Allure confortable',k:'walk'});
+  // Blocs manqués un autre jour : ils disparaissent si l'original a été fait entre-temps.
+  (D.rep||[]).forEach((q,i)=>{if(D.done['r'+i]||!(Store.day(q.d).done||{})[q.id])add('r'+i,l+165,'work',{x:real(menage(d,q.x,pris)||'mob',d),rep:q.d})});
   for(const id in D.add||{})add(id,D.add[id].time,'work',{x:real(D.add[id].x,d),plus:1,fixe:true,series:D.add[id].s});
-  for(const s of out){s.done=D.done[s.id];s.skip=!!(D.skip&&D.skip[s.id]);
+  for(const s of out){s.done=D.done[s.id];s.skip=!!(D.skip&&D.skip[s.id]);s.rpt=!s.done&&(D.rpt||{})[s.id];
     if(s.type==='work'){const x=s.done&&s.done.x||s.x;if(x!==s.x)delete s.gene;s.x=x;s.r=rx(x,d);if(s.series)s.r=Eclair.coupe(s.r,1e6,s.series)||s.r;s.t=EXO[x].n;s.s=`${s.r.defi?'Défi : ':''}${rxText(s.r)}, ${mins(s.r.sec)} min`}
   }
   if(d>=ymd())Agenda.decaler(d,out);
@@ -107,7 +110,7 @@ function undo(d,id){const x=Store.day(d).done[id];Store.edit(d,D=>{delete D.done
   if(x&&x.feel&&JSON.stringify(prog(x.x))===JSON.stringify(x.nx))Store.set(s=>{s.prog[x.x]=x.prev})}
 
 function weekSets(d){const m=mondayOf(d),o={};for(const k in MUS)o[k]={p:0,f:0};
-  for(let i=0;i<7;i++)for(const s of plan(addD(m,i)))if(s.type==='work'&&EXO[s.x].mus){const k=EXO[s.x].mus;if(!s.pre&&!s.skip)o[k].p+=s.done?s.done.sets.length:s.r.sets;if(s.done)o[k].f+=s.done.sets.length}
+  for(let i=0;i<7;i++)for(const s of plan(addD(m,i)))if(s.type==='work'&&EXO[s.x].mus){const k=EXO[s.x].mus;if(!s.pre&&!s.skip&&!s.rpt)o[k].p+=s.done?s.done.sets.length:s.r.sets;if(s.done)o[k].f+=s.done.sets.length}
   return o}
 const allWork=()=>Object.keys(Store.days).sort().flatMap(d=>Object.entries(Store.days[d].done||{}).filter(([,v])=>v.x).map(([id,v])=>({d,id,...v})));
 function streak(){let d=ymd(),n=0;const good=x=>Object.values(Store.day(x).done||{}).some(v=>v.x);if(!good(d))d=addD(d,-1);while(good(d)){n++;d=addD(d,-1)}return n}

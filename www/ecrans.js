@@ -46,9 +46,8 @@ function actCard(){const l=Activite.toutes().reverse(),on=Pas.etat.on,sem=Array.
 function moisSheet(m){const c=Mois.calc(m),pr=Mois.voisin(m,-1),nx=Mois.voisin(m,1),p=Mois.existe(pr)?Mois.calc(pr):null,cours=m===ymd().slice(0,7),mo=x=>jour(x+'-01',{month:'long'});
   const li=(n,v,a,u='',i=1)=>`<li><span>${n}</span><b>${v==null?'non mesuré':`${typeof v==='number'?nb(v):v}${u}`}</b>${p&&a!=null&&typeof a==='number'?`<small>${mo(pr)} : ${nb(a)}${u}</small>`:''}</li>`;
   App.open(`<div class="cm mm"><button class="ib" data-a="mois" data-m="${pr}" aria-label="Mois précédent" ${p?'':'disabled'}>${ico('prev')}</button><h2>${cap(jour(m+'-01',{month:'long',year:'numeric'}))}</h2><button class="ib" data-a="mois" data-m="${nx}" aria-label="Mois suivant" ${cours?'disabled':''}>${ico('next')}</button></div>
-  <p>${c.jours?`${c.blocs} bloc${c.blocs>1?'s':''} en ${c.actifs} jour${c.actifs>1?'s':''} actif${c.actifs>1?'s':''}${cours?`, sur ${c.jours} jour${c.jours>1?'s':''} écoulé${c.jours>1?'s':''} depuis le début du mois ou du programme`:''}.`:'Rien n’a été noté ce mois-là.'}</p>
-  <ul class="log bm">${li('Séries',c.series,p&&p.series)}${li('Temps d’entraînement',c.min,p&&p.min,' min')}${li('Actions cochées',c.faits==null?null:c.faits*100,p&&p.faits!=null?p.faits*100:null,' %')}${li('Autres activités',c.act,p&&p.act)}${c.act?li('Temps d’activité',c.actMin,p&&p.actMin,' min'):''}${c.km>=.1?li('Distance',num(c.km.toFixed(1)),null,' km'):''}${c.pasJ?li('Pas par jour, en moyenne',c.pas,p&&p.pas):''}${c.souffle?li('Respiration',c.souffle,p&&p.souffle,' min'):''}</ul>
-  <h3>Poids</h3><p>${c.poids?`${num(Math.abs(c.poids[1]-c.poids[0]).toFixed(1))} kg de ${c.poids[1]<=c.poids[0]?'moins':'plus'} entre les premières et les dernières pesées du mois, soit ${kg(c.poids[0])} kg puis ${kg(c.poids[1])} kg en moyenne.`:`${c.pesees?'Une seule pesée':'Aucune pesée'} ce mois-ci : pas de comparaison possible.`}</p>
+  <p>${c.jours?`${c.blocs} bloc${c.blocs>1?'s':''} en ${c.actifs} jour${c.actifs>1?'s':''} actif${c.actifs>1?'s':''}${cours?`, sur ${c.jours} jour${c.jours>1?'s':''} écoulé${c.jours>1?'s':''} depuis le début du mois ou du programme`:''}.`:'Rien n’a été noté ce mois-là.'}</p>${Preuve.detail(m)}
+  <h3>Activité du mois</h3><ul class="log bm">${li('Séries',c.series,p&&p.series)}${li('Temps d’entraînement',c.min,p&&p.min,' min')}${li('Actions cochées',c.faits==null?null:c.faits*100,p&&p.faits!=null?p.faits*100:null,' %')}${li('Autres activités',c.act,p&&p.act)}${c.act?li('Temps d’activité',c.actMin,p&&p.actMin,' min'):''}${c.km>=.1?li('Distance',num(c.km.toFixed(1)),null,' km'):''}${c.pasJ?li('Pas par jour, en moyenne',c.pas,p&&p.pas):''}${c.souffle?li('Respiration',c.souffle,p&&p.souffle,' min'):''}</ul>
   <h3>Jours où la cible est atteinte</h3><ul class="log">${[['Eau',c.eau],['Protéines',c.prot],['Créatine',c.crea]].map(([n,v])=>`<li><span>${n}</span><b>${v==null?'non mesuré':`${v} sur ${c.jours}`}</b></li>`).join('')}</ul>
   ${Object.keys(c.mus).length?`<h3>Séries par muscle</h3><div class="mus">${Object.entries(c.mus).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div><span>${MUS[k]}</span><b>${v}</b><div class="bar"><i style="width:${v/Math.max(...Object.values(c.mus))*100}%"></i></div></div>`).join('')}</div>`:''}
   <h3>Records du mois</h3>${c.rec.length?`<ul class="log">${c.rec.map(r=>`<li><span>${EXO[r.x].n}</span><b>${r.b}${EXO[r.x].kind==='hold'?' s':''}</b><small>${r.o} avant</small></li>`).join('')}</ul>`:'<p>Aucun record sur les exercices déjà faits les mois d’avant.</p>'}`)}
@@ -79,6 +78,12 @@ function exoForm(){const b=EXO[XP.base],h=b.kind==='hold';App.open(`<h2>${XP.id?
   <label class="fd"><span>Consigne à te rappeler, facultatif</span><input id="xpc" maxlength="90" autocomplete="off" value="${esc(XP.note||'')}"></label><div class="act"><button class="go">Enregistrer</button>${XP.id?'<button type="button" class="gh" data-a="xpdel">Supprimer</button>':''}</div></form>`)}
 const garderForm=()=>{for(const[i,k]of[['xpn','n'],['xpc','note'],['xps','sets'],['xpr','start'],['xpo','rest']])if(o$(i))XP[k]=o$(i).value};
 
+/* ---------- Réunions ---------- */
+function reuSheet(){const l=S().reu||[],n=Math.ceil((new Date().getHours()*60+60)/60)*60%1440;App.open(`<h2>Mes réunions</h2><p>Les blocs se placent autour. ${Native.on?'Tu peux aussi relier l’agenda du téléphone dans Profil, partie Rappels.':'L’application Android peut lire l’agenda du téléphone toute seule.'}</p>
+  ${l.length?`<ul class="log">${l.map((r,i)=>`<li><span>${hm(r.a)} à ${hm(r.b)}<small> ${Orga.recurrence(r)}</small></span><button class="ib" data-a="reudel" data-i="${i}" aria-label="Supprimer la réunion de ${hm(r.a)}">${ico('x')}</button></li>`).join('')}</ul>`:''}
+  <form id="freu"><label class="fd"><span>Quand</span><select id="rq">${Array.from({length:7},(_,i)=>addD(ymd(),i)).map((d,i)=>`<option value="${d}">${i?cap(jour(d,{weekday:'long',day:'numeric'})):'Aujourd’hui'}</option>`).join('')}<option value="t">Du lundi au vendredi</option>${JOURS.map((j,i)=>`<option value="${i}">Chaque ${j}</option>`).join('')}</select></label>
+  <div class="grid"><label class="fd"><span>Début</span><input type="time" id="ra" value="${hm(n)}"></label><label class="fd"><span>Fin</span><input type="time" id="rb" value="${hm(n+30)}"></label></div><div class="act"><button class="go">Ajouter</button></div></form>`)}
+
 /* ---------- Touches ---------- */
 const ACT={
   act:()=>actSheet(),actv:b=>actVoir(b.dataset.d,+b.dataset.i),actdel:b=>{const{d,i}=b.dataset;App.shut();plus(d,()=>Store.edit(d,D=>{D.act.splice(+i,1)}),'Activité supprimée.')},
@@ -96,11 +101,13 @@ const ACT={
   menu:()=>menuSheet(),menut:()=>{Store.set(s=>{const m=s.menu;m.tour=(m.tour||0)+1;m.l=Cuisine.proposer(m.tour,m.v)});menuSheet()},menuv:()=>{Store.set(s=>{const m=s.menu;m.v=!m.v;m.l=Cuisine.proposer(m.tour||0,m.v)});menuSheet()},
   menuc:()=>{const m=S().menu,o=clone(S().courses||[]);Cuisine.ajouter(Cuisine.besoins(m.l.flat(),m.n||1));App.render();coursesSheet();App.toast('Menu ajouté aux courses.',()=>{Store.set(s=>{s.courses=o});App.shut()})},menux:()=>{const o=clone(S().menu);Store.set(s=>{s.menu=null});App.shut();App.render();App.toast('Menu effacé.',()=>Store.set(s=>{s.menu=o}))},
   courses:()=>coursesSheet(),couok:()=>{Store.set(s=>{s.courses=s.courses.filter(q=>!q.ok)});coursesSheet();App.render()},couvide:()=>{const o=clone(S().courses);Store.set(s=>{s.courses=[]});coursesSheet();App.render();App.toast('Liste vidée.',()=>{Store.set(s=>{s.courses=o});App.shut()})},
+  reu:()=>reuSheet(),reudel:b=>{const o=clone(S().reu);Store.set(s=>{s.reu.splice(+b.dataset.i,1)});reuSheet();App.render();App.toast('Réunion supprimée.',()=>Store.set(s=>{s.reu=o}))},
   xp:b=>exoSheet(b.dataset.x),xpdel:()=>{const id=XP.id;Exos.retirer(id,1);App.shut();App.render();App.toast('Exercice supprimé. Tes séances déjà faites restent.',()=>Exos.retirer(id,0))},
 };
 const FORMS={
   fact:()=>{const{m,km}=lireAct();if(!m)return App.toast('Indique une durée entre 1 et 900 minutes.');if(o$('acd')&&o$('acd').value.trim()&&km==null)return App.toast('Indique une distance entre 0,05 et 400 km, ou laisse vide.');const d=o$('acj').value,o={k:AC.k,i:AC.i,sec:Math.round(m*60),kcal:Activite.kcal(AC.k,AC.i,m,km)||0,at:Date.now(),...(km?{km}:{})};AC.m=AC.d='';App.shut();plus(d,()=>Activite.noter(d,o),`${ACTIVITES[o.k].n} : ${mins(o.sec)} min.`)},
   fmens:()=>{const o={};for(const k in MENS){const t=o$('m-'+k).value;if(!t.trim())continue;const v=App.val(t,15,250);if(v==null)return App.toast(`${MENS[k][0]} : entre une mesure en centimètres.`);o[k]=v}if(!Object.keys(o).length)return App.toast('Entre au moins une mesure.');Mesures.noter(ymd(),o);App.shut();App.render();App.toast('Mesures enregistrées.')},
+  freu:()=>{const q=o$('rq').value,a=toMin(o$('ra').value),b=toMin(o$('rb').value);if(!(b>a))return App.toast('La fin doit être après le début.');Orga.reunion({a,b,...(q==='t'?{j:[0,1,2,3,4]}:q.length===1?{j:[+q]}:{d:q})});App.render();reuSheet();App.toast('Réunion ajoutée, planning mis à jour.')},
   fcou:()=>{const n=o$('icou').value.trim();if(!n)return;Store.set(s=>{(s.courses=s.courses||[]).push({n})});coursesSheet();App.render()},
   fexo:()=>{garderForm();const n=XP.n.trim(),h=EXO[XP.base].kind==='hold',v={sets:App.val(XP.sets,1,8),start:App.val(XP.start,h?5:1,h?300:60),rest:App.val(XP.rest,15,240)};if(!n)return App.toast('Donne un nom à ton exercice.');if(v.sets==null)return App.toast('Entre 1 et 8 séries.');if(v.start==null)return App.toast(h?'Entre 5 et 300 secondes.':'Entre 1 et 60 répétitions.');if(v.rest==null)return App.toast('Entre 15 et 240 secondes de repos.');
     for(const k in v)v[k]=Math.round(v[k]);const id=Exos.creer({...XP,...v,n,note:(XP.note||'').trim(),off:0});App.render();App.exo(id);App.toast('Exercice enregistré.')},
@@ -113,8 +120,9 @@ function change(t){
   if(t.id==='tonsel'){Store.set(s=>{s.ton=t.value});App.toast(TONS[t.value].d);return true}
   if(t.id==='hcon'){(t.checked?Sante.activer():Promise.resolve(Sante.arreter())).catch(()=>false).then(ok=>{App.render();App.toast(ok===false?'Aucun accès accordé. Tu peux le changer dans Santé Connect.':Sante.etat.on?'Santé Connect est relié.':'Échange arrêté. Ce qui est déjà enregistré reste en place.')});return true}
   if(t.id==='pason'){if(t.checked)ACT.pas();else{Pas.arreter();App.render();App.toast('Compteur de pas arrêté.')}return true}
-  return/^(acm|acd|acj|sokm|somin|xp[a-z]|m-.*|icou)$/.test(t.id)}
+  return/^(acm|acd|acj|sokm|somin|xp[a-z]|m-.*|icou|r[qab])$/.test(t.id)}
 const input=t=>{if(t.id==='acm'||t.id==='acd')kcalLive()};
 // Raccourcis de l'icône Android.
 function raccourci(a){if(a==='eau')App.eau();else if(a==='eclair')App.eclair();else if(a==='sortie')ACT.sortie();else if(a==='souffle')souffleSheet()}
+Object.assign(ACT,Bilan.ACT);Object.assign(FORMS,Bilan.FORMS);
 return{bouger,mensCard,actCard,recCard,ACT,FORMS,change,input,raccourci}})();
