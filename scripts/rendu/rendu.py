@@ -77,9 +77,11 @@ def corps(f):
     for m, c in zip(M[1:], 'rl'): u = os_('lowerarm_' + c) - os_('upperarm_' + c); v.append(ss(.25, .95, m @ (u / np.linalg.norm(u)) @ av))
     k = .010 + .018 * np.where(d['P'][:, 2] * os_('upperarm_r')[2] > 0, v[0], v[1]); return B - N0 * (sous * .013)[:, None] - np.outer(PEC * k, [1, 0, 0])
 DOUBLURE = (abs(d['P'][Q][:, :, 2]).max(1) < .4) & (Y[Q].min(1) > ourlet + .012) & (Y[Q].max(1) < taille - .008) & ((abs(d['P'][Q][:, :, 2]).min(1) > .06) | (Y[Q].max(1) < ourlet + .10))   # corps couvert de tissu sous le short : sans elle, le jour passe par l'ouverture
+# seules les flexions extrêmes ou vues par en dessous y gagnent ; ailleurs, la retouche creuserait trop l'entrejambe
+TENDU = NOM.split('@')[0].rstrip('~!') in ('pike', 'pikeup', 'child', 'genoux', 'twist', 'bicycle', 'bridge', 'lsit', 'lsitg') or NOM in ('inch@d', 'deadbug@f', 'legraise@f')
 def tendre(X, S, pose, n=60, chute=.09):                                 # hanche pliée : le tissu se tend entre les fesses au lieu de suivre le creux du corps
     R = lambda k: pose.M[OS.index(k)]; pli = max(float(np.arccos(np.clip((np.trace(R('pelvis').T @ R('thigh_' + c)) - 1) / 2, -1, 1))) for c in 'rl'); w = ss(.6, 1.3, pli)
-    if w < .01: return X
+    if w < .01 or not TENDU: return X
     w = (w * np.exp(-(S[:, 2] / .075) ** 2) * ss(ourlet + .02, ourlet + .10, S[:, 1]) * (1 - ss(taille - .09, taille - .04, S[:, 1])))[:, None]
     for _ in range(n): X = X + (adoucir(X, 1) - X) * w
     bas = sum(R('thigh_' + c) @ (os_('calf_' + c) - os_('thigh_' + c)) for c in 'rl'); bas = bas / max(np.linalg.norm(bas), .3) - R('pelvis')[:, 1]; bas = bas / max(np.linalg.norm(bas), .3); X = X + bas * (chute * np.exp(-(S[:, 2] / .05) ** 2) * (1 - ss(.86, .93, S[:, 1])))[:, None] * w   # l'entrejambe descend un peu entre les cuisses
