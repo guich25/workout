@@ -43,7 +43,7 @@ const Store={
         else if(r.u>this.state.u){this.state={...newState(),...clone(r)};ch=true}
         else if(r.u<this.state.u)this.dirty.add('state')}
       else if(k.startsWith('d-')){const d=k.slice(2),l=this.days[d];
-        if(l&&avant(k)){this.days[d]={...clone(r),...l,done:{...r.done,...l.done},eau:neuf(r.eau,l.eau),food:neuf(r.food,l.food),u:Date.now()};this.dirty.add(k);ch=true}
+        if(l&&avant(k)){this.days[d]={...clone(r),...l,done:{...r.done,...l.done},eau:neuf(r.eau,l.eau),food:neuf(r.food,l.food),glu:neuf(r.glu,l.glu),u:Date.now()};this.dirty.add(k);ch=true}
         else if(!l||r.u>l.u){this.days[d]=clone(r);ch=true}else if(r.u<l.u)this.dirty.add(k)}}
     if(!this.ready){if(!seen.has('state')&&this.state.u)this.dirty.add('state');for(const d in this.days)if(!seen.has('d-'+d))this.dirty.add('d-'+d)}
     this.ready=true;this.synced=true;this.mode='cloud';this.local();if(ch)Native.later();this.onChange(ch?'data':'mode');if(this.dirty.size)this.pump()},
