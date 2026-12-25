@@ -1,0 +1,29 @@
+// Exporte les images à rendre : node scripts/rendu/poses.cjs sortie.json [exercice…]
+// Les poses, le matériel et le cadrage viennent du moteur de l'application, pour que les deux rendus concordent.
+const fs = require('fs'), vm = require('vm'), path = require('path'), W = path.join(__dirname, '../../www/');
+const code = ['corps-data.js', 'data.js', 'poses.js', 'corps.js'].map(f => fs.readFileSync(W + f, 'utf8')).join('\n')
+  .replace('const api={paint', 'cube="boite";cyl="cylindre";ball="boule";const api={props,box,autre,MUSC,paint') + '\n;globalThis.Corps=Corps;globalThis.P3=P3;globalThis.EXO=EXO;';
+const c = { console, Math, atob, Uint8Array, document: { createElement: () => ({ getContext: () => null, addEventListener() {} }) }, Image: class {} };
+c.window = c.globalThis = c; vm.createContext(c); vm.runInContext(code, c);
+const { Corps, P3, EXO } = c, [, , out, ...noms] = process.argv, PAS = .028, D = Math.PI / 180;
+const muscles = p => [...new Set([p, ...Object.values(p.par || {})].flatMap(q => [...(q.m || []), ...(q.s || [])]))];
+const liste = {};
+for (const n of noms.length ? noms : Object.keys(P3).filter(n => n !== 'corps' && !n.endsWith('!'))) for (const mir of P3[n].alt ? [false, true] : [false]) {
+  const p = P3[n], K = (p.K || [0, 1]).length - 1, pose = t => Corps.frame(n, t, mir), pts = t => Corps.solve(pose(t)).P;
+  // assez d'images pour qu'aucune articulation ne saute de plus de PAS mètres entre deux
+  let t = [0];
+  if (p.rope) t = Array.from({ length: 16 }, (_, i) => i / 16);
+  else { const fin = 400, cum = [0]; let a = pts(0); for (let i = 1; i <= fin; i++) { const b = pts(K * i / fin); cum.push(cum[i - 1] + Math.max(...b.map((q, j) => Math.hypot(...q.map((v, k) => v - a[j][k]))))); a = b }
+    const N = Math.max(7, Math.min(52, Math.ceil(cum[fin] / PAS) + 1)); t = Array.from({ length: N }, (_, i) => { const v = cum[fin] * i / (N - 1); let j = cum.findIndex(x => x >= v - 1e-9); if (j < 1) return 0; return K * (j - 1 + (v - cum[j - 1]) / (cum[j] - cum[j - 1] || 1)) / fin }); t[N - 1] = K }
+  const b = Corps.box(n), az = (p.az ?? 38) * D, el = (p.el ?? 9) * D;
+  liste[n + (mir ? '~' : '')] = { t, corde: p.rope ? 1 : 0, dir: [Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)], pts: b.pts, c: b.c,
+    mus: muscles(p).map(k => mir ? Corps.autre(k) : k).map(k => { const [m, s] = k.split('.'); return { k, z: Corps.MUSC[m], s: s === 'r' ? 1 : s === 'l' ? -1 : 0 } }),
+    f: t.map(x => { const f = p.rope ? Corps.frame(n, Math.sin(x * Math.PI)) : pose(x), T = Corps.solve(f); return { W: T.W, P: T.P, o: Corps.props(p, f, T, x + .5).map(([m, M, C]) => ({ m, M, c: C })) } }) };
+}
+fs.writeFileSync(out, JSON.stringify({ os: Corps.OS.map(o => o[0]), liste }));
+// instants montrés en vignette dans la banque, et force de chaque muscle sur ces images
+const vig = { _m: {} };
+for (const [x, e] of Object.entries(EXO)) for (const p of new Set([e.pose, ...(e.poses || [])])) if (liste[p]) (vig[p] ||= new Set()).add(x === 'rope' ? .3 : e.st ?? .75);
+for (const p in liste) { const w = Corps.work(p); vig._m[p] = Object.fromEntries([...w.s.map(k => [k, .42]), ...w.m.map(k => [k, 1])]) }
+fs.writeFileSync(path.join(path.dirname(out), 'vignettes.json'), JSON.stringify(vig, (k, v) => v instanceof Set ? [...v] : v));
+console.log(Object.entries(liste).map(([n, l]) => n + ':' + l.f.length).join(' '), 'total', Object.values(liste).reduce((a, l) => a + l.f.length, 0));

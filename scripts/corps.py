@@ -9,7 +9,7 @@ Sources, toutes sous licence CC0 1.0 :
   pip install numpy scipy pillow opencv-python-headless trimesh embreex
   python3 scripts/corps.py anny/anny/data/mpfb2 package/assets
 """
-import base64, gzip, io, json, pathlib, struct, sys
+import base64, gzip, io, json, os, pathlib, struct, sys
 import cv2, numpy as np, trimesh
 from PIL import Image
 from scipy.ndimage import gaussian_filter
@@ -149,6 +149,7 @@ for c, but in enumerate((.74, .53, .405)):
 teteC = np.array([.74, .53, .405]) / np.maximum(img[(y > haut - 2.2) & (y < haut - 1.4) & (z > .9) & plein].mean(0), .1); img = img * (1 + (teteC - 1) * (1 - corpsM)[:, :, None] * .8)
 rouge = np.clip(np.exp(-((y - knee[1]) / .5) ** 2) * (z > 0) + ss(4.7, 5.6, ax) * .6, 0, 1); img = img * (1 - rouge[:, :, None] * np.array([.0, .03, .03]))
 img *= (1 + np.clip(cav, -1, 1) * .16 * corpsM)[:, :, None] * np.array([1, 1, 1]); img[:, :, 1:] *= (1 + np.clip(cav, -1, 0) * .06 * corpsM)[:, :, None]
+IMGS = img.copy()
 # poils : traits courts, orientés, sur la poitrine, le ventre et les avant-bras
 def poils(n, masque, dirf, lg, force):
     o = np.zeros((TEX, TEX), np.float32); p = masque * plein; idx = rng.choice(TEX * TEX, n, p=(p / p.sum()).ravel())
@@ -181,6 +182,7 @@ sm = trimesh.Trimesh(s['P'], st, process=False); pix = np.argwhere(plein & (z > 
 l_, r_, t_ = sm.ray.intersects_location(pos[a, b_] - nor[a, b_] * .15, nor[a, b_], multiple_hits=False); bb = trimesh.triangles.points_to_barycentric(sm.triangles[t_], l_); uv_ = (s['U'][su[t_]] * bb[:, :, None]).sum(1)
 br = np.asarray(Image.open(ARA / 'textures/eyebrows_eyebrow009.png').convert('RGBA')) / 255.; al = br[np.clip(((1 - uv_[:, 1]) * 512).astype(int), 0, 511), np.clip((uv_[:, 0] * 512).astype(int), 0, 511), 3]
 m_ = np.zeros((TEX, TEX)); m_[a[r_], b_[r_]] = al; m_ = gaussian_filter(m_, .5); img = img * (1 - m_[:, :, None] * .9) + noir * m_[:, :, None] * .9
+SOURC = m_.copy()
 # cuir chevelu sombre sous les cheveux
 cheveu = pack('proxies/hair_short01.pack')
 crane = ss(oeil[1] + .75, oeil[1] + 1.0, y + np.clip(oeil[2] - .9 - z, 0, 1.6) * .75) * (y > oeil[1] - .5); img = img * (1 - crane[:, :, None] * .88) + noir * crane[:, :, None] * .88
@@ -229,6 +231,16 @@ def vers(a):
 A, An, H, Tl = vers(A), swap(An), vers(heads), vers(tails)
 top = np.argsort(-Aw, 1)[:, :4]; tw = np.take_along_axis(Aw, top, 1); assert (tw.sum(1) > .3).all(), 'sommet sans os'
 tw = np.round(tw / tw.sum(1, keepdims=True) * 255).astype(int); tw[:, 0] += 255 - tw.sum(1)
+
+# --- version détaillée pour les rendus de scripts/rendu : HD=dossier python3 scripts/corps.py …
+if os.environ.get('HD'):
+    HD = pathlib.Path(os.environ['HD']); D = {}
+    for n, f in dict(oeil='eyes_high-poly', cils='eyelashes_eyelashes01', chauss='shoes_shoes06').items():
+        for k, v in pack(f'proxies/{f}.pack').items(): D[f'{n}_{k}'] = vers(v) if k == 'P' else v
+    f4 = lambda a: a.astype('f4')
+    D.update(P=vers(P), PN=vers(PN), B0=vers(corps['P']), Q=Q, QU=QU, U=UV, W=corps['W'], S=vers(S), dans=dans, peau=peau, taille=vers(np.array([[0, taille, 0]]))[0, 1], ourlet=vers(np.array([[0, ourlet, 0]]))[0, 1],
+             plein=plein, pos=f4(pos), barbe=f4(barbe), crane=f4(crane), sourcils=f4(SOURC), H=vers(heads), oeilpos=vers(oeil[None])[0], ank=vers(ank[None])[0])
+    np.savez(HD / 'corps.npz', **D); (HD / 'os.json').write_text(json.dumps(order)); sys.exit()
 
 # --- creux du corps : part du ciel visible à moins de 12 cm, dans la pose de repos
 mesh = trimesh.Trimesh(A, tris, process=False); hit = np.zeros(len(A)); RAYS = 96
