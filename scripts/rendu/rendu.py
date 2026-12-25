@@ -12,11 +12,14 @@ import bpy, cv2, numpy as np, OpenEXR
 from mathutils import Vector
 from PIL import Image
 from scipy.ndimage import gaussian_filter, zoom
+from scipy.sparse import coo_matrix, diags
+from scipy.spatial import ConvexHull
 
 HD, TX, OUT = map(pathlib.Path, sys.argv[1:4]); NOM = sys.argv[4]; COTE = int(sys.argv[6]) if len(sys.argv) > 6 else 720; SPP = int(sys.argv[7]) if len(sys.argv) > 7 else 32
 TX = TX.resolve(); OUT = OUT.resolve(); OUT.mkdir(parents=True, exist_ok=True)
 F = json.loads((HD / 'poses.json').read_text()); L = F['liste'][NOM]; d = dict(np.load(HD / 'corps.npz')); assert json.loads((HD / 'os.json').read_text()) == F['os']
 IMG = range(len(L['f'])) if len(sys.argv) < 6 or sys.argv[5] == '-' else [int(i) for i in sys.argv[5].split(',')]
+DETAIL = float(os.environ.get('DETAIL', 1.))
 DM = .0985                                                    # un décimètre du modèle, en mètres de l'application
 ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
 bl = lambda p: np.c_[p[:, 0], -p[:, 2], p[:, 1]]              # repère de l'application -> Blender
@@ -43,15 +46,35 @@ def normales(P):
     for j in range(4): np.add.at(n, Q[:, j], f)
     return unit(n)
 
-# ---------- forme au repos : relief adouci sur le buste, mollets affinés, peau rentrée sous le short ----------
+# ---------- forme au repos : volumes du modèle, ramenés à des tours de membre plausibles, plus le seul détail des muscles ----------
 Y = d['P'][:, 1]; ourlet, taille = float(d['ourlet']), float(d['taille']); ank = d['ank']; bras = abs(d['P'][:, 2]) > .4
-kb = (.46 * ss(taille, taille + .12, Y))[:, None]; B = d['PN'] * (1 - kb) + d['B0'] * kb
-mol = ss(ank[1] + .05, ank[1] + .16, Y) * ss(ourlet - .10, ourlet - .16, Y) * ~bras
-for g in (-1, 1):
-    q = (d['P'][:, 2] * g > 0) & (mol > 0); b = np.linspace(Y[q].min(), Y[q].max(), 24); k = np.clip(np.digitize(Y[q], b) - 1, 0, 22)
-    for j in (0, 2): c = np.array([B[q][k == t][:, j].mean() for t in range(23)]); B[q, j] -= (B[q, j] - np.interp(Y[q], (b[1:] + b[:-1]) / 2, c)) * mol[q] * .13
+AR = np.vstack([Q[:, [0, 1]], Q[:, [1, 2]], Q[:, [2, 3]], Q[:, [3, 0]]]); OS = F['os']; os_ = lambda n: H0[OS.index(n)]
+def adoucir(v, n):
+    M = coo_matrix((np.ones(2 * len(AR)), (np.r_[AR[:, 0], AR[:, 1]], np.r_[AR[:, 1], AR[:, 0]])), (len(v),) * 2).tocsr(); M = diags(1 / np.maximum(np.asarray(M.sum(1)).ravel(), 1)) @ M
+    for _ in range(n): v = v * .3 + (M @ v) * .7
+    return v
+def coupe(P, a, u, s, r):                                     # contour convexe d'un membre : son tour et son centre
+    t = (P - a) @ u - s; e = AR[(t[AR[:, 0]] * t[AR[:, 1]] < 0) & (P[AR[:, 0], 2] * a[2] > 0) & (np.linalg.norm(P[AR[:, 0]] - a - u * s, axis=1) < r)]; w = (t[e[:, 0]] / (t[e[:, 0]] - t[e[:, 1]]))[:, None]; p = P[e[:, 0]] * (1 - w) + P[e[:, 1]] * w
+    x = np.cross(u, [0, 0, 1.] if abs(u[2]) < .8 else [1., 0, 0]); x /= np.linalg.norm(x); q = np.c_[(p - a) @ x, (p - a) @ np.cross(x, u)]; h = q[ConvexHull(q).vertices]; n = np.roll(h, -1, 0); l = np.linalg.norm(n - h, axis=1); c = ((h + n) / 2 * l[:, None]).sum(0) / l.sum()
+    return l.sum(), a + u * s + x * c[0] + np.cross(x, u) * c[1]
+# tours visés en mètres, du bas vers le haut de chaque segment : un choix, pour un homme sportif de cette taille
+TOURS = {('foot', 'calf', .16): ((.04, .245), (.13, .222), (.30, .252), (.45, .312), (.60, .368), (.72, .388), (.82, .372), (.92, .352), (1., .368)), ('calf', 'thigh', .16): ((.08, .378), (.20, .412), (.35, .475), (.50, .525), (.68, .560)),
+         ('hand', 'lowerarm', .10): ((.06, .170), (.20, .178), (.40, .215), (.60, .265), (.80, .292)), ('lowerarm', 'upperarm', .10): ((.10, .278), (.30, .315), (.45, .350), (.60, .372))}
+ecart = d['PN'] - d['B0']; B = d['B0'] + (ecart - adoucir(ecart, 120)) * DETAIL; dep = np.zeros_like(B)
+for c in 'rl':
+    for (bas, hau, r), prof in TOURS.items():
+        a, b = os_(f'{bas}_{c}'), os_(f'{hau}_{c}'); lg = np.linalg.norm(b - a); u = (b - a) / lg; ts = np.array([t for t, _ in prof]); m = [coupe(B, a, u, t * lg, r) for t in ts]; k = np.array([v / q[0] for (_, v), q in zip(prof, m)]); C = np.array([q[1] for q in m])
+        ax = a + np.outer(ts * lg, u); D = (np.array([coupe(d['B0'], a, u, t * lg, r)[1] for t in ts]) - ax) * [.9, 1, .4] if hau in ('calf', 'thigh') else C - ax   # jambe : sections recentrées sous le genou
+        i = [j for j, n in enumerate(OS) if n in (f'{bas}_{c}', f'{hau}_{c}')]; w = d['W'][:, OS.index(f'{hau}_{c}')] / np.maximum(d['W'].sum(1), 1e-9); t = (B - a) @ u / lg
+        kt = np.interp(t, ts, k); ce = np.stack([np.interp(t, ts, C[:, j]) for j in range(3)], 1); de = np.stack([np.interp(t, ts, (ax + D - C)[:, j]) for j in range(3)], 1); e = B - ce; e -= np.outer(e @ u, u); w = w * ss(-.06, .04, t); w = w * (1 - ss(.72, 1.05, t)) if hau in ('thigh', 'upperarm') else w; dep += (e * (kt - 1)[:, None] + de) * w[:, None]
+B = B + dep
+N0 = normales(B); lisse = adoucir(B, 5) - B; B = B + N0 * ((lisse * N0).sum(1) * ss(.98, 1.04, d['P'][:, 1]) * (1 - .45 * ss(1.24, 1.30, d['P'][:, 1])) * (1 - ss(1.36, 1.42, d['P'][:, 1])) * ~bras)[:, None]   # buste : arêtes trop vives entre les muscles
 N0 = normales(B); sous = ss(ourlet + .004, ourlet + .026, Y) * ss(taille + .004, taille - .02, Y) * (abs(d['P'][:, 2]) < .32)
-CORPS = B - N0 * (sous * .013)[:, None]
+PEC = np.exp(-((d['P'][:, 1] - 1.275) / .048) ** 2 / 2 - ((abs(d['P'][:, 2]) - .08) / .062) ** 2 / 2) * ss(.1, .7, N0[:, 0]) * ~bras   # pectoraux : plus plats quand le bras monte devant le buste
+def corps(f):
+    M = [np.array(f['W'][OS.index(n)]).T for n in ('spine_03', 'upperarm_r', 'upperarm_l')]; av = M[0] @ [1, 0, 0]; v = []
+    for m, c in zip(M[1:], 'rl'): u = os_('lowerarm_' + c) - os_('upperarm_' + c); v.append(ss(.25, .95, m @ (u / np.linalg.norm(u)) @ av))
+    k = .010 + .018 * np.where(d['P'][:, 2] * os_('upperarm_r')[2] > 0, v[0], v[1]); return B - N0 * (sous * .013)[:, None] - np.outer(PEC * k, [1, 0, 0])
 def muscle(m):                                                # même découpage que l'application (corps.js, mask)
     o = np.zeros(len(B))
     for c, r, sens in m['z']:
@@ -61,6 +84,30 @@ def muscle(m):                                                # même découpage
         o = np.maximum(o, q)
     return o
 MUS = [muscle(m) for m in L['mus']]
+
+# ---------- relief peint sur la peau, en mètres. Jambes : rotule, creux du genou, vastes, crête du tibia, jumeaux, tendons. Buste : abdominaux et dos ----------
+def relief():
+    p = d['pos'] * DM; X = np.stack([p[:, :, 2], p[:, :, 1] + Y.max() - d['pos'][:, :, 1][d['plein']].max() * DM, abs(p[:, :, 0])], -1); a, k, h = (os_(n + '_r') * [1, 1, np.sign(os_('calf_r')[2])] for n in ('foot', 'calf', 'thigh'))
+    v = X - k; haut = v[:, :, 1] > 0; lh, lb = np.linalg.norm(h - k), np.linalg.norm(a - k); s = np.where(haut, v @ ((h - k) / lh), -(v @ ((a - k) / lb)))
+    ts = np.array([-.35, -.25, -.12, -.06, 0, .06, .15, .30]); cx = np.interp(s, ts, [-.008, -.012, -.034, -.024, -.004, .008, .018, .030]); cz = np.interp(s, ts, [.008, .013, .014, .010, -.004, -.009, -.015, -.018])
+    axe = k + np.where(haut, s / lh, 0)[:, :, None] * (h - k) + np.where(haut, 0, -s / lb)[:, :, None] * (a - k); r = np.interp(s, ts, [.034, .038, .060, .058, .058, .062, .070, .080]); f = np.arctan2(X[:, :, 2] - axe[:, :, 2] - cz, X[:, :, 0] - axe[:, :, 0] - cx); x = f * r; dos = (np.pi - abs(f)) * r; cote = np.sign(f)
+    g = lambda u, c, l: np.exp(-((u - c) / l) ** 2 / 2); bande = lambda a, b, l=.02: ss(a - l, a + l, s) * (1 - ss(b - l, b + l, s)); H = np.zeros(s.shape)
+    H += .0050 * (1 - ss(.55, 1.25, np.hypot(x / .025, (s - .016) / .029)))                                                                     # rotule
+    H -= .0032 * (g(x, .037, .010) + g(x, -.037, .010)) * g(s, .004, .018) + .0030 * g(x, 0, .016) * g(s, .062, .012)                             # creux de chaque côté et au-dessus
+    H += .0022 * g(x, 0, .008) * bande(-.052, -.020, .008) + .0032 * g(x, 0, .011) * g(s, -.060, .011)                                            # tendon rotulien et tubérosité du tibia
+    H += .0062 * g(x, -.044, .016) * g(s, .064, .024) + .0042 * g(x, .044, .017) * g(s, .105, .034)                                               # vaste interne, vaste externe
+    H -= .0024 * (g(x, -.022, .007) + g(x, .024, .007)) * bande(.09, .26) + .0024 * g(x, .078, .009) * bande(.03, .24)                            # sillons de la cuisse
+    H += .0016 * g(x, -.004, .006) * bande(-.30, -.07) - .0014 * g(x, -.022, .010) * bande(-.30, -.08)                                            # crête et face interne du tibia
+    H += np.where(cote < 0, .0040 * g(s, -.115, .042), .0030 * g(s, -.100, .038)) * g(dos, .034, .020) - .0032 * g(dos, 0, .007) * bande(-.18, -.06)   # jumeaux et leur séparation
+    H -= .0028 * g(s, np.where(cote < 0, -.212, -.192), .012) * (1 - ss(.045, .075, dos))                                                         # bas des jumeaux
+    H += .0024 * g(dos, 0, .007) * bande(-.36, -.25) - .0022 * g(dos, .020, .008) * bande(-.37, -.27)                                             # tendon d'Achille
+    H += .0036 * g(dos, .033, .008) * bande(-.015, .10) - .0030 * g(dos, 0, .015) * g(s, .010, .024)                                              # tendons derrière le genou
+    H *= 1 - ss(ourlet + .10, ourlet + .16, X[:, :, 1]); y, l = X[:, :, 1], X[:, :, 2]; e = lambda a, b, d_=.02: ss(a - d_, a + d_, y) * (1 - ss(b - d_, b + d_, y)); av = ss(.03, .07, X[:, :, 0]); bord = np.interp(y, [1., 1.06, 1.12, 1.2], [.044, .058, .060, .054])
+    A = -.0034 * g(l, 0, .006) * e(1.10, 1.235) - .0032 * g(l, bord, .008) * e(1.02, 1.215); pli = 1 - ss(.75, 1.05, l / bord)                    # ligne blanche et bords des abdominaux
+    for y0, q in ((1.214, .0022), (1.168, .0012), (1.116, .0030)): A -= q * g(y, y0 + .05 * l, .0065) * pli
+    D_ = -.0030 * g(l, 0, .008) * e(1.0, 1.36) + .0042 * g(l, .034, .016) * e(.98, 1.19, .035) - .0016 * g(l, .070, .012) * e(1.0, 1.17)          # sillon du dos et muscles qui le bordent
+    return gaussian_filter((H + A * av + D_ * ss(.02, .05, -X[:, :, 0] - .005) * (l < .13)) * d['plein'], 1.2)
+RELIEF = np.zeros((1024, 1024, 4), 'f4'); RELIEF[:, :, :3] = relief()[::-1, :, None] / .01 + .5; RELIEF[:, :, 3] = 1
 
 # ---------- peau : la photo, unifiée, teintée sous les cheveux et la barbe ----------
 rng = np.random.default_rng(3); plein = d['plein']; pos = d['pos']; ph = np.asarray(Image.open(TX / 'skin_young_caucasian_male.jpg').convert('RGB')) / 255.
@@ -168,12 +215,14 @@ def materiel(l):
             tube('corde', [g[0][3, :3]] + [s[3, :3] + s[1, :3] for s in g], .0045, mat(q['c']), True)
         else: tube('tube', [b[3, :3], b[3, :3] + b[1, :3]], float(np.linalg.norm(b[0, :3])), mat(q['c']))
 
-def habille(pose):
+def habille(pose, f):
     W = d['W']; mus = {f'mus{i}': v for i, v in enumerate(MUS)}
-    o = obj('corps', pose(CORPS, W), Q[d['peau']], d['U'], d['QU'][d['peau']], 2, {**mus, 'mat': .5 - .45 * CUIR, 'sss': .0015 - .0010 * ss(1.46, 1.52, B[:, 1])})
+    o = obj('corps', pose(corps(f), W), Q[d['peau']], d['U'], d['QU'][d['peau']], 2, {**mus, 'mat': .5 - .45 * CUIR, 'sss': .0015 - .0010 * ss(1.46, 1.52, B[:, 1])})
     m = Mat('peau', Subsurface_Weight=1., IOR=1.4, Coat_Weight=.04, Coat_Roughness=.28); m.b.inputs['Subsurface Radius'].default_value = (1, .42, .25); m.b.inputs['Subsurface Anisotropy'].default_value = .8; m.l(m.att('sss'), m.b.inputs['Subsurface Scale']); m.l(m.att('mat'), m.b.inputs['Specular IOR Level'])
     hs = m.n('ShaderNodeHueSaturation', Saturation=.84, Value=.60); m.l(m.img(PEAU).outputs[0], hs.inputs['Color']); uv = m.n('ShaderNodeTexCoord').outputs['Generated']; repos = m.n('ShaderNodeTexCoord').outputs['UV']
     pore = m.bruit('Noise', repos, Scale=300., Detail=7., Roughness=.65); maille = m.bruit('Voronoi', repos, Scale=1500.); tache = m.bruit('Noise', repos, Scale=16., Detail=4.)
+    im = bpy.data.images.new('relief', 1024, 1024, float_buffer=True, is_data=True); im.pixels.foreach_set(RELIEF.ravel()); x = m.n('ShaderNodeTexImage'); x.image = im; x.interpolation = 'Cubic'
+    dp = m.n('ShaderNodeDisplacement', Midlevel=.5, Scale=.01); m.l(x.outputs[0], dp.inputs['Height']); m.l(dp.outputs[0], next(q for q in m.t.nodes if q.type == 'OUTPUT_MATERIAL').inputs['Displacement']); m.m.displacement_method = 'BOTH'
     ra = m.n('ShaderNodeValToRGB'); ra.color_ramp.elements[0].color = (.62, .42, .36, 1); ra.color_ramp.elements[0].position = .32; ra.color_ramp.elements[1].position = .62; m.l(tache, ra.inputs[0])
     mx = m.n('ShaderNodeMix', data_type='RGBA', blend_type='MULTIPLY'); mx.inputs[0].default_value = .30; m.l(hs.outputs[0], mx.inputs[6]); m.l(ra.outputs[0], mx.inputs[7]); m.l(mx.outputs[2], m.b.inputs['Base Color'])
     m.bosse((maille, .5, .0007), (pore, .55, .0016)); rr = m.n('ShaderNodeMapRange'); rr.inputs[3].default_value = .36; rr.inputs[4].default_value = .60; m.l(pore, rr.inputs[0]); m.l(rr.outputs[0], m.b.inputs['Roughness']); m.muscles(); o.data.materials.append(m.m)
@@ -206,7 +255,7 @@ CIB = C0 + cR * cx + cU * cy; OEIL = CIB + dr * dist
 
 def rendre(i):
     f = L['f'][i]; bpy.ops.wm.read_factory_settings(use_empty=True); S = bpy.context.scene; pose = Pose(f); V = lambda p: Vector(bl(np.array([p]))[0])
-    habille(pose); materiel(f['o'])
+    habille(pose, f); materiel(f['o'])
     bas = -.0235 if any(q['c'] == [.35, .36, .38] for q in f['o']) else 0.; sol = bpy.data.meshes.new('sol'); sol.from_pydata([(-6, -6, bas), (6, -6, bas), (6, 6, bas), (-6, 6, bas)], [], [[0, 1, 2, 3]]); sol.materials.append(Mat('sol', Base_Color=(.4, .4, .4, 1), Roughness=.9).m); lien(bpy.data.objects.new('sol', sol)).is_shadow_catcher = True
     cam = bpy.data.cameras.new('c'); cam.sensor_fit = 'VERTICAL'; cam.angle = 2 * FOV; o = lien(bpy.data.objects.new('c', cam)); o.location = V(OEIL); o.rotation_euler = (V(CIB) - V(OEIL)).to_track_quat('-Z', 'Y').to_euler(); S.camera = o
     vue = V([dr[0], 0, dr[2]]).normalized(); cote = Vector((-vue.y, vue.x, 0)); z = Vector((0, 0, 1)); cible = V(C0); ech = max(1., float(np.ptp(pts, 0).max()) / 1.75)

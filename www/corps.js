@@ -40,7 +40,8 @@ const Corps=(()=>{
       o['a'+s]={q,pole:unit(pole)}}
     for(const[s,k,K,e,z]of[['r','f','F','fe',1],['l','g','G','ge',-1]]){let q,pole;const L=LIMB['j'+s],R0=T.W[0],hip=add(T.P[0],ap(R0,sub(H0[ix['thigh_'+s]],H0[0])));
       if(f[K]){const[fl,ab,kn]=f[K],R=mm(R0,mm(rot([0,0,1],fl),rot([1,0,0],-ab*z))),up=ap(R,[0,-1,0]),pl=ap(R,[1,0,0]);q=add(hip,add(mul(up,L.l1),mul(add(mul(up,Math.cos(kn*D)),mul(pl,-Math.sin(kn*D))),L.l2)));pole=pl}
-      else{q=f[k];pole=f[e]||ap(R0,[1,0,.12*z])}
+      else{q=f[k];pole=f[e];// debout, le genou plie vers l'avant même quand le bassin bascule ; à l'horizontale, il suit le bassin
+        if(!pole){const v=doux(clamp((unit(sub(hip,q))[1]-.55)/.3,0,1)),l=ap(R0,[0,0,1]),av=unit(cross([0,1,0],l));pole=mix(ap(R0,[1,0,.12*z]),add(av,mul(l,.06*z)),v)}}
       o['j'+s]={q,pole:unit(pole),rel:!!f[K]||f.o==='side'}}
     return o}
   const SHZ=H0[ix.upperarm_r][2];
@@ -87,7 +88,7 @@ const Corps=(()=>{
       put('foot_'+s,ft);put('ball_'+s,ball)}
     return T}
   // deux segments : direction de chacun et axe de la charnière
-  function two(a,q,pole,L){let v=sub(q,a),d=len(v);const m=(L.l1+L.l2)*.9995,s=.022;
+  function two(a,q,pole,L){let v=sub(q,a),d=len(v);const m=(L.l1+L.l2)*.9995,s=.010;
     // butée souple : le membre s'étend sans claquer
     if(d>m-s){const e=m-s*Math.exp(-(d-m+s)/s);v=mul(v,e/d);d=e}const u=unit(v),p=orth(pole,u),x=(L.l1**2-L.l2**2+d*d)/(2*d),y=Math.sqrt(Math.max(0,L.l1**2-x*x)),k=add(mul(u,x),mul(p,y)),n=unit(cross(u,p));return{d1:unit(k),d2:unit(sub(v,k)),n}}
 
