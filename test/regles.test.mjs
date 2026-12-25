@@ -1,6 +1,7 @@
 // Règles qui peuvent faire perdre des données ou donner un mauvais conseil. Lancer : npm test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { app, PROFIL } from './app.mjs';
 
 const pret = (h, o) => { const a = app(h, o); a.x(PROFIL); return a; };
@@ -135,4 +136,17 @@ test('cétogène : refusé aux mineurs, aux points de santé et aux poids trop b
   const a = cycle(); assert.equal(a.x('Ceto.refus()'), ''); const r = f => { a.x(`Store.set(s => { ${f} })`); return a.x('Ceto.refus()'); };
   assert.ok(r('s.p.age = 16')); assert.equal(r('s.p.age = 30'), ''); assert.ok(r('s.medic = 1')); assert.ok(r("s.medic = 0; s.bilan = { sante: ['enceinte'] }")); assert.ok(r('s.bilan = null; s.p.taille = 215'));
   a.x('Store.set(s => { s.p.taille = 175; })'); const n = d => a.x(`rx('rope', '${d}').sets`); assert.equal(n('2027-02-01'), n('2027-02-02') + 2); assert.equal(n('2027-02-08') , a.x("EXO.rope.rounds"));
+});
+
+test('démonstrations réalistes : chaque mouvement a ses images, complètes et avec ses muscles', () => {
+  const a = pret(), D = new URL('../www/rendus/', import.meta.url);
+  for (const n of a.json("Object.keys(P3).filter(n => n !== 'corps' && !n.endsWith('!')).flatMap(n => P3[n].alt ? [n, n + '~'] : [n])")) {
+    const o = JSON.parse(readFileSync(new URL(n.replace('~', '_m') + '.js', D), 'utf8').replace(/^[^,]+,/, '').replace(/\);\s*$/, '')), p = n.replace('~', '');
+    assert.equal(o.t[0], 0, n); assert.ok(o.t.every((t, i) => !i || t > o.t[i - 1]), n); if (!o.c) assert.equal(o.t.at(-1), a.x(`(P3['${p}'].K || [0, 1]).length - 1`), n);
+    for (const k of a.json(`[P3['${p}'], ...Object.values(P3['${p}'].par || {})].flatMap(q => [...(q.m || []), ...(q.s || [])])`)) assert.ok(o.k.includes(n === p ? k : k.replace(/\.[rl]$/, c => c === '.r' ? '.l' : '.r')), `${n} ${k}`);
+  }
+});
+
+test('le premier du mois s’écrit « 1er »', () => {
+  const a = pret(), f = d => a.x(`fr('${d}', { day: 'numeric', month: 'long' })`); assert.equal(f('2027-01-01'), '1er janvier'); assert.equal(f('2027-01-11'), '11 janvier'); assert.equal(a.x("fr('2027-01-01', { month: 'long', year: 'numeric' })"), 'janvier 2027');
 });

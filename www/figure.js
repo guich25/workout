@@ -54,20 +54,21 @@ const FIG={
   // téléphone lent : la démonstration perd en finesse plutôt qu'en fluidité
   pace(dt){FIG._n=(FIG._n||0)+1;FIG._s=(FIG._s||0)+dt;if(FIG._n<40)return;if(FIG._s/FIG._n>.036&&FIG.q>.5)FIG.q*=.75;FIG._n=FIG._s=0},
   // réglages de rendu pour un instant du mouvement : e fatigue de la série, fx part de l'effort
-  live(name,q,{e=0,fx=1}={}){if(!FIG.d3||!Corps.has(name))return{spin:q.spin||0};const w=Corps.work(name,q.ph);w.fx*=q.fx*fx;return{spin:q.spin||0,tl:q.tl,w,vie:{s:q.s,br:q.br,e}}},
+  live(name,q,{e=0,fx=1}={}){if(!Rendu.ok&&!FIG.d3||!Corps.has(name))return{spin:q.spin||0};const w=Corps.work(name,q.ph);w.fx*=q.fx*fx;return{spin:q.spin||0,tl:q.tl,w,vie:{s:q.s,br:q.br,e}}},
   // muscles d'une phase, en toutes lettres
   mus:w=>{const t=Corps.names(w.m).join(', ');return t?t[0].toUpperCase()+t.slice(1):''},
   get d3(){return!!(Corps&&Corps.init())},
+  taille(el,q=1){const k=Math.min(2,devicePixelRatio||1)*q,w=Math.round(el.clientWidth*k),h=Math.round(el.clientHeight*k);if(!w||!h)return false;if(el.width!==w||el.height!==h){el.width=w;el.height=h}return true},
   draw(el,name,t,o={}){
     if(el.tagName!=='CANVAS'){el.innerHTML=FIG.svg(name,t,o.spin||0);return}
-    const k=Math.min(2,devicePixelRatio||1)*(o.one?1:FIG.q),w=Math.round(el.clientWidth*k),h=Math.round(el.clientHeight*k);if(!w||!h)return;
-    if(el.width!==w||el.height!==h){el.width=w;el.height=h}
+    if(!FIG.taille(el,o.one||Rendu.ok?1:FIG.q))return;
     const vue=el.dataset.vue||name,v=FIG.view[vue]||(vue===name?null:FIG.view[vue]={az:P3[vue].az??38});if(v&&v.to!=null){const g=((v.to-v.az+540)%360)-180;v.az+=g*.16;if(Math.abs(g)<.5){v.az=v.to;v.to=null}}
     // geste montré de l'autre côté : la caméra change de côté avec lui
-    el.dataset.inv=o.cote&&o.mir?1:'';Corps.paint(el,name,t,{...o,az:o.one?undefined:v&&v.az})},
+    el.dataset.inv=o.cote&&o.mir?1:'';const q={...o,az:o.one?undefined:v&&v.az};if(!o.one&&!(v&&v.to!=null)&&Rendu.peint(el,name,t,q))return;Corps.paint(el,name,t,q)},
   // images fixes : quelques-unes par image affichée, gardées en mémoire
   still:{},stills(){let n=0;for(const el of document.querySelectorAll('canvas.c3:not(.anim):not(.pf):not([data-ok])')){const b=el.getBoundingClientRect();if(!b.width||b.top>innerHeight+400||b.bottom<-400)continue;
       const key=el.dataset.pose+'|'+el.dataset.t+'|'+b.width+'|'+b.height,c=FIG.still[key];if(c){el.width=c.width;el.height=c.height;el.getContext('2d').drawImage(c,0,0);el.dataset.ok=1;continue}
+      const V=FIG.taille(el)&&Rendu.vignette(el,el.dataset.pose,el.dataset.t,{pad:.86});if(V){el.dataset.ok=1;continue}if(V===null)continue;
       if(n++>2)return;FIG.draw(el,el.dataset.pose,+el.dataset.t,{one:1,pad:.86});const m=document.createElement('canvas');m.width=el.width;m.height=el.height;if(m.width){m.getContext('2d').drawImage(el,0,0);FIG.still[key]=m;el.dataset.ok=1}}},
   turn(name,to){const p=P3[name],v=FIG.view[name]=FIG.view[name]||{az:p.az??38};v.to=to??p.az??38},
   ik(a,b,l1,l2,d){const x=b[0]-a[0],y=b[1]-a[1],D=Math.min(Math.hypot(x,y)||1,l1+l2-.01),h=Math.sqrt(Math.max(0,l1*l1-((l1*l1-l2*l2+D*D)/(2*D))**2)),k=(l1*l1-l2*l2+D*D)/(2*D)/(Math.hypot(x,y)||1),m=Math.hypot(x,y)||1;return[a[0]+x*k+d*h*y/m,a[1]+y*k-d*h*x/m]},
@@ -97,7 +98,7 @@ const FIG={
   },
   low:/pushup|plank|deadbug|catcow|child|climb|bridge|superman|side|bicycle|legraise|twist|floorp|bear|tap/,
   boxOf:n=>FIG.low.test(n)?'22 62 160 98':/hipflex|lunge|bulg|pike|calf|inch|march/.test(n)?'20 6 160 152':'20 -34 160 192',
-  tag(name,t,cls=''){if(FIG.d3&&Corps.has(name))return `<canvas class="fig c3 ${cls}" data-pose="${name}" data-t="${t}" aria-hidden="true"></canvas>`;return `<svg class="fig ${cls}" viewBox="${FIG.boxOf(name)}" data-pose="${name}" aria-hidden="true">${FIG.svg(name,t)}</svg>`},
+  tag(name,t,cls=''){if((Rendu.ok||FIG.d3)&&Corps.has(name))return `<canvas class="fig c3 ${cls}" data-pose="${name}" data-t="${t}" aria-hidden="true"></canvas>`;return `<svg class="fig ${cls}" viewBox="${FIG.boxOf(name)}" data-pose="${name}" aria-hidden="true">${FIG.svg(name,t)}</svg>`},
 };
 POSE.closep=POSE.pushup;POSE.pullupS=POSE.pullup;
 // Sans 3D, un geste proche sert d'illustration.

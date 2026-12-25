@@ -51,7 +51,9 @@ L'APK `release` sort non signé. Pour qu'une mise à jour s'installe sans perdre
 | `www/erreurs.js` | L'erreur la plus fréquente de chaque exercice, en 3D |
 | `www/corps.js` | Squelette, cinématique inverse, muscles en surbrillance, rendu WebGL2 |
 | `www/corps-data.js` | Corps 3D généré par `scripts/corps.py` |
-| `www/figure.js` | Choix entre la 3D et un mannequin plat en SVG si WebGL2 manque |
+| `www/rendu.js` | Démonstrations réalistes : choix de l'image selon l'instant du mouvement, muscles en surbrillance |
+| `www/rendus/` | Images générées par `scripts/rendu`, un fichier par mouvement |
+| `www/figure.js` | Choix entre les images réalistes, la 3D et un mannequin plat en SVG si WebGL2 manque |
 | `www/coach.js` | Récap de la semaine à coller dans une IA, contrôle et application de sa réponse |
 | `www/native.js` | Rappels Android, écran allumé, bouton retour |
 | `android/app/src/main/java/` | Rappels avec boutons, voix, fichier de sauvegarde, écran allumé |
@@ -123,6 +125,14 @@ Les répartitions, seuils et gestes d'échauffement sont des choix de l'applicat
 ## Corps 3D
 
 Le corps, la peau, les cheveux, les sourcils et les chaussures viennent de [MakeHuman](https://static.makehumancommunity.org/) (Data Collection AB, Joel Palmius, Jonas Hauquier), dont les données sont en CC0 1.0 (domaine public). Elles sont lues dans les paquets `anny` (PyPI) et `ara3d-data` (npm). `scripts/corps.py` règle la morphologie, accentue le relief des muscles, taille le short, cuit les textures de peau et de relief et calcule les ombres. Le visage ne reproduit celui de personne. `node scripts/traversees.cjs` mesure les membres qui se traversent ou passent sous le sol, pour chaque exercice.
+
+## Démonstrations réalistes
+
+Les images sont calculées à l'avance avec [Blender](https://www.blender.org) (moteur Cycles) à partir du même corps et des mêmes poses que la 3D. `scripts/rendu/poses.cjs` demande les poses et le cadrage au moteur de l'application, `rendu.py` calcule chaque image et la part visible de chaque muscle, `monte.py` les assemble en AVIF animé et transparent. Le téléphone affiche l'image qui correspond à l'instant du mouvement : le rythme et les muscles suivent donc la séance.
+
+Un changement dans `scripts/rendu/` relance le calcul sur GitHub Actions (`rendus.yml`, 20 machines). Le résultat arrive dans la release brouillon `rendus-<branche>`, à placer dans `www/rendus/`. Après un changement de pose dans `www/poses.js`, il faut aussi relancer ce calcul.
+
+L'angle est fixe. Tourner le mannequin, changer d'angle ou comparer avec l'erreur fréquente passe par la 3D, comme un appareil sans `ImageDecoder`.
 
 ## Limites connues
 

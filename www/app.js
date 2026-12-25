@@ -7,7 +7,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const hm=m=>{m=((m%1440)+1440)%1440;return`${pad(Math.floor(m/60))}:${pad(m%60)}`};
 const toMin=v=>{const[a,b]=v.split(':');return+a*60+ +b};
 const kg=v=>v==null?'–':num(v.toFixed(1));
-const FMT={},fr=(d,o)=>{const k=JSON.stringify(o);return(FMT[k]=FMT[k]||new Intl.DateTimeFormat('fr-FR',o)).format(dt(d))};
+const FMT={},fr=(d,o)=>{const k=JSON.stringify(o);return(FMT[k]=FMT[k]||new Intl.DateTimeFormat('fr-FR',o)).format(dt(d)).replace(/(^| )1 (?=\p{L})/u,'$11er ')};
 const cap=s=>s[0].toUpperCase()+s.slice(1);
 const de=m=>(n=>(/^[aeiouhéâ]/.test(n)?'d’':'de ')+n)(fr(m+'-01',{month:'long'}));
 const nowM=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};

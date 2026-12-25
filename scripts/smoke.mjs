@@ -79,6 +79,7 @@ check('premier retour demande confirmation', /Touche encore/.test(un), un); shot
 adb('shell', 'input', 'keyevent', '4'); await sleep(1200); const deux = await etat();
 check('second retour ferme la séance', JSON.parse(deux).ouvert === false, deux);
 check('démonstration 3D', await js('FIG.d3'));
+check('démonstration réaliste', await until('images', () => js("Rendu.charge('rdl'), Rendu.pret('rdl')"), 20).catch(() => false), await js('String(Rendu.ok)'));
 await js(`document.querySelector('#nav [data-t=plan]').click()`); await sleep(500); await js(`document.querySelector('.lib').scrollIntoView()`); await sleep(6000); shot('7-banque');
 await js(`document.querySelector('.lib [data-x=goblet]').click()`); await sleep(3500); shot('8-exercice');
 await js(`Player.open(ymd(), 'essai', 'burpee')`); await sleep(11000); shot('9-burpees'); console.log('finesse 3D', await js('FIG.q')); await js('Player.back()'); await sleep(300); await js('Player.back()');
