@@ -69,7 +69,8 @@ check('alarmes Android', alarms > 20);
 check('erreur de rappel', !(await js('Native.err || ""')), await js('Native.err || "aucune"'));
 await js(`document.querySelector('[data-t=moi]').click()`); await sleep(800); await js(`document.querySelector('#nt-b').closest('section').scrollIntoView()`); await sleep(800); shot('3-rappels');
 check('aucune fenêtre au premier plan', devant());
-await js(`Player.open(ymd(), 'essai', 'pushup')`); await sleep(11000); shot('4-seance');
+await js(`Player.open(ymd(), 'essai', 'pushup')`); // Pendant la préparation, retour ferme sans confirmation : attendre la première série, même sur un émulateur lent.
+await until('première série', () => js('Player.active.i > 0'), 60); await sleep(1500); shot('4-seance');
 check('écran gardé allumé', /KEEP_SCREEN_ON/.test(adb('shell', 'dumpsys', 'window', 'windows')));
 const etat = () => js(`JSON.stringify({ ouvert: Player.shown, message: document.getElementById('toast').textContent, etape: document.getElementById('player').className })`);
 console.log('avant retour', await etat());
