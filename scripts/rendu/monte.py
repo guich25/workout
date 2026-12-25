@@ -5,6 +5,7 @@ Un fichier par mouvement (images et muscles en AVIF anim√©, transparent), charg√
 import base64, io, json, pathlib, sys
 import numpy as np
 from PIL import Image
+from flux import flux
 
 HD, SRC, OUT = map(pathlib.Path, sys.argv[1:4]); OUT.mkdir(parents=True, exist_ok=True); L = json.loads((HD / 'poses.json').read_text())['liste']
 VIG = json.loads((HD / 'vignettes.json').read_text()); b64 = lambda b: base64.b64encode(b).decode(); vig = {}; tot = 0
@@ -13,7 +14,7 @@ for n, l in L.items():
     f = [SRC / f'{n}-{i:03d}.png' for i in range(len(l['f']))]
     if not all(p.exists() for p in f): print('INCOMPLET', n, [i for i, p in enumerate(f) if not p.exists()]); continue
     im = [Image.open(p).convert('RGBA') for p in f]; m = [np.load(p.with_suffix('.npz'))['m'] for p in f]; w, h = im[0].size
-    o = {'w': w, 'h': h, 't': [round(t, 4) for t in l['t']], 'c': l['corde'], 'k': [q['k'] for q in l['mus']], 'i': avif(im, 60), 'm': avif([Image.fromarray(np.concatenate(list(q))) for q in m], 45)}
+    o = {'w': w, 'h': h, 't': [round(t, 4) for t in l['t']], 'c': l['corde'], 'f': '' if l['corde'] else flux(im), 'k': [q['k'] for q in l['mus']], 'i': avif(im, 60), 'm': avif([Image.fromarray(np.concatenate(list(q))) for q in m], 45)}
     if len(im) == 1: raise SystemExit(f'{n} : une seule image')
     s = f'Rendu.recu({json.dumps(n)},{json.dumps(o, separators=(",", ":"))});\n'; (OUT / f'{n.replace("~", "_m")}.js').write_text(s); tot += len(s)
     for t in VIG.get(n, []):

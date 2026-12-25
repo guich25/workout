@@ -51,7 +51,7 @@ L'APK `release` sort non signé. Pour qu'une mise à jour s'installe sans perdre
 | `www/erreurs.js` | L'erreur la plus fréquente de chaque exercice, en 3D |
 | `www/corps.js` | Squelette, cinématique inverse, muscles en surbrillance, rendu WebGL2 |
 | `www/corps-data.js` | Corps 3D généré par `scripts/corps.py` |
-| `www/rendu.js` | Démonstrations réalistes : choix de l'image selon l'instant du mouvement, muscles en surbrillance |
+| `www/rendu.js` | Démonstrations réalistes : image de l'instant, points déplacés entre deux images, muscles en surbrillance |
 | `www/rendus/` | Images générées par `scripts/rendu`, un fichier par mouvement |
 | `www/figure.js` | Choix entre les images réalistes, la 3D et un mannequin plat en SVG si WebGL2 manque |
 | `www/coach.js` | Récap de la semaine à coller dans une IA, contrôle et application de sa réponse |

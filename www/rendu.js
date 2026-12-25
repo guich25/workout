@@ -6,12 +6,26 @@ const Rendu=(()=>{
   const octets=b=>Uint8Array.from(atob(b),c=>c.charCodeAt(0));
   async function images(b,f){const d=new ImageDecoder({data:octets(b),type:'image/avif'});try{await d.tracks.ready;await d.completed;const n=d.tracks.selectedTrack.frameCount;for(let i=0;i<n;i++){const{image}=await d.decode({frameIndex:i});try{await f(image,i)}finally{image.close()}}}finally{d.close()}}
   function charge(n){if(seq[n])return;const s=seq[n]={},e=document.createElement('script');e.src=`rendus/${n.replace('~','_m')}.js`;e.onerror=()=>{s.ko=1;e.remove()};e.onload=()=>{e.remove();if(!s.i)s.ko=1};document.head.append(e)}
-  async function recu(n,o){const s=seq[n]||(seq[n]={});Object.assign(s,o,{i:[],m:[]});
-    try{const mw=o.w>>2,mh=(o.h>>2)*o.k.length,toile=(w,h)=>new OffscreenCanvas(w,h).getContext('2d',{willReadFrequently:true}),x=toile(mw,mh||1),h1=o.h>>2,y=toile(mw,h1),A=[];
-      await Promise.all([images(o.i,async(v,i)=>{if(mh){y.clearRect(0,0,mw,h1);y.drawImage(v,0,0,mw,h1);const p=y.getImageData(0,0,mw,h1).data;A[i]=Uint8Array.from({length:mw*h1},(_,j)=>p[j*4+3])}s.i[i]=await createImageBitmap(v)}),o.k.length?images(o.m,(v,i)=>{x.drawImage(v,0,0,mw,mh);const p=x.getImageData(0,0,mw,mh).data,g=new Uint8Array(mw*mh);for(let j=0;j<g.length;j++)g[j]=p[j*4]<10?0:p[j*4];s.m[i]=g}):0]);
+  async function recu(n,o){const s=seq[n]||(seq[n]={});Object.assign(s,o,{i:[],m:[],f:null});
+    try{if(o.f)s.d=new Uint8Array(await new Response(new Blob([octets(o.f)]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());const mw=o.w>>2,mh=(o.h>>2)*o.k.length,toile=(w,h)=>new OffscreenCanvas(w,h).getContext('2d',{willReadFrequently:true}),x=toile(mw,mh||1),h1=o.h>>2,y=toile(mw,h1),A=[];
+      await Promise.all([images(o.i,async(v,i)=>{if(mh){y.clearRect(0,0,mw,h1);y.drawImage(v,0,0,mw,h1);const p=y.getImageData(0,0,mw,h1).data;A[i]=Uint8Array.from({length:mw*h1},(_,j)=>p[j*4+3])}s.i[i]=await createImageBitmap(v,{premultiplyAlpha:'premultiply'})}),o.k.length?images(o.m,(v,i)=>{x.drawImage(v,0,0,mw,mh);const p=x.getImageData(0,0,mw,mh).data,g=new Uint8Array(mw*mh);for(let j=0;j<g.length;j++)g[j]=p[j*4]<10?0:p[j*4];s.m[i]=g}):0]);
       // le rouge s'arrête un point avant le bord du corps, sinon il déborde sur le fond une fois agrandi
       s.m.forEach((g,i)=>{const a=A[i],plein=j=>a[j]>235;for(let j=0;j<a.length;j++)if(!(plein(j)&&plein(j-1)&&plein(j+1)&&plein(j-mw)&&plein(j+mw)))for(let q=j;q<g.length;q+=a.length)g[q]=0});
       s.pret=1}catch(e){console.warn('Rendu',n,e.message||e);s.i.forEach(b=>b&&b.close());seq[n]={ko:1}}}
+  // entre deux images, chaque point avance le long de son déplacement (champ « f », scripts/rendu/flux.py) : pas d'image fantôme quand le geste est lent
+  let gl,lieu,vue=[];
+  function prepare(){const c=document.createElement('canvas'),g=c.getContext('webgl',{alpha:true,premultipliedAlpha:true,antialias:false,depth:false});if(!g)return false;
+    const pr=g.createProgram(),sh=(t,x)=>{const q=g.createShader(t);g.shaderSource(q,x);g.compileShader(q);g.attachShader(pr,q)};
+    sh(g.VERTEX_SHADER,'attribute vec2 q;varying vec2 p;void main(){p=vec2(q.x*.5+.5,.5-q.y*.5);gl_Position=vec4(q,0.,1.);}');
+    sh(g.FRAGMENT_SHADER,'precision highp float;varying vec2 p;uniform sampler2D a,b,f;uniform float r;uniform vec2 t;void main(){vec2 d=(texture2D(f,p).ra*255.-128.)/4./t;gl_FragColor=mix(texture2D(a,p-r*d),texture2D(b,p+(1.-r)*d),smoothstep(.3,.7,r));}');
+    g.bindAttribLocation(pr,0,'q');g.linkProgram(pr);if(!g.getProgramParameter(pr,g.LINK_STATUS))return false;g.useProgram(pr);g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),g.STATIC_DRAW);g.enableVertexAttribArray(0);g.vertexAttribPointer(0,2,g.FLOAT,false,0,0);
+    g.pixelStorei(g.UNPACK_ALIGNMENT,1);['a','b','f'].forEach((n,i)=>{g.activeTexture(g.TEXTURE0+i);g.bindTexture(g.TEXTURE_2D,g.createTexture());for(const[k,v]of[[g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE],[g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE],[g.TEXTURE_MIN_FILTER,g.LINEAR],[g.TEXTURE_MAG_FILTER,g.LINEAR]])g.texParameteri(g.TEXTURE_2D,k,v);g.uniform1i(g.getUniformLocation(pr,n),i)});
+    lieu={r:g.getUniformLocation(pr,'r'),t:g.getUniformLocation(pr,'t')};vue=[];return g}
+  function entre(s,a,b,r){if(gl===undefined||gl&&gl.isContextLost())gl=prepare();if(!gl||!s.d)return null;const c=gl.canvas,fw=s.w>>3,fh=s.h>>3,n=fw*fh;
+    if(c.width!==s.w||c.height!==s.h){c.width=s.w;c.height=s.h}gl.viewport(0,0,s.w,s.h);
+    [s.i[a],s.i[b]].forEach((im,i)=>{if(vue[i]===im)return;vue[i]=im;gl.activeTexture(gl.TEXTURE0+i);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,im)});
+    if(vue[2]!==s||vue[3]!==a){vue[2]=s;vue[3]=a;const o=a*n*2,u=new Uint8Array(n*2);for(let i=0;i<n;i++){u[i*2]=s.d[o+i];u[i*2+1]=s.d[o+n+i]}gl.activeTexture(gl.TEXTURE2);gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE_ALPHA,fw,fh,0,gl.LUMINANCE_ALPHA,gl.UNSIGNED_BYTE,u)}
+    gl.uniform1f(lieu.r,r);gl.uniform2f(lieu.t,s.w,s.h);gl.drawArrays(gl.TRIANGLES,0,3);return c}
   // les deux derniers mouvements montrés restent en mémoire
   const touche=n=>{if(ordre[0]===n)return;ordre=[n,...ordre.filter(x=>x!==n)];while(ordre.length>GARDE)fini(ordre.pop())};
   const base=(el,n,az)=>n in P3&&(az==null||Math.abs(((az-(P3[n].az??38)+540)%360)-180)<.6);
@@ -26,15 +40,16 @@ const Rendu=(()=>{
     if(!s.i||!s.i[0]){attente(el,n,o);return true}const w=el.width,h=el.height,N=s.t.length;let f;
     if(s.c)f=(((o.spin!=null&&(o.spin||!t)?o.spin-.5:Math.asin(Math.min(1,t))/Math.PI)%1+1)%1)*N;
     else{const u=t*(p.pas||1);let a=0,b=N-1;while(b-a>1){const m=a+b>>1;if(s.t[m]<=u)a=m;else b=m}f=a+Math.max(0,Math.min(1,(u-s.t[a])/(s.t[b]-s.t[a]||1)))}
+    if(s.c)f=Math.round(f);   // la corde va trop vite pour être suivie d'une image à l'autre
     let a=Math.floor(f)%N,r=f-Math.floor(f),b=s.c?(a+1)%N:Math.min(N-1,a+1);if(!s.i[a]||!s.i[b]){a=b=s.i.length-1;r=0;if(!s.i[a])return true}
     const x=el.getContext('2d'),[X,Y,W,H]=place(x,s,w,h,o);x.save();x.clearRect(0,0,w,h);x.imageSmoothingQuality='high';if(o.mir&&!alt){x.translate(w,0);x.scale(-1,1)}
-    x.drawImage(s.i[a],X,Y,W,H);if(r>.04){x.globalAlpha=r;x.drawImage(s.i[b],X,Y,W,H);x.globalAlpha=1}
+    const im=r>.02&&r<.98&&entre(s,a,b,r);if(im)x.drawImage(im,X,Y,W,H);else{x.drawImage(s.i[r<.98?a:b],X,Y,W,H)}if(!im&&r>.04&&r<.98){x.globalAlpha=r;x.drawImage(s.i[b],X,Y,W,H);x.globalAlpha=1}
     // muscles : chaque zone monte et redescend en douceur avec la phase du mouvement
     const k=s.k,v=o.w||Corps.work(n),g=el._mus&&el._mus.n===nom?el._mus:el._mus={n:nom,v:k.map(()=>0)},cote=q=>alt?q.replace(/\.[rl]$/,c=>c==='.r'?'.l':'.r'):q,but=k.map(()=>0);
     for(const[l,z]of[[v.m,1],[v.s,.42]])for(const q of l){const i=k.indexOf(cote(q));if(i>=0)but[i]=Math.max(but[i],z*v.fx)}
-    g.v=g.v.map((z,i)=>z+(but[i]-z)*.22);const m=s.m[a],mw=s.w>>2,mh=s.h>>2;
+    g.v=g.v.map((z,i)=>z+(but[i]-z)*.22);const m=s.m[a],m2=s.m[b],mw=s.w>>2,mh=s.h>>2;
     if(m&&g.v.some(z=>z>.01)){if(!tmp){tmp=document.createElement('canvas');tc=tmp.getContext('2d')}if(tmp.width!==mw||tmp.height!==mh){tmp.width=mw;tmp.height=mh}
-      const I=tc.createImageData(mw,mh),d=I.data,n1=mw*mh;for(let i=0;i<n1;i++){let q=0;for(let j=0;j<k.length;j++){const z=m[j*n1+i]*g.v[j];if(z>q)q=z}const e=i*4;d[e]=255;d[e+1]=66;d[e+2]=20;d[e+3]=q}
+      const I=tc.createImageData(mw,mh),d=I.data,n1=mw*mh;const fw=s.w>>3,fh=s.h>>3,D=s.d,F=a*fw*fh*2;for(let i=0;i<n1;i++){let q=0,i1=i,i2=i;if(D&&r){const px=i%mw,py=i/mw|0,e=F+Math.min(fh-1,py>>1)*fw+Math.min(fw-1,px>>1),u=(D[e]-128)/16,v=(D[e+fw*fh]-128)/16,l=(X,Y)=>Math.max(0,Math.min(mh-1,Math.round(Y)))*mw+Math.max(0,Math.min(mw-1,Math.round(X)));if(u||v){i1=l(px-r*u,py-r*v);i2=l(px+(1-r)*u,py+(1-r)*v)}}for(let j=0;j<k.length;j++){const z=(m[j*n1+i1]*(1-r)+(m2?m2[j*n1+i2]:0)*r)*g.v[j];if(z>q)q=z}const e=i*4;d[e]=255;d[e+1]=66;d[e+2]=20;d[e+3]=q}
       tc.putImageData(I,0,0);x.globalCompositeOperation='color';x.globalAlpha=.8;x.drawImage(tmp,X,Y,W,H);x.globalCompositeOperation='overlay';x.globalAlpha=.55;x.drawImage(tmp,X,Y,W,H)}
     x.restore();return true}
   // vignette : l'image fixe d'un exercice, dessinée dès qu'elle est décodée

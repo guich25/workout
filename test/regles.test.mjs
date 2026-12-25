@@ -1,4 +1,5 @@
 // Règles qui peuvent faire perdre des données ou donner un mauvais conseil. Lancer : npm test
+import { inflateSync } from 'node:zlib';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -142,7 +143,7 @@ test('démonstrations réalistes : chaque mouvement a ses images, complètes et 
   const a = pret(), D = new URL('../www/rendus/', import.meta.url);
   for (const n of a.json("Object.keys(P3).filter(n => n !== 'corps' && !n.endsWith('!')).flatMap(n => P3[n].alt ? [n, n + '~'] : [n])")) {
     const o = JSON.parse(readFileSync(new URL(n.replace('~', '_m') + '.js', D), 'utf8').replace(/^[^,]+,/, '').replace(/\);\s*$/, '')), p = n.replace('~', '');
-    assert.equal(o.t[0], 0, n); assert.ok(o.t.every((t, i) => !i || t > o.t[i - 1]), n); if (!o.c) assert.equal(o.t.at(-1), a.x(`(P3['${p}'].K || [0, 1]).length - 1`), n);
+    assert.equal(o.t[0], 0, n); assert.ok(o.t.every((t, i) => !i || t > o.t[i - 1]), n); if (!o.c) assert.equal(inflateSync(Buffer.from(o.f, 'base64')).length, (o.t.length - 1) * 2 * (o.w >> 3) * (o.h >> 3), n); if (!o.c) assert.equal(o.t.at(-1), a.x(`(P3['${p}'].K || [0, 1]).length - 1`), n);
     for (const k of a.json(`[P3['${p}'], ...Object.values(P3['${p}'].par || {})].flatMap(q => [...(q.m || []), ...(q.s || [])])`)) assert.ok(o.k.includes(n === p ? k : k.replace(/\.[rl]$/, c => c === '.r' ? '.l' : '.r')), `${n} ${k}`);
   }
 });
