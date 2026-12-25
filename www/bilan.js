@@ -58,7 +58,7 @@ const prec=()=>{lire();B.e--;vue()};
 function lire(){const v=id=>el(id)?el(id).value.trim():'',n=(id,a,b)=>App.val(v(id),a,b);
   if(el('age')){B.p={sexe:v('sexe'),age:n('age',14,100),taille:n('taille',120,230),poids:n('poids',30,300),cible:n('cible',30,300)};B.tour=n('tour',40,200);if(B.p.sexe!=='f')B.sante=B.sante.filter(k=>k!=='enceinte');
     if(!B.p.age||!B.p.taille||!B.p.poids)return'Il me faut ton âge, ta taille et ton poids.';if(v('cible')&&B.p.cible==null)return'Le poids visé n’est pas valable.';if(v('tour')&&B.tour==null)return'Le tour de taille doit être entre 40 et 200 cm.';
-    const min=Math.ceil(18.5*(B.p.taille/100)**2);if(B.p.cible&&B.p.cible<min)return`Ce poids visé te mettrait en maigreur. Choisis ${min} kg ou plus.`}
+    const min=poidsMin(B.p.taille);if(B.p.cible&&B.p.cible<min)return`Ce poids visé te mettrait en maigreur. Choisis ${min} kg ou plus.`}
   if(el('kg')){B.eq.kg=n('kg',1,60);if(!B.eq.kg)return'Entre un poids entre 1 et 60 kg.'}
   if(el('start')){const h={start:v('start')&&toMin(v('start')),lunch:v('lunch')&&toMin(v('lunch')),end:v('end')&&toMin(v('end'))};JOURS.forEach((_,i)=>{B.types[i]=v('j'+i)});
     if(Object.values(h).includes('')||h.start+120>h.lunch||h.lunch+180>h.end)return'Garde au moins 2 h avant le déjeuner et 3 h après.';B.h=h}

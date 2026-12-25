@@ -7,8 +7,11 @@ const refKg=()=>{const a=S().poids;return a.length?a[a.length-1].v:S().p.poids};
 // Au-delà d'un IMC de 27, les protéines se calculent sur le poids de cet IMC, pour ne pas grimper avec la masse grasse. Seuil choisi par l'application.
 const protT=()=>{const{poids:k,taille:h}=S().p;return k?Math.round(Math.min(k,h?27*(h/100)**2:k)*S().t.prot/5)*5:null};
 const bmr=()=>{const{sexe,age,taille}=S().p,k=refKg();return k&&age&&taille?10*k+6.25*taille-5*age+(sexe==='f'?-161:5):null};
-const kcalT=()=>{const b=bmr();return b?Math.round((b*S().t.act-S().t.deficit)/10)*10:null};
-const kgWeek=()=>S().t.deficit*7/7700;
+// Le déficit ne fait jamais passer la cible sous la dépense au repos. Limite choisie par l'application.
+const deficit=()=>{const b=bmr(),{deficit:v,act}=S().t;return b?Math.max(0,Math.min(v,Math.floor(b*(act-1)/10)*10)):v};
+const kcalT=()=>{const b=bmr();return b?Math.round((b*S().t.act-deficit())/10)*10:null};
+// Poids sous lequel l'IMC passe en maigreur (18,5).
+const poidsMin=t=>Math.ceil(18.5*(t/100)**2);
 
 const prog=x=>S().prog[x]||{lvl:EXO[x].lvl0||0,reps:EXO[x].start||0,slow:0};
 const EXTRA=['goblet','pushup','pullup','row','dips'];
@@ -112,7 +115,10 @@ function undo(d,id){const x=Store.day(d).done[id];Store.edit(d,D=>{delete D.done
 function weekSets(d){const m=mondayOf(d),o={};for(const k in MUS)o[k]={p:0,f:0};
   for(let i=0;i<7;i++)for(const s of plan(addD(m,i)))if(s.type==='work'&&EXO[s.x].mus){const k=EXO[s.x].mus;if(!s.pre&&!s.skip&&!s.rpt)o[k].p+=s.done?s.done.sets.length:s.r.sets;if(s.done)o[k].f+=s.done.sets.length}
   return o}
-const allWork=()=>Object.keys(Store.days).sort().flatMap(d=>Object.entries(Store.days[d].done||{}).filter(([,v])=>v.x).map(([id,v])=>({d,id,...v})));
+let faitsV=-1,faits=[];
+// Gardé jusqu'au prochain enregistrement : les écrans le demandent des dizaines de fois.
+const allWork=()=>{if(faitsV!==Store.v){faitsV=Store.v;faits=tousFaits()}return faits};
+const tousFaits=()=>Object.keys(Store.days).sort().flatMap(d=>Object.entries(Store.days[d].done||{}).filter(([,v])=>v.x).map(([id,v])=>({d,id,...v})));
 function streak(){let d=ymd(),n=0;const good=x=>Object.values(Store.day(x).done||{}).some(v=>v.x);if(!good(d))d=addD(d,-1);while(good(d)){n++;d=addD(d,-1)}return n}
 function trend(){const a=S().poids.filter(v=>dt(v.d)>=dt(addD(ymd(),-28)));if(a.length<5||(dt(a[a.length-1].d)-dt(a[0].d))<12*864e5)return null;
   const X=a.map(v=>dt(v.d)/864e5),mx=X.reduce((p,c)=>p+c)/a.length,my=a.reduce((p,c)=>p+c.v,0)/a.length;

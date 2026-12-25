@@ -1,8 +1,6 @@
 /* ---------- Santé Connect ---------- */
 // Échange avec les autres applications du téléphone, à partir d'Android 14. Les réglages restent sur ce téléphone.
-const Sante={cle:'workout-sante',c:null,file:null,
-  get etat(){if(!this.c){try{this.c=JSON.parse(localStorage.getItem(this.cle))}catch(e){}this.c={on:false,possible:false,accords:[],vus:{},ecrits:{},...this.c}}return this.c},
-  garder(o){this.c={...this.etat,...o};try{localStorage.setItem(this.cle,JSON.stringify(this.c))}catch(e){}},
+const Sante={__proto__:reglage('workout-sante',{on:false,possible:false,accords:[],vus:{},ecrits:{}}),file:null,
   peut(p){return this.etat.on&&this.etat.accords.includes(p)},
   async activer(){const e=await Native.SanteP.demander();if(!e.accords.length){this.garder({...e,on:false});return false}
     this.garder({...e,on:true,depuis:this.etat.depuis||ymd(),echec:false});await this.lire();await this.ecrire();return true},

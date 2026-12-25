@@ -2,15 +2,13 @@
 
 /* ---------- Agenda ---------- */
 // Seules les heures occupées sont lues. Elles restent sur ce téléphone : ni sauvegarde, ni récap, ni synchronisation.
-const Agenda={cle:'workout-agenda',c:null,
-  get etat(){if(!this.c){try{this.c=JSON.parse(localStorage.getItem(this.cle))}catch(e){}this.c=this.c||{on:false,l:[]}}return this.c},
-  garder(o){this.c={...this.etat,...o};try{localStorage.setItem(this.cle,JSON.stringify(this.c))}catch(e){}},
+const Agenda={__proto__:reglage('workout-agenda',{on:false,l:[]}),
   async activer(){if(!(await Native.AgendaP.demander()).accord)return false;this.garder({on:true});await this.lire();return true},
   arreter(){this.garder({on:false,l:[],echec:false})},
   async lire(){if(!Native.AgendaP||!this.etat.on)return;const debut=new Date().setHours(0,0,0,0);
     try{this.garder({l:(await Native.AgendaP.lire({debut,fin:debut+8*864e5})).occupe,lu:Date.now(),echec:false})}catch(e){this.garder({l:[],echec:true})}},
   // Créneaux occupés d'un jour, en minutes : l'agenda du téléphone et les réunions saisies, réunis quand ils se touchent.
-  jour(d){const z=+dt(d).setHours(0,0,0,0),out=[],l=(S().reu||[]).filter(r=>r.d?r.d===d:r.j.includes(wd(d))).map(r=>[r.a,r.b]);if(this.etat.on)for(const e of this.etat.l)l.push([Math.max(0,(e.a-z)/6e4),Math.min(1440,(e.b-z)/6e4)]);
+  jour(d){const z=+dt(d).setHours(0,0,0,0),fin=+dt(addD(d,1)).setHours(0,0,0,0),min=t=>t<=z?0:t>=fin?1440:(h=>h.getHours()*60+h.getMinutes())(new Date(t)),out=[],l=(S().reu||[]).filter(r=>r.d?r.d===d:r.j.includes(wd(d))).map(r=>[r.a,r.b]);if(this.etat.on)for(const e of this.etat.l)l.push([min(e.a),min(e.b)]);
     for(const[a,b]of l.sort((x,y)=>x[0]-y[0])){if(b<=a)continue;const p=out[out.length-1];if(p&&a<=p[1]+4)p[1]=Math.max(p[1],b);else out.push([a,b])}
     return out},
   // Premier moment libre à partir de t pour une action de n minutes.

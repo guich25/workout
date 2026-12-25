@@ -46,9 +46,7 @@ const Activite={
 
 /* ---------- Pas ---------- */
 // Comptés par Android sur le téléphone. Dix jours au plus sont gardés par le système : l'application les recopie à chaque ouverture.
-const Pas={cle:'workout-pas',c:null,
-  get etat(){if(!this.c){try{this.c=JSON.parse(localStorage.getItem(this.cle))}catch(e){}this.c=this.c||{on:false}}return this.c},
-  garder(o){this.c={...this.etat,...o};try{localStorage.setItem(this.cle,JSON.stringify(this.c))}catch(e){}},
+const Pas={__proto__:reglage('workout-pas',{on:false}),
   but:()=>S().t.pas||8000,
   async activer(){try{await Native.PasP.activer()}catch(e){return e&&e.code||'ECHEC'}this.garder({on:true,depuis:this.etat.depuis||ymd(),echec:false});await this.lire();return''},
   arreter(){if(Native.PasP)Native.PasP.arreter().catch(()=>{});this.garder({on:false,depuis:null})},

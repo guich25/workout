@@ -1,0 +1,108 @@
+// Règles qui peuvent faire perdre des données ou donner un mauvais conseil. Lancer : npm test
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { app, PROFIL } from './app.mjs';
+
+const pret = (h, o) => { const a = app(h, o); a.x(PROFIL); return a; };
+
+test('tous les écrans se dessinent', () => {
+  const a = pret(); a.x('Store.set(s => { s.tour = [{ d: ymd(), v: 88 }]; })');
+  for (const t of ['jour', 'plan', 'nutri', 'prog', 'moi']) { a.c.location.hash = '#' + t; a.x('App.boot()'); }
+});
+
+test('progression : trop dur allège, facile avance, le niveau change au plafond', () => {
+  const a = pret(), p = (feel, reps, lvl = 1) => a.json(`nextProg('pushup', [${reps}, ${reps}], '${feel}', { lvl: ${lvl}, reps: ${reps}, slow: 0 })`), hi = a.x('EXO.pushup.hi');
+  assert.equal(p('good', 10).reps, 11); assert.equal(p('easy', 10).reps, 12); assert.equal(p('hard', 10).reps, 9);
+  assert.equal(p('good', hi, 0).lvl, 1);
+});
+
+test('décocher rend la progression d’avant', () => {
+  const a = pret(); const av = a.json("prog('pushup')");
+  a.x("saveWork(ymd(), 'b1', 'pushup', [20, 20], 'easy', 60)"); assert.notDeepEqual(a.json("prog('pushup')"), av);
+  a.x("undo(ymd(), 'b1')"); assert.deepEqual(a.json("prog('pushup')"), av);
+});
+
+test('réunion : aucun bloc dedans, et chacun garde son créneau', () => {
+  const a = pret(); a.x('Store.set(s => { s.reu = [{ d: addD(ymd(), 1), a: 600, b: 780 }]; })');
+  const W = a.json("plan(addD(ymd(), 1)).filter(s => s.type === 'work').map(s => [s.time, s.time + duree(s)])");
+  assert.equal(W.length, 5);
+  for (const [x, y] of W) assert.ok(y <= 600 || x >= 780, `${x}-${y}`);
+  for (let i = 1; i < W.length; i++) assert.ok(W[i][0] >= W[i - 1][1]);
+});
+
+test('agenda : l’heure reste juste le jour du changement d’heure', () => {
+  const a = pret('2027-03-26T09:00:00');
+  a.x("Agenda.garder({ on: true, l: [{ a: +new Date('2027-03-28T10:00'), b: +new Date('2027-03-28T11:00') }, { a: +new Date('2027-03-27T23:00'), b: +new Date('2027-03-28T01:00') }] })");
+  assert.deepEqual(a.json("Agenda.jour('2027-03-28')"), [[0, 60], [600, 660]]);
+});
+
+test('bloc en retard : replacé aujourd’hui, puis reporté', () => {
+  const a = pret('2026-12-28T08:00:00'); a.avancer('2026-12-28T11:00:00'); a.x('App.render()');
+  const b0 = a.json("plan(ymd()).find(s => s.id === 'b0')"); assert.equal(b0.cause, 'tard'); assert.ok(b0.time > 660);
+  a.avancer('2026-12-28T22:30:00'); a.x('App.render()');
+  assert.ok(a.x("Object.keys(Store.day(ymd()).rpt || {}).length") > 0);
+});
+
+// Compte simulé : `docs` est ce qu'il contient, `recu()` livre une lecture, `coupe()` une panne.
+const compte = docs => { const z = { docs, claude: { use: async n => n === 'user' ? { id: async () => 'u1' } : { collection: () => ({ doc: k => ({ set: async v => { docs[k] = JSON.parse(JSON.stringify(v)); } }), onSnapshot: (ok, non) => { z.coupe = non; z.recu = () => ok({ metadata: { fromCache: false }, docs: Object.entries(docs).map(([id, v]) => ({ id, data: () => v })) }); } }) } } }; return z; };
+
+test('compte : une connexion en panne n’efface pas ce qui y est plus récent', async () => {
+  const ancien = pret(); const memoire = { 'workout.v1': JSON.stringify({ ...JSON.parse(ancien.disque['workout.v1']), synced: true }) };
+  const etat = JSON.parse(memoire['workout.v1']).state, h = +new Date('2026-12-28T12:00:00');
+  const z = compte({ state: { ...etat, u: h, poids: [...etat.poids, { d: '2026-12-29', v: 74 }] }, 'd-2026-12-28': { u: h, done: { b0: { at: h, x: 'rope', sets: [30], lvl: 0 } }, eau: [{ v: 500, at: 1 }] } });
+  const a = app('2026-12-28T15:00:00', { memoire, claude: z.claude }); await new Promise(r => setImmediate(r));
+  z.coupe(); a.x('App.render()'); a.x("Store.edit('2026-12-28', D => { D.done.crea = { at: 1 }; })"); z.recu(); await a.x('Store.pump()');
+  assert.deepEqual(Object.keys(z.docs['d-2026-12-28'].done).sort(), ['b0', 'crea']);
+  assert.equal(z.docs['d-2026-12-28'].eau.length, 1); assert.equal(z.docs.state.poids.length, 2);
+});
+
+test('sauvegarde : aller-retour identique, fichier abîmé refusé, balises retirées', () => {
+  const a = pret(); a.x("saveWork(ymd(), 'b1', 'pushup', [10, 9], 'good', 60)"); const t = a.x('Sauve.texte()');
+  const b = app(); b.c.t = t; b.x('Sauve.restaurer(Sauve.lire(t))');
+  assert.deepEqual(b.json("Store.day('2026-12-28').done"), a.json("Store.day('2026-12-28').done")); assert.equal(b.x('S().poids[0].v'), 75);
+  for (const x of ['', '{', '[]', '{"state":{}}']) { b.c.t = x; assert.equal(b.x('Sauve.lire(t)'), null); }
+  b.c.t = t.replace('"cible":70', '"cible":"<img onerror=1>"'); assert.ok(!b.x('JSON.stringify(Sauve.lire(t))').includes('<'));
+});
+
+test('stockage : copie illisible mise de côté, mémoire pleine signalée', () => {
+  const a = app(undefined, { memoire: { 'workout.v1': '{"state":{"po' } }); a.x(PROFIL);
+  assert.equal(a.disque['workout.v1.illisible'], '{"state":{"po');
+  a.c.plein = true; a.x('Store.set(() => {})'); assert.equal(a.x('Store.plein'), true);
+  a.c.plein = false; a.x('Store.set(() => {})'); assert.equal(a.x('Store.plein'), false);
+});
+
+test('calories : jamais sous la dépense au repos, aucun régime conseillé sans déficit', () => {
+  const a = pret(); a.x("Store.set(s => { s.p = { sexe: 'f', age: 70, taille: 150, poids: 45, cible: 44 }; s.poids = [{ d: ymd(), v: 45 }]; s.t.act = 1.2; s.t.deficit = 500; })");
+  assert.ok(a.x('kcalT()') >= a.x('bmr()') - 5);
+  a.x('Store.set(s => { s.t.deficit = 0; })'); assert.equal(a.x('deficit()'), 0);
+});
+
+test('réponse d’une IA : le programme prévu passe, le reste est refusé', () => {
+  const a = pret(), lire = o => { a.c.t = typeof o === 'string' ? o : JSON.stringify(o); return a.json("Coach.read(t, '2027-01-04')"); }, base = () => a.json("Coach.base('2027-01-04')");
+  assert.ok(!lire(base()).err); assert.ok(lire('bonjour').err);
+  let o = base(); o.jours.lundi = ['pushup', 'inconnu']; assert.ok(lire(o).err);
+  o = base(); o.exercices.pushup.repetitions = 500; assert.ok(lire(o).err);
+  o = base(); o.jours.lundi = ['constructor']; assert.ok(lire(o).err);
+});
+
+test('bilan de départ : aucun profil sans programme ni exercice impossible', () => {
+  const a = pret();
+  for (const kb of [0, 1]) for (const bar of [0, 1]) for (const calme of [0, 1]) for (const zone of ['', 'dos', 'genou', 'epaule', 'poignet']) for (const nb of [2, 5]) {
+    a.x(`Store.set(s => { s.eq = { kb: !!${kb}, bar: !!${bar}, dipbars: false, armrest: false, rope: false, calme: !!${calme} }; s.fragile = '${zone}' ? ['${zone}'] : []; s.parc = [{ d: s.start, k: 'equilibre', nb: ${nb} }]; })`);
+    for (let i = 0; i < 5; i++) {
+      const W = a.json(`plan(addD(mondayOf(ymd()), ${7 + i})).filter(s => s.type === 'work').map(s => ({ x: s.x, n: s.r.sets, ok: possible(s.x), g: !!gene(ymd(), s.x), b: EXO[s.x].bruit }))`);
+      assert.ok(W.length > 0 && W.length <= nb); for (const s of W) assert.ok(s.ok && !s.g && s.n > 0 && !(calme && s.b), JSON.stringify([kb, bar, calme, zone, nb, s]));
+    }
+  }
+});
+
+test('preuve du mois : la prévision notée ne bouge plus', () => {
+  const a = pret('2026-12-01T09:00:00'); a.x('App.render()'); const v = a.json("S().prevu['2026-12'].poids");
+  a.x("Store.set(s => { s.poids.push({ d: '2026-12-10', v: 70 }); })"); a.avancer('2026-12-11T09:00:00'); a.x('App.render()');
+  assert.deepEqual(a.json("S().prevu['2026-12'].poids"), v);
+});
+
+test('rappels : un numéro par action, tous à venir', () => {
+  const a = pret(), l = a.json('Native.build()'); assert.ok(l.length > 20);
+  assert.equal(new Set(l.map(n => n.id)).size, l.length); const t = +new Date('2026-12-28T09:00:00'); for (const n of l) assert.ok(n.at > t);
+});

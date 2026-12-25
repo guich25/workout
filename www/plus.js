@@ -56,7 +56,8 @@ const Sauve={etat:null,timer:0,
   nom:()=>`workout-${ymd()}.json`,
   // Une appli vide n'écrase jamais une bonne sauvegarde.
   utile:()=>Store.state.poids.length>1||Object.values(Store.days).some(d=>Object.keys(d.done||{}).length),
-  lire(t){let o;try{o=JSON.parse(t)}catch(e){return null}const p=o&&o.state;return p&&p.p&&typeof p.p==='object'&&Array.isArray(p.poids)&&o.days&&typeof o.days==='object'?o:null},
+  // Aucun texte de l'application ne contient « < » : une balise venue d'un fichier est retirée.
+  lire(t){let o;try{o=JSON.parse(t,(k,v)=>typeof v==='string'?v.replace(/</g,''):v)}catch(e){return null}const p=o&&o.state;return p&&p.p&&typeof p.p==='object'&&Array.isArray(p.poids)&&o.days&&typeof o.days==='object'?o:null},
   restaurer(o){const jour=/^\d{4}-\d\d-\d\d$/;
     for(const d of new Set([...Object.keys(Store.days),...Object.keys(o.days).filter(d=>jour.test(d))]))Store.edit(d,D=>{for(const k in D)delete D[k];Object.assign(D,o.days[d]||{});D.done=D.done||{}});
     Store.set(s=>{for(const k in s)delete s[k];Object.assign(s,newState(),o.state)})},

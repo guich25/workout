@@ -23,7 +23,7 @@ const Previ={
     const cur=avg7(),but=S().p.cible,b=bmr();if(!cur)return{manque:'Il me faut au moins une pesée.'};
     if(!b)return{manque:'Il me faut ton âge et ta taille pour estimer ta dépense.'};
     // Bas : règle de Hall (24 kcal par jour valent 1 kg à terme, la moitié en un an). Haut : 7 700 kcal par kg. Dépense connue à 5 % près.
-    const D=S().t.deficit,inc=b*S().t.act*.05,lent=-(D-inc)/24/2/52.18,vite=-(D+inc)*7/7700,avant={m:(lent+vite)/2,e:Math.abs(lent-vite)/3},mes=this.pente(),r=this.mele(avant,mes);
+    const D=deficit(),inc=b*S().t.act*.05,lent=-(D-inc)/24/2/52.18,vite=-(D+inc)*7/7700,avant={m:(lent+vite)/2,e:Math.abs(lent-vite)/3},mes=this.pente(),r=this.mele(avant,mes);
     const bas=r.m-1.5*r.e,haut=r.m+1.5*r.e,fin=this.fin(),sem=this.jours(fin)/7,stop=v=>but&&but<cur&&v<but?but:v;
     const quand=p=>but&&but<cur&&p<-.02?Math.ceil((cur-but)/-p*7):null;
     return{cur,but,fin,sem,rate:[bas,haut],v:[stop(cur+bas*sem),stop(cur+haut*sem)],date:[quand(bas),quand(haut)],mes,part:r.part||0,a:v=>({b:stop(cur+bas*v/7),h:stop(cur+haut*v/7)})}},

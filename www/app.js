@@ -7,7 +7,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const hm=m=>{m=((m%1440)+1440)%1440;return`${pad(Math.floor(m/60))}:${pad(m%60)}`};
 const toMin=v=>{const[a,b]=v.split(':');return+a*60+ +b};
 const kg=v=>v==null?'–':num(v.toFixed(1));
-const fr=(d,o)=>dt(d).toLocaleDateString('fr-FR',o);
+const FMT={},fr=(d,o)=>{const k=JSON.stringify(o);return(FMT[k]=FMT[k]||new Intl.DateTimeFormat('fr-FR',o)).format(dt(d))};
 const cap=s=>s[0].toUpperCase()+s.slice(1);
 const de=m=>(n=>(/^[aeiouhéâ]/.test(n)?'d’':'de ')+n)(fr(m+'-01',{month:'long'}));
 const nowM=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
@@ -185,7 +185,7 @@ function vNutri(){
   return `<header class="head"><h1>Nutrition du jour</h1><p>${g?`${g} g de protéines, ${num(t.eau/1000)} L d’eau, ${num(t.crea)} g de créatine`:'Complète ton profil pour calculer tes cibles'}</p></header><div class="wrap two"><div>
   <section class="card water"><h2>Hydratation</h2><div class="fig2"><b>${num(T.eau/1000)} L</b><span>sur ${num(t.eau/1000)} L de boissons</span></div><div class="cups" aria-hidden="true">${Array.from({length:nb},(_,i)=>`<i class="${T.eau>=(i+1)*250?'on':''}"></i>`).join('')}</div><div class="act"><button class="go" data-a="eau" data-v="500">+ 500 ml</button><button class="gh" data-a="eau" data-v="250">+ 250 ml</button>${(D.eau||[]).length?`<button class="gh" data-a="eauundo">Retirer le dernier</button>`:''}</div></section>
   <section class="card"><h2>Créatine</h2><div class="line"><span><b>${num(t.crea)} g de monohydrate</b><small>${T.crea?'Prise aujourd’hui':'Pas encore prise'}. ${creaDays()} sur les 7 derniers jours.</small></span><button class="chk big" data-a="chk" data-id="crea" data-d="${today}" aria-pressed="${T.crea}" aria-label="Créatine prise">${ico('check')}</button></div><p class="hint">L’heure importe peu, la régularité compte. La balance peut monter un peu au début : regarde aussi ton tour de taille.</p></section>
-  <section class="card"><h2>Calories</h2>${k?`<div class="fig2"><b>${k.toLocaleString('fr-FR')} kcal</b><span>cible estimée par jour</span></div><p class="hint">Dépense au repos estimée à ${Math.round(bmr()).toLocaleString('fr-FR')} kcal, multipliée par ${num(t.act)}, moins ${t.deficit} kcal. C’est une estimation : ta courbe de poids sur 2 à 3 semaines dira si elle est juste.</p>${T.kcal?`<p>${T.kcal.toLocaleString('fr-FR')} kcal notées aujourd’hui, uniquement pour les aliments où tu as saisi une valeur.</p>`:''}`:'<p>Il me manque ta taille, ton poids ou ton âge.</p>'}</section></div>
+  <section class="card"><h2>Calories</h2>${k?`<div class="fig2"><b>${k.toLocaleString('fr-FR')} kcal</b><span>cible estimée par jour</span></div><p class="hint">Dépense au repos estimée à ${Math.round(bmr()).toLocaleString('fr-FR')} kcal, multipliée par ${num(t.act)}, moins ${deficit()} kcal${deficit()<t.deficit?', pour ne pas descendre sous ta dépense au repos':''}. C’est une estimation : ta courbe de poids sur 2 à 3 semaines dira si elle est juste.</p>${T.kcal?`<p>${T.kcal.toLocaleString('fr-FR')} kcal notées aujourd’hui, uniquement pour les aliments où tu as saisi une valeur.</p>`:''}`:'<p>Il me manque ta taille, ton poids ou ton âge.</p>'}</section></div>
   <div>${Ecrans.recCard()}<section class="card"><h2>Protéines</h2><div class="fig2"><b>${T.prot} g</b><span>${g?(T.prot>=g?'cible atteinte':`encore ${g-T.prot} g à répartir`):''}</span></div><div class="bar thick"><i style="width:${g?Math.min(100,T.prot/g*100):0}%"></i></div>
   <ol class="tl">${meals.map(s=>row(s,today)).join('')}</ol>
   <h3>Ajouter un aliment</h3><div class="foods">${(S().fav||[]).map((f,i)=>`<button class="fav" data-a="fav" data-i="${i}"><b>${ico('star')}${esc(f.n)}</b><small>${num(f.g)} g${f.k?`, ${num(f.k)} kcal`:''}</small></button>`).join('')}${FOODS.map((f,i)=>`<button data-a="food" data-i="${i}"><b>${f[0]}</b><small>environ ${f[1]} g</small></button>`).join('')}${Native.on?`<button data-a="code"><b>${ico('code')}Code-barres</b><small>scanner un produit</small></button>`:''}<button data-a="foodx"><b>Autre aliment</b><small>saisir les valeurs</small></button></div>
@@ -202,7 +202,7 @@ function vProg(){
   return `<header class="head"><h1>Progrès</h1><p>${s0==null?'Ajoute ta première pesée':cur!==s0?`${cur<s0?'−':'+'}${kg(Math.abs(cur-s0))} kg depuis le début, en moyenne sur 7 jours`:'Ton point de départ est posé'}</p></header><div class="wrap two"><div>
   ${Preuve.carte()}
   <section class="card"><h2>Poids</h2><div class="trio"><div><b>${kg(cur)}</b><span>kg, moyenne 7 jours</span></div><div><b>${kg(st.p.cible)}</b><span>kg, objectif</span></div><div><b>${bmi?num(bmi.toFixed(1)):'–'}</b><span>IMC</span></div></div>
-  <div id="chart" class="chart"></div><p class="hint" id="tipw">Points : pesées. Zone claire : fourchette prévue si tu gardes un déficit de ${st.t.deficit} kcal par jour.</p>
+  <div id="chart" class="chart"></div><p class="hint" id="tipw">Points : pesées. Zone claire : fourchette prévue si tu gardes un déficit de ${deficit()} kcal par jour.</p>
   <form id="fkg" class="inl"><label for="ikg">Pesée du jour, en kg</label><input id="ikg" inputmode="decimal" autocomplete="off" placeholder="${a.length?kg(a[a.length-1].v):'en kg'}"><button class="go">Enregistrer</button></form>
   ${a.length>1?`<details><summary>Toutes les pesées</summary><ul class="log">${a.slice().reverse().map(v=>`<li><span>${fr(v.d,{day:'numeric',month:'long'})}</span><b>${kg(v.v)} kg</b><button class="ib" data-a="kgdel" data-d="${v.d}" aria-label="Supprimer la pesée du ${v.d}">${ico('x')}</button></li>`).join('')}</ul></details>`:''}</section>
   ${prevCard()}
@@ -214,6 +214,7 @@ function vProg(){
   <section class="card"><h2>Records</h2>${rec.length?`<ul class="log">${rec.map(([x,b,t])=>`<li><span>${EXO[x].n}</span><b>${b}${EXO[x].kind==='hold'?' s':''}</b><small>${t.toLocaleString('fr-FR')} au total</small></li>`).join('')}</ul>`:'<p class="hint">Ta meilleure série de chaque exercice s’affichera ici après ton premier bloc.</p>'}</section></div></div>`}
 function advice(t,cur){if(t==null)return'Pèse-toi au moins 5 fois sur 2 semaines. Avant cela, les variations d’eau cachent la tendance et tout conseil serait du hasard.';
   const p=-t/cur*100;if(t<-.7||p>1)return`Tu perds ${num(Math.abs(t).toFixed(2))} kg par semaine. C’est rapide : remonte de 100 à 200 kcal par jour pour protéger le muscle.`;
+  if(!deficit())return`Ton poids ${Math.abs(t)<=.1?'est stable':t>0?`monte de ${num(t.toFixed(2))} kg par semaine`:`baisse de ${num((-t).toFixed(2))} kg par semaine`}. Ton programme ne prévoit aucun déficit : ${t<-.1?'mange un peu plus si tu ne cherches pas à maigrir.':'garde les mêmes portions.'}`;
   if(t<-.1)return`Tu perds ${num(Math.abs(t).toFixed(2))} kg par semaine. Garde les mêmes portions.`;
   return`Ton poids est stable (${t>0?'+':'−'}${num(Math.abs(t).toFixed(2))} kg par semaine). Si ton tour de taille ne baisse pas non plus, retire environ 100 kcal par jour.`}
 // Muscles à ménager, d'après les séances notées.
@@ -226,11 +227,11 @@ const defiFait=()=>{const f=S().defi;return f&&Defi.record(f.k)>=f.but};
 function defiNote(){const f=S().defi;if(!f||!defiFait())return'';return`<button class="note" data-a="defi" data-k="${f.k}"><b>Défi réussi : ${f.but} ${DEFIS[f.k].u}</b><span>Touche pour choisir le palier suivant.</span></button>`}
 function defiCard(){const f=S().defi,n=Defi.niveau();return`<section class="card"><h2>Défis et niveaux</h2><div class="fig2"><b>Niveau ${n}</b><span>un niveau par palier atteint</span></div>
   ${Object.entries(DEFIS).map(([k,q])=>{const r=Defi.record(k),c=q.p.find(v=>r<v),on=f&&f.k===k&&!defiFait();return`<button class="dfi" data-a="defi" data-k="${k}"><span>${q.n}</span><b>${on?`Défi : ${f.but}`:c?`${r} / ${c}`:`${r}, tout atteint`}</b><span class="pal" aria-label="${Defi.paliers(k)} paliers sur ${q.p.length}">${q.p.map(v=>`<i class="${r>=v?'on':''}"></i>`).join('')}</span></button>`}).join('')}</section>`}
-function defiSheet(k,vise){const q=DEFIS[k],r=Defi.record(k),m=Defi.max(k),f=S().defi,on=f&&f.k===k&&r<f.but,x=k==='corde'?'rope':k,reste=q.p.filter(v=>v>r),but=vise||(on?f.but:reste[0]),dl=but&&m?Defi.delai(k,but):null,u=k==='plank'||k==='corde'?' s':'';
+function defiSheet(k,vise){const q=DEFIS[k],r=Defi.record(k),m=Previ.tests(k).pop(),f=S().defi,on=f&&f.k===k&&r<f.but,x=k==='corde'?'rope':k,reste=q.p.filter(v=>v>r),but=vise||(on?f.but:reste[0]),dl=but&&m?Defi.delai(k,but):null,u=k==='plank'||k==='corde'?' s':'';
   const parSem=Array.from({length:7},(_,i)=>blocs(addD(mondayOf(today),i))).filter(l=>l.includes(x)).length;
-  open(`<h2>${q.n}</h2><p>${r?`Ton record : <b>${r}${u}</b>.`:'Aucun record pour l’instant.'}${m?` Dernier test : ${m.v}${u}, le ${fr(m.d,{day:'numeric',month:'long'})}.`:''}</p>
+  open(`<h2>${q.n}</h2><p>${r?`Ton record : <b>${r}${u}</b>.`:'Aucun record pour l’instant.'}${m?` Dernier test : ${m[k]}${u}, le ${fr(m.d,{day:'numeric',month:'long'})}.`:''}</p>
   ${!m?`<p>Il me faut un test de ton maximum pour construire le plan.</p><div class="act"><button class="go" data-a="cal">Faire le test</button></div>`:!but?'<p>Tous les paliers sont atteints. Bravo.</p>':`<label class="fd rowf"><span>Objectif</span><select id="dbut" data-k="${k}">${reste.map(v=>`<option value="${v}" ${v===but?'selected':''}>${v} ${q.u}</option>`).join('')}</select></label>
-  <h3>Le plan</h3><p>Trois séances en boucle, à la place des séries habituelles :</p><ul class="log">${Defi.SEANCES.map(([s,p])=>`<li><span>${s} séries</span><b>${u?Math.max(10,Math.round(m.v*p/5)*5)+' s':Math.max(1,Math.round(m.v*p))}</b><small>${Math.round(p*100)} % du maximum</small></li>`).join('')}</ul>
+  <h3>Le plan</h3><p>Trois séances en boucle, à la place des séries habituelles :</p><ul class="log">${Defi.SEANCES.map(([s,p])=>`<li><span>${s} séries</span><b>${u?Math.max(10,Math.round(m[k]*p/5)*5)+' s':Math.max(1,Math.round(m[k]*p))}</b><small>${Math.round(p*100)} % du maximum</small></li>`).join('')}</ul>
   <p>Ton programme contient ${parSem} séance${parSem>1?'s':''} de ${EXO[x].n.toLowerCase()} par semaine. Refais le test toutes les 2 semaines, le plan se recale.</p>
   <p>${dl&&dl[0]!=null?`Prévision pour ${but} ${q.u} : au plus tôt dans ${dl[0]} semaine${dl[0]>1?'s':''}, ${dl[1]!=null&&dl[1]<=52?`au plus tard dans ${dl[1]}`:'sans date haute fiable'}.`:'Je n’ai pas assez de données pour prévoir une date. Un second test, 2 semaines après le premier, le permettra.'}</p>
   <p class="hint">Les pourcentages et les paliers sont mon choix, pas ceux d’une étude.</p><div class="act"><button class="go" data-a="defiok" data-k="${k}">${on?'Changer l’objectif':'Relever le défi'}</button>${on?'<button class="gh" data-a="defistop">Arrêter</button>':''}<button class="gh" data-a="cal">Refaire le test</button></div>`}`)}
@@ -393,7 +394,7 @@ const ACT={
     try{Sauve.etat=await Native.Fichier.choisir({nom:Sauve.nom(),texte:Sauve.texte()});render();toast('Sauvegarde enregistrée.')}catch(e){if(e&&e.code!=='ANNULE')toast('L’écriture a échoué. Essaie un autre emplacement.')}},
   export:async()=>{const j=Sauve.texte();try{await navigator.clipboard.writeText(j);toast('Sauvegarde copiée. Colle-la dans une note.')}catch(e){open(`<h2>Sauvegarde</h2><p>Copie ce texte et garde-le dans une note.</p><textarea id="bk" readonly rows="8">${esc(j)}</textarea>`)}},
   import:()=>open(`<h2>Restaurer une sauvegarde</h2><p>Elle remplacera toutes les données actuelles de cet appareil.</p><label class="fd"><span>Fichier de sauvegarde</span><input type="file" id="fsv" accept=".json,application/json,text/plain"></label><form id="fimp"><label class="fd"><span>Ou colle le texte copié</span><textarea id="imp" rows="4"></textarea></label><div class="act"><button class="gh">Lire ce texte</button></div></form>`),
-  restok:()=>{const avant=JSON.parse(Sauve.texte());Sauve.restaurer(aRest);aRest=null;shut();render();toast('Sauvegarde restaurée.',()=>Sauve.restaurer(avant))},
+  restok:()=>{const avant=JSON.parse(Sauve.texte());try{Sauve.restaurer(aRest);essayer()}catch(e){Sauve.restaurer(avant);shut();render();toast('Cette sauvegarde est abîmée ou vient d’une version plus récente. Rien n’a changé.');return}aRest=null;shut();render();toast('Sauvegarde restaurée.',()=>Sauve.restaurer(avant))},
   ai:()=>{prop=null;aiSheet()},
   ailoop:b=>{keepNote();loop=+b.dataset.i;aiSheet()},
   aicopy:async()=>{keepNote();const t=aiText();try{await navigator.clipboard.writeText(t);toast('Récap copié. Colle-le dans ton IA.')}catch(e){document.getElementById('aiprev').open=true;document.getElementById('aitxt').textContent=t;toast('Copie refusée. Sélectionne le texte affiché.')}},
@@ -446,7 +447,7 @@ document.addEventListener('change',e=>{const t=e.target;if(Ecrans.change(t))retu
   if(t.id==='sswap'&&t.value){const{id,d}=t.dataset;Store.edit(d,D=>{(D.swap=D.swap||{})[id]=t.value});render();slotSheet(d,id);return}
   const k=t.dataset.set;if(!k)return;const lim={'p-age':[14,100],'p-taille':[120,230],'p-poids':[30,300],'p-cible':[30,300],'t-prot':[.8,2.2],'t-eau':[1000,4000],'t-crea':[0,5],'t-deficit':[0,500],'t-pas':[1000,40000],'t-act':[1.2,2]};
   const[a,b]=k.split('-');let bad='';
-  if(lim[k]){const n=val(t.value,...lim[k]);if(n==null)bad=`Valeur attendue entre ${num(lim[k][0])} et ${num(lim[k][1])}.`;else Store.set(s=>{s[a][b]=n})}
+  if(lim[k]){const n=val(t.value,...lim[k]);if(n==null)bad=`Valeur attendue entre ${num(lim[k][0])} et ${num(lim[k][1])}.`;else if(k==='p-cible'&&S().p.taille&&n<poidsMin(S().p.taille))bad=`Ce poids visé te mettrait en maigreur. Choisis ${poidsMin(S().p.taille)} kg ou plus.`;else Store.set(s=>{s[a][b]=n})}
   else if(k==='p-sexe')Store.set(s=>{s.p.sexe=t.value});
   else if(a==='h'){const m=t.value&&toMin(t.value),h={...S().h,[b]:m};if(!t.value||h.start+120>h.lunch||h.lunch+180>h.end)bad='Garde au moins 2 h avant le déjeuner et 3 h après.';else Store.set(s=>{s.h[b]=m})}
   else if(k==='start'){if(t.value)Store.set(s=>{s.start=t.value;s.startAt=Math.min(s.startAt,+dt(t.value).setHours(0,0,0,0))})}
@@ -459,10 +460,8 @@ function notif(act,x){
   if(x.raccourci){if(!Player.shown){shut2();render();Ecrans.raccourci(act)}return}
   if(x.mois){if(!Player.active){shut2();tab='prog';render();Ecrans.ACT.mois({dataset:{m:x.mois}})}return}
   if(x.recap){if(!Player.active){shut2();tab='plan';render();loop=1;aiSheet()}return}
-  if(!x.d||Player.active)return;today=ymd();tab='jour';const ids=(x.ids||[x.id]).filter(i=>plan(x.d).some(s=>s.id===i&&!s.done));
+  if(!x.d||Player.active)return;today=ymd();tab='jour';
   if(x.id==='pause'){render();ACT.pause();return}
-  if(act==='later'){Store.edit(x.d,D=>{D.shift=D.shift||{};for(const i of ids)D.shift[i]=Math.min(1435,nowM()+30)});render();toast('Reporté de 30 minutes.');return}
-  if(act==='done'){for(const i of ids){const s=plan(x.d).find(z=>z.id===i);if(i!=='kg')Store.edit(x.d,D=>{D.done[i]=s.type==='food'?{at:Date.now(),g:s.g}:{at:Date.now()}})}render();toast('C’est coché.');if(ids.includes('kg'))slotSheet(x.d,'kg');return}
   shut2();render();const s=plan(x.d).find(z=>z.id===x.id);if(!s)return;if(act==='go'&&s.type==='work'&&!s.done)Player.open(x.d,s.id,s.x);else slotSheet(x.d,x.id)}
 // Action faite sans ouvrir l'application, depuis une notification : même effet que dans l'écran, à l'heure où elle a été faite.
 function geste(act,x,quand){if(!x.d||!/^\d{4}-\d\d-\d\d$/.test(x.d))return;const t=new Date(quand),m=t.getHours()*60+t.getMinutes();
@@ -475,8 +474,11 @@ function geste(act,x,quand){if(!x.d||!/^\d{4}-\d\d-\d\d$/.test(x.d))return;const
 const modeChanged=()=>{if(!sheet.open&&!Player.active&&!typing())render()};
 
 /* ---------- Rendu ---------- */
+const VUES={jour:vJour,plan:vPlan,nutri:vNutri,prog:vProg,moi:vMoi};
+// Dessine tous les écrans sans les afficher : une donnée illisible lève une erreur ici, pas au prochain démarrage.
+const essayer=()=>{for(const k in VUES)VUES[k]()};
 function render(){today=ymd();if(!Player.active)Orga.passe();
-  view.innerHTML={jour:vJour,plan:vPlan,nutri:vNutri,prog:vProg,moi:vMoi}[tab]();view.dataset.tab=tab;
+  view.innerHTML=VUES[tab]();view.dataset.tab=tab;
   $('#nav').innerHTML=TABS.map(([k,l])=>`<button data-a="tab" data-t="${k}" ${k===tab?'aria-current="page"':''}>${ico(k)}<span>${l}</span></button>`).join('');
   if(tab==='prog'){chart();carte();photos()}sig=mk()}
 const mk=()=>ymd()+plan(ymd()).map(s=>state(s,ymd())).join()+(pick(plan(ymd()))||{}).id+Math.floor(nowM());
@@ -489,10 +491,12 @@ const anim=n=>{requestAnimationFrame(anim);if(document.hidden)return;FIG.stills(
     if(!r.ph&&r.e.kind==='reps')r.ph=r.e.ph;const q=Player.sample(r,s,{boucle:1}),o=FIG.live(p,q);FIG.draw(el,p,q.t,{...o,...cap?{pad:.8,up:.055}:{},mir:!!m.alt&&q.rep%2===1});
     if(cap){const n=q.ph+'|';if(cap.dataset.p!==n&&(q.ph||cap.dataset.p==null)){cap.dataset.p=n;cap.innerHTML=q.ph+(o.w?`<small>${FIG.mus(o.w)}</small>`:'')}}})};
 new ResizeObserver(()=>{if(tab==='prog')chart()}).observe(view);
+const alerter=()=>{const m=Store.alerte||Store.plein&&'La mémoire de cet appareil est pleine : tes dernières saisies ne sont pas gardées. Fais une sauvegarde depuis Profil.';if(m)toast(m);Store.alerte=''};
+setInterval(alerter,3e4);
 Store.onChange=k=>{if(k==='data'&&!sheet.open&&!Player.active&&!typing())render();else if(tab==='moi'&&!typing())render()};
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(TABS.some(t=>t[0]===h)&&h!==tab){tab=h;render()}});
 function boot(d){Store.load();const h=location.hash.slice(1);tab=TABS.some(t=>t[0]===(d&&d.tab||h))?(d&&d.tab||h):'jour';render();requestAnimationFrame(anim);
-  if(d&&d.player&&d.player.x)Player.open(d.player.d,d.player.id,d.player.x,d.player);else if(!ready())Bilan.open();Store.connect();Native.init().catch(e=>console.error(e))}
+  if(d&&d.player&&d.player.x)Player.open(d.player.d,d.player.id,d.player.x,d.player);else if(!ready())Bilan.open();alerter();Store.connect();Native.init().catch(e=>console.error(e))}
 const scroll=y=>{if(y==null)return sheet.open?sheet.scrollTop:0;sheet.scrollTop=y};
 return{ico,esc,boot,render,toast,back,notif,geste,modeChanged,open,shut:shut2,val,scroll,exo:x=>ACT.exo({dataset:{x}}),eau:()=>ACT.eau({dataset:{v:500}}),eclair:()=>ACT.eclair(),get tab(){return tab}}})();
 {const hot=window.claude&&claude.hot;hot?.snapshot?.(()=>({tab:App.tab,player:Player.active}));if(hot?.ready)hot.ready(App.boot);else App.boot(hot?.data)}

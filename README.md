@@ -57,6 +57,7 @@ L'APK `release` sort non signé. Pour qu'une mise à jour s'installe sans perdre
 | `android/app/src/main/java/` | Rappels avec boutons, voix, fichier de sauvegarde, écran allumé |
 | `www/store.js` | Stockage local, synchronisation privée sur claude.ai |
 | `www/app.js`, `www/app.css` | Écrans et styles |
+| `test/` | Règles vérifiées sans navigateur : `npm test` |
 | `www/vendor/` | Fichiers externes copiés par `npm run vendor` |
 
 ## Programme de la semaine avec une IA

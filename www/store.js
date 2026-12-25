@@ -6,6 +6,10 @@ const dt=s=>{const[a,b,c]=s.split('-');return new Date(+a,b-1,+c,12)};
 const addD=(s,n)=>{const d=dt(s);d.setDate(d.getDate()+n);return ymd(d)};
 const wd=s=>(dt(s).getDay()+6)%7;
 const clone=o=>JSON.parse(JSON.stringify(o));
+// Réglage propre à cet appareil : ni synchronisé, ni sauvegardé.
+const reglage=(cle,d)=>({c:null,
+  get etat(){if(!this.c){try{this.c=JSON.parse(localStorage.getItem(cle))}catch(e){}this.c={...d,...this.c}}return this.c},
+  garder(o){this.c={...this.etat,...o};try{localStorage.setItem(cle,JSON.stringify(this.c))}catch(e){}}});
 const newState=()=>({u:0,startAt:Date.now(),start:ymd(),
   p:{sexe:P0.sexe||'h',age:P0.age||null,taille:P0.taille||null,poids:P0.poids||null,cible:P0.cible||null},
   t:{prot:1.8,eau:2500,crea:5,deficit:300,act:1.5},
@@ -14,8 +18,9 @@ const newState=()=>({u:0,startAt:Date.now(),start:ymd(),
   poids:P0.poids?[{d:ymd(),v:P0.poids}]:[],tour:[]});
 const Store={
   state:newState(),days:{},mode:'local',synced:false,col:null,dirty:new Set(),busy:false,timer:0,onChange(){},
-  load(){try{const r=JSON.parse(localStorage.getItem(KEY));if(r&&r.state){this.state={...newState(),...r.state};this.days=r.days||{};this.synced=!!r.synced}else this.local()}catch(e){}Exos.poser()},
-  local(){this.v=(this.v||0)+1;Exos.poser();try{localStorage.setItem(KEY,JSON.stringify({state:this.state,days:this.days,synced:this.synced}))}catch(e){}},
+  // Copie illisible : elle est mise de côté, sinon le premier enregistrement l'effacerait.
+  load(){let t;try{t=localStorage.getItem(KEY);const r=JSON.parse(t);if(r&&r.state){this.state={...newState(),...r.state};this.days=r.days||{};this.synced=!!r.synced}else this.local()}catch(e){if(t){try{localStorage.setItem(KEY+'.illisible',t)}catch(e){}this.alerte='Les données de cet appareil sont illisibles. Restaure ta dernière sauvegarde depuis Profil.'}}Exos.poser()},
+  local(){this.v=(this.v||0)+1;Exos.poser();try{localStorage.setItem(KEY,JSON.stringify({state:this.state,days:this.days,synced:this.synced}));this.plein=false}catch(e){this.plein=true}},
   day(d){return this.days[d]||{u:0,done:{}}},
   edit(d,fn){const x=clone(this.day(d));x.done=x.done||{};fn(x);x.u=Date.now();this.days[d]=x;this.mark('d-'+d)},
   set(fn){const x=clone(this.state);fn(x);x.u=Date.now();this.state=x;this.mark('state')},
@@ -28,17 +33,17 @@ const Store={
       catch(e){this.dirty.add(k);this.mode='err';if(e&&(e.code==='unavailable'||e.code==='resource_exhausted')&&fails++<2){await new Promise(r=>setTimeout(r,2500+Math.random()*1500));continue}break}}
     this.busy=false;this.onChange('mode')},
   take(docs){
-    let ch=false;const seen=new Set();
+    let ch=false;const seen=new Set(),avant=k=>!this.synced||!this.ready&&this.dirty.has(k),neuf=(a=[],b=[])=>[...a,...b.filter(x=>!a.some(y=>JSON.stringify(y)===JSON.stringify(x)))];
     for(const s of docs){const r=s.data(),k=s.id;if(!r)continue;seen.add(k);
       if(k==='state'){
-        // Premier contact sur un appareil neuf : le compte fait foi, on garde les mesures saisies entre-temps.
-        if(!this.synced){const mine=this.state.u?this.state:null,m=clone(r);
+        // Premier contact, ou saisie faite avant d'avoir reçu le compte : il fait foi, on garde les mesures saisies entre-temps.
+        if(avant(k)){const mine=this.state.u?this.state:null,m=clone(r);
           if(mine){for(const f of['poids','tour'])for(const v of mine[f])if(!(m[f]||[]).some(z=>z.d===v.d))(m[f]=m[f]||[]).push(v);m.u=Date.now();this.dirty.add('state')}
           this.state={...newState(),...m};ch=true}
         else if(r.u>this.state.u){this.state={...newState(),...clone(r)};ch=true}
         else if(r.u<this.state.u)this.dirty.add('state')}
       else if(k.startsWith('d-')){const d=k.slice(2),l=this.days[d];
-        if(l&&!this.synced){this.days[d]={...clone(r),...l,done:{...r.done,...l.done},eau:[...(r.eau||[]),...(l.eau||[])],food:[...(r.food||[]),...(l.food||[])],u:Date.now()};this.dirty.add(k);ch=true}
+        if(l&&avant(k)){this.days[d]={...clone(r),...l,done:{...r.done,...l.done},eau:neuf(r.eau,l.eau),food:neuf(r.food,l.food),u:Date.now()};this.dirty.add(k);ch=true}
         else if(!l||r.u>l.u){this.days[d]=clone(r);ch=true}else if(r.u<l.u)this.dirty.add(k)}}
     if(!this.ready){if(!seen.has('state')&&this.state.u)this.dirty.add('state');for(const d in this.days)if(!seen.has('d-'+d))this.dirty.add('d-'+d)}
     this.ready=true;this.synced=true;this.mode='cloud';this.local();if(ch)Native.later();this.onChange(ch?'data':'mode');if(this.dirty.size)this.pump()},
@@ -46,6 +51,8 @@ const Store={
     if(!window.claude||!claude.use)return;
     try{const[db,user]=await Promise.all([claude.use('db'),claude.use('user')]);const id=db&&user?await user.id():null;if(!id){this.seul=true;return}
       this.col=db.collection('data/users/'+id);
-      this.col.onSnapshot(s=>{if(!s.metadata.fromCache)this.take(s.docs)},()=>{this.mode='err';this.onChange('mode')});
-    }catch(e){this.mode='err';this.onChange('mode')}},
+      this.col.onSnapshot(s=>{if(!s.metadata.fromCache)this.take(s.docs)},()=>this.coupure());
+    }catch(e){this.coupure()}},
+  // Rien ne part vers le compte tant qu'on ne l'a pas relu : nouvel essai de plus en plus espacé.
+  coupure(){this.ready=false;this.mode='err';this.onChange('mode');this.delai=Math.min(600,(this.delai||15)*2);setTimeout(()=>this.connect(),this.delai*1000)},
 };
