@@ -8,10 +8,12 @@ permissions:
 concurrency:
   group: rendus-${{ github.ref }}
   cancel-in-progress: true
+env:
+  FILTRE: '.'   # suites à calculer, voir poses.cjs ; « [@!] » pour les angles et les erreurs seulement
 jobs:
   images:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 200
     strategy:
       fail-fast: false
       matrix: { lot: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19] }
@@ -32,7 +34,7 @@ jobs:
           HD=hd /tmp/py/bin/python scripts/corps.py /tmp/m/anny/anny/data/mpfb2 /tmp/m/package/assets
           node scripts/rendu/poses.cjs hd/poses.json
           export OMP_NUM_THREADS=1
-          node scripts/rendu/lots.cjs hd/poses.json ${{ matrix.lot }} 20 | xargs -L1 -P4 /tmp/py/bin/python scripts/rendu/rendu.py hd /tmp/m/package/assets/textures images | grep -E '^RENDU|Error'
+          node scripts/rendu/lots.cjs hd/poses.json ${{ matrix.lot }} 20 "$FILTRE" | xargs -L1 -P4 /tmp/py/bin/python scripts/rendu/rendu.py hd /tmp/m/package/assets/textures images | grep -E '^RENDU|Error'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: 'lot-${{ matrix.lot }}', path: images/, retention-days: 3, if-no-files-found: error }

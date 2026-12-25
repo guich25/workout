@@ -16,7 +16,7 @@ for n, l in L.items():
     im = [Image.open(p).convert('RGBA') for p in f]; m = [np.load(p.with_suffix('.npz'))['m'] for p in f]; w, h = im[0].size
     o = {'w': w, 'h': h, 't': [round(t, 4) for t in l['t']], 'c': l['corde'], 'f': '' if l['corde'] else flux(im), 'k': [q['k'] for q in l['mus']], 'i': avif(im, 60), 'm': avif([Image.fromarray(np.concatenate(list(q))) for q in m], 45)}
     if len(im) == 1: raise SystemExit(f'{n} : une seule image')
-    s = f'Rendu.recu({json.dumps(n)},{json.dumps(o, separators=(",", ":"))});\n'; (OUT / f'{n.replace("~", "_m")}.js').write_text(s); tot += len(s)
+    s = f'Rendu.recu({json.dumps(n)},{json.dumps(o, separators=(",", ":"))});\n'; (OUT / f'{n.replace("~", "_m").replace("!", "_e").replace("@", "-")}.js').write_text(s); tot += len(s)
     for t in VIG.get(n, []):
         i = int(np.abs(np.array(l['t']) - (np.arcsin(t) / np.pi if l['corde'] else t)).argmin()); a = np.asarray(im[i]).astype('f4'); corps = (a[:, :, 3] > 200) & (a[:, :, :3].max(2) > 14); y, x = np.nonzero(corps); r = (max(x.min() - 8, 0), max(y.min() - 8, 0), min(x.max() + 9, w), min(y.max() + 9, h))
         g = np.zeros((h // 4, w // 4), 'f4'); forts = VIG['_m'].get(n, {})

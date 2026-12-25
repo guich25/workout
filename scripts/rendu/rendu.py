@@ -11,11 +11,11 @@ import json, math, os, pathlib, re, sys, time
 import bpy, cv2, numpy as np, OpenEXR
 from mathutils import Vector
 from PIL import Image
-from scipy.ndimage import gaussian_filter, zoom
+from scipy.ndimage import distance_transform_edt, gaussian_filter, zoom
 from scipy.sparse import coo_matrix, diags
 from scipy.spatial import ConvexHull
 
-HD, TX, OUT = map(pathlib.Path, sys.argv[1:4]); NOM = sys.argv[4]; COTE = int(sys.argv[6]) if len(sys.argv) > 6 else 720; SPP = int(sys.argv[7]) if len(sys.argv) > 7 else 32
+HD, TX, OUT = map(pathlib.Path, sys.argv[1:4]); NOM = sys.argv[4]; COTE = int(sys.argv[6]) if len(sys.argv) > 6 else 720; SPP = int(sys.argv[7]) if len(sys.argv) > 7 else 24
 TX = TX.resolve(); OUT = OUT.resolve(); OUT.mkdir(parents=True, exist_ok=True)
 F = json.loads((HD / 'poses.json').read_text()); L = F['liste'][NOM]; d = dict(np.load(HD / 'corps.npz')); assert json.loads((HD / 'os.json').read_text()) == F['os']
 IMG = range(len(L['f'])) if len(sys.argv) < 6 or sys.argv[5] == '-' else [int(i) for i in sys.argv[5].split(',')]
@@ -60,7 +60,8 @@ def coupe(P, a, u, s, r):                                     # contour convexe 
 # tours visés en mètres, du bas vers le haut de chaque segment : un choix, pour un homme sportif de cette taille
 TOURS = {('foot', 'calf', .16): ((.04, .245), (.13, .222), (.30, .252), (.45, .312), (.60, .368), (.72, .388), (.82, .372), (.92, .352), (1., .368)), ('calf', 'thigh', .16): ((.08, .378), (.20, .412), (.35, .475), (.50, .525), (.68, .560)),
          ('hand', 'lowerarm', .10): ((.06, .170), (.20, .178), (.40, .215), (.60, .265), (.80, .292)), ('lowerarm', 'upperarm', .10): ((.10, .278), (.30, .315), (.45, .350), (.60, .372))}
-ecart = d['PN'] - d['B0']; B = d['B0'] + (ecart - adoucir(ecart, 120)) * DETAIL; dep = np.zeros_like(B)
+ecart = d['PN'] - d['B0']; PLAT = ss(.0, .35, -normales(d['B0'])[:, 0]) * ss(.96, 1.02, Y) * (1 - ss(1.40, 1.47, Y)) * (1 - ss(.15, .20, abs(d['P'][:, 2])))   # dos : le creux du modèle est trop profond, le détail y est peint
+B = d['B0'] + (ecart - adoucir(ecart, 120)) * (DETAIL * (1 - .85 * PLAT))[:, None]; dep = np.zeros_like(B)
 for c in 'rl':
     for (bas, hau, r), prof in TOURS.items():
         a, b = os_(f'{bas}_{c}'), os_(f'{hau}_{c}'); lg = np.linalg.norm(b - a); u = (b - a) / lg; ts = np.array([t for t, _ in prof]); m = [coupe(B, a, u, t * lg, r) for t in ts]; k = np.array([v / q[0] for (_, v), q in zip(prof, m)]); C = np.array([q[1] for q in m])
@@ -103,10 +104,14 @@ def relief():
     H += .0024 * g(dos, 0, .007) * bande(-.36, -.25) - .0022 * g(dos, .020, .008) * bande(-.37, -.27)                                             # tendon d'Achille
     H += .0036 * g(dos, .033, .008) * bande(-.015, .10) - .0030 * g(dos, 0, .015) * g(s, .010, .024)                                              # tendons derrière le genou
     H *= 1 - ss(ourlet + .10, ourlet + .16, X[:, :, 1]); y, l = X[:, :, 1], X[:, :, 2]; e = lambda a, b, d_=.02: ss(a - d_, a + d_, y) * (1 - ss(b - d_, b + d_, y)); av = ss(.03, .07, X[:, :, 0]); bord = np.interp(y, [1., 1.06, 1.12, 1.2], [.044, .058, .060, .054])
+    e_ = lambda u: ss(.08, .10, u) * (1 - ss(.145, .16, u))
     A = -.0034 * g(l, 0, .006) * e(1.10, 1.235) - .0032 * g(l, bord, .008) * e(1.02, 1.215); pli = 1 - ss(.75, 1.05, l / bord)                    # ligne blanche et bords des abdominaux
     for y0, q in ((1.214, .0022), (1.168, .0012), (1.116, .0030)): A -= q * g(y, y0 + .05 * l, .0065) * pli
-    D_ = -.0030 * g(l, 0, .008) * e(1.0, 1.36) + .0042 * g(l, .034, .016) * e(.98, 1.19, .035) - .0016 * g(l, .070, .012) * e(1.0, 1.17)          # sillon du dos et muscles qui le bordent
-    return gaussian_filter((H + A * av + D_ * ss(.02, .05, -X[:, :, 0] - .005) * (l < .13)) * d['plein'], 1.2)
+    trap = (y - 1.13) * .48; D_ = -.0034 * g(l, 0, .007) * e(1.0, 1.40) + .0052 * g(l, .032, .016) * e(.98, 1.17, .035) - .0018 * g(l, .068, .011) * e(1.0, 1.15)   # sillon du dos et muscles qui le bordent
+    D_ += .0034 * (1 - ss(-.010, .010, l - trap)) * e(1.15, 1.40) + .0042 * g(l, .112, .026) * g(y, 1.295, .034) - .0026 * g(l, .078, .009) * e(1.25, 1.35, .015)                # trapèze, muscles de l'omoplate et son bord
+    D_ += .0046 * g(l, .115, .030) * g(y, 1.185, .050) - .0028 * g(y, 1.238 + .35 * (l - .11), .009) * e_(l) - .0022 * g(y, 1.05 + 1.0 * (l - .03), .008) * ss(.03, .045, l) * (1 - ss(.10, .115, l))   # grand dorsal
+    R = (H + A * av + D_ * ss(.02, .05, -X[:, :, 0] - .005) * (1 - ss(.150, .175, l)))
+    k = distance_transform_edt(~d['plein'], return_distances=False, return_indices=True); return gaussian_filter(R[k[0], k[1]], 1.)               # prolongé hors du dessin, sinon les coutures de la peau se voient
 RELIEF = np.zeros((1024, 1024, 4), 'f4'); RELIEF[:, :, :3] = relief()[::-1, :, None] / .01 + .5; RELIEF[:, :, 3] = 1
 
 # ---------- peau : la photo, unifiée, teintée sous les cheveux et la barbe ----------
