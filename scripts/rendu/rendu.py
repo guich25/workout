@@ -7,7 +7,7 @@
 
 Chaque image donne NOM-000.png (transparent) et NOM-000.npz : la part de chaque muscle visible, au quart de la taille.
 """
-import json, math, os, pathlib, sys, time
+import json, math, os, pathlib, re, sys, time
 import bpy, cv2, numpy as np, OpenEXR
 from mathutils import Vector
 from PIL import Image
@@ -110,13 +110,13 @@ def relief():
 RELIEF = np.zeros((1024, 1024, 4), 'f4'); RELIEF[:, :, :3] = relief()[::-1, :, None] / .01 + .5; RELIEF[:, :, 3] = 1
 
 # ---------- peau : la photo, unifiée, teintée sous les cheveux et la barbe ----------
-rng = np.random.default_rng(3); plein = d['plein']; pos = d['pos']; ph = np.asarray(Image.open(TX / 'skin_young_caucasian_male.jpg').convert('RGB')) / 255.
+rng, rb = np.random.default_rng(3), np.random.default_rng(5); plein = d['plein']; pos = d['pos']; ph = np.asarray(Image.open(TX / 'skin_young_caucasian_male.jpg').convert('RGB')) / 255.
 p1 = np.asarray(Image.fromarray((ph * 255).astype('u1')).resize((1024, 1024), Image.LANCZOS)) / 255.; flou = lambda a, s: gaussian_filter(a * plein, s) / np.maximum(gaussian_filter(plein * 1., s), 1e-3)
 x2 = lambda a: zoom(a, ph.shape[0] / 1024, order=1); haut = pos[:, :, 1][plein].max(); tete = np.clip((pos[:, :, 1] - (haut - 2.95)) / .4, 0, 1)
 gain = np.stack([x2(1 + (c / np.maximum(flou(p1[:, :, i], 26), .2) - 1) * .75 * (1 - tete)) for i, c in enumerate((.80, .60, .475))], -1); PE = np.clip(ph * gain, 0, 1)
 rouge = np.clip((PE[:, :, :1] / np.maximum(PE[:, :, 1:2], .05) - 1.42) / .3, 0, 1) * x2(tete)[:, :, None]; PE = np.clip(PE * (1 - rouge * np.array([.10, -.10, -.10])), 0, 1)
 teinte = lambda P, m, k, c: P * (1 - m[:, :, None] * k) + np.array(c) * m[:, :, None] * k
-PE = teinte(PE, x2(np.maximum(d['crane'], 0)), .55, [.16, .12, .10]); PE = teinte(PE, np.clip(x2(d['barbe']), 0, 1) ** 1.4, .5, [.17, .12, .095])
+PE = teinte(PE, x2(np.maximum(d['crane'], 0)), .55, [.16, .12, .10]); bruit = lambda e: (lambda g: g / g.std())(gaussian_filter(rb.normal(size=(1024, 1024)), e)); BARBE = ss(.42, .80, np.clip(d['barbe'], 0, 1) + .07 * bruit(2.2) + .05 * bruit(6)) * plein; PE = teinte(PE, x2(gaussian_filter(BARBE, 1.2)), .34, [.17, .12, .095])
 # implantation des cheveux, repérée depuis les yeux
 oeil = d['oeilpos'] / DM; ycr = pos[:, :, 1] - (oeil[1] - (d['P'][:, 1].max() / DM - haut)); zcr = pos[:, :, 2] - oeil[0]
 bord = np.interp(zcr, [-2.2, -1.5, -1.15, -.85, -.62, -.35, .3], [-.62, -.42, -.12, .04, .10, .56, .68]); grain = gaussian_filter(rng.normal(size=ycr.shape), 6) * 1.2
@@ -143,7 +143,7 @@ def touffe(nom, p, n, W, sens, long, rayon, coul, pts=5, courbe=.5):
 p, n, W = semer(60000, CHEV); yy = (p[:, 1] - d['oeilpos'][1]) / DM; zz = (p[:, 0] - d['oeilpos'][0]) / DM; dessus = ss(.45, 1.45, yy) * ss(-2.1, -.9, zz); avant = ss(-.9, -.1, zz); g = np.sign(p[:, 2])
 sens = np.c_[-.85 * np.ones(len(p)), -.75 * (1 - dessus) + .10 * avant * dessus, g * .12 * (1 - dessus) + .32 * dessus] + np.stack([np.sin(p[:, 2] * 210 + k) * np.cos(p[:, 0] * 130 + 2 * k) for k in range(3)], 1) * .34 * dessus[:, None] + rng.normal(0, .10, (len(p), 3))
 touffe('cheveux', p, n * (.5 + 1.15 * dessus)[:, None], W, sens * (1.15 - .35 * dessus)[:, None], (.0085 + .040 * dessus + .010 * avant * (dessus > .2)) * rng.uniform(.7, 1.12, len(p)), .000062, (.95, .30), 8, .9)
-p, n, W = semer(20000, np.clip(d['barbe'] * 1.05, 0, 1) ** 1.5); touffe('barbe', p, n, W, alea([.05, -.9, 0], len(p), .25), rng.uniform(.0028, .0062, len(p)), .000055, (.92, .42))
+p, n, W = semer(26000, BARBE); touffe('barbe', p, n, W, alea([.05, -.9, 0], len(p), .25), rng.uniform(.0028, .0062, len(p)), .000055, (.92, .42))
 p, n, W = semer(900, d['sourcils']); touffe('sourcils', p, n, W, np.c_[-.35 * np.ones(len(p)), .15 * np.ones(len(p)), np.sign(p[:, 2]) * 1.1] + rng.normal(0, .15, (len(p), 3)), rng.uniform(.005, .0085, len(p)), .00004, (.92, .3), 5, .7)
 ax = abs(pos[:, :, 0]); p, n, W = semer(2600, np.clip((ax - 3.5) / .5, 0, 1) * np.clip((5.6 - ax) / .5, 0, 1) * plein); touffe('avant-bras', p, n, W, alea([.1, -.9, 0], len(p), .3), rng.uniform(.005, .012, len(p)), .000022, (.72, .5), 5, .7)
 p, n, W = semer(3800, (ax < 3.4) * np.clip((pos[:, :, 1].min() + 7.2 - pos[:, :, 1]) / .8, 0, 1) * plein * (tete == 0)); touffe('jambes', p, n, W, alea([0, -.9, 0], len(p), .3), rng.uniform(.005, .013, len(p)), .000024, (.78, .45), 5, .7)
@@ -215,9 +215,10 @@ def materiel(l):
             tube('corde', [g[0][3, :3]] + [s[3, :3] + s[1, :3] for s in g], .0045, mat(q['c']), True)
         else: tube('tube', [b[3, :3], b[3, :3] + b[1, :3]], float(np.linalg.norm(b[0, :3])), mat(q['c']))
 
+MAIN = d['W'][:, [i for i, n in enumerate(OS) if re.match('hand|index|middle|ring|pinky|thumb', n)]].sum(1) / np.maximum(d['W'].sum(1), 1e-9)
 def habille(pose, f):
     W = d['W']; mus = {f'mus{i}': v for i, v in enumerate(MUS)}
-    o = obj('corps', pose(corps(f), W), Q[d['peau']], d['U'], d['QU'][d['peau']], 2, {**mus, 'mat': .5 - .45 * CUIR, 'sss': .0015 - .0010 * ss(1.46, 1.52, B[:, 1])})
+    o = obj('corps', pose(corps(f), W), Q[d['peau']], d['U'], d['QU'][d['peau']], 2, {**mus, 'mat': .5 - .45 * CUIR, 'sss': .0010 - .0006 * np.maximum(ss(1.46, 1.52, B[:, 1]), MAIN)})
     m = Mat('peau', Subsurface_Weight=1., IOR=1.4, Coat_Weight=.04, Coat_Roughness=.28); m.b.inputs['Subsurface Radius'].default_value = (1, .42, .25); m.b.inputs['Subsurface Anisotropy'].default_value = .8; m.l(m.att('sss'), m.b.inputs['Subsurface Scale']); m.l(m.att('mat'), m.b.inputs['Specular IOR Level'])
     hs = m.n('ShaderNodeHueSaturation', Saturation=.84, Value=.60); m.l(m.img(PEAU).outputs[0], hs.inputs['Color']); uv = m.n('ShaderNodeTexCoord').outputs['Generated']; repos = m.n('ShaderNodeTexCoord').outputs['UV']
     pore = m.bruit('Noise', repos, Scale=300., Detail=7., Roughness=.65); maille = m.bruit('Voronoi', repos, Scale=1500.); tache = m.bruit('Noise', repos, Scale=16., Detail=4.)
@@ -230,10 +231,11 @@ def habille(pose, f):
     m = Mat('oeil', Roughness=.05, Coat_Weight=1., Coat_Roughness=.02, Subsurface_Weight=.2, Subsurface_Scale=.003); t = m.img(TX / 'eyes_brown.png'); m.l(t.outputs[0], m.b.inputs['Base Color']); m.l(t.outputs[1], m.b.inputs['Alpha']); proxy('oeil', 1).data.materials.append(m.m)
     m = Mat('cils', Roughness=.6, Base_Color=(.01, .008, .006, 1)); m.l(m.img(TX / 'eyelashes_eyelashes01.png').outputs[1], m.b.inputs['Alpha']); proxy('cils').data.materials.append(m.m)
     # short
-    S = d['S']; k = d['dans']; o = obj('short', pose(S, W, .8), Q[k], d['U'], d['QU'][k], 2, {'ry': S[:, 1], 'rz': S[:, 2], 'rx': S[:, 0], **mus}); s = o.modifiers.new('e', 'SOLIDIFY'); s.thickness = .0022; s.offset = 1
+    S = d['S']; k = d['dans']; o = obj('short', pose(S, W, .8), Q[k], d['U'], d['QU'][k], 2, {'ry': S[:, 1], 'rz': S[:, 2], 'rx': S[:, 0], 'an': np.arctan2(S[:, 2], S[:, 0]), **mus}); s = o.modifiers.new('e', 'SOLIDIFY'); s.thickness = .0022; s.offset = 1
     m = Mat('tissu', Base_Color=(.020, .022, .030, 1), Roughness=.82, Sheen_Weight=.35, Sheen_Roughness=.45); y = m.att('ry'); m.l(m.math('MULTIPLY', m.math('GREATER_THAN', y, ourlet), m.math('LESS_THAN', y, taille)), m.b.inputs['Alpha'])
-    co = m.n('ShaderNodeCombineXYZ'); [m.l(m.att(a), co.inputs[i]) for i, a in enumerate(('rx', 'rz', 'ry'))]; mp = m.n('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (1, 1, .35); m.l(co.outputs[0], mp.inputs[0])
-    m.bosse((m.bruit('Voronoi', co.outputs[0], Scale=420.), .35, .0006), (m.bruit('Noise', mp.outputs[0], Scale=14., Detail=2., Distortion=1.2), .75, .016)); m.muscles(.8); o.data.materials.append(m.m)
+    co = m.n('ShaderNodeCombineXYZ'); [m.l(m.att(a), co.inputs[i]) for i, a in enumerate(('rx', 'rz', 'ry'))]; mp = m.n('ShaderNodeMapping'); mp.inputs['Scale'].default_value = (1, 1, .55); m.l(co.outputs[0], mp.inputs[0]); trait = lambda v, c, l: m.math('MAXIMUM', m.math('SUBTRACT', 1., m.math('DIVIDE', m.math('ABSOLUTE', m.math('SUBTRACT', v, c), 0.), l)), 0.)
+    ceint = m.math('GREATER_THAN', y, taille - .034); cotes = m.math('MULTIPLY', m.math('SINE', m.math('MULTIPLY', m.att('an'), 150.), 0.), ceint); cout = m.math('ADD', m.math('ADD', trait(y, taille - .035, .0022), trait(y, ourlet + .022, .0018)), m.math('MULTIPLY', trait(m.att('rx'), float(os_('thigh_r')[0]), .0022), m.math('LESS_THAN', y, taille - .035)))
+    m.bosse((m.bruit('Voronoi', co.outputs[0], Scale=420.), .35, .0006), (m.bruit('Noise', mp.outputs[0], Scale=8., Detail=2., Distortion=.6), .8, .024), (cotes, .5, .0010), (cout, -.8, .0016)); m.muscles(.8); o.data.materials.append(m.m)
     # chaussures, sans leur chaussette d'origine, puis chaussettes côtelées tirées de la peau
     c = d['chauss_U'][d['chauss_QU']].mean(1); m = Mat('chaussure', Roughness=.62); m.l(m.img(CHAUSS).outputs[0], m.b.inputs['Base Color']); m.bosse((m.bruit('Voronoi', m.n('ShaderNodeTexCoord').outputs['UV'], Scale=260.), .25, .0008)); proxy('chauss', 2, ~((c[:, 0] > .755) & (c[:, 1] < .155))).data.materials.append(m.m)
     c = B[Q]; h = ank[1] + .068; k = (abs(c[:, :, 2]).mean(1) < .4) & (c[:, :, 1].max(1) < h + .03) & (c[:, :, 1].min(1) > ank[1] - .02) & (c[:, :, 0].max(1) < ank[0] + .062)
