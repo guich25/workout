@@ -1,7 +1,7 @@
 // Démonstrations réalistes : images calculées à l'avance par scripts/rendu, une par instant du mouvement.
 // Suites d'images : « nom », « nom~ » (autre côté), « nom@p », « nom@f », « nom@d » (profil, face, dos), « nom! » (erreur), « nom@e » (bon geste sous l'angle de l'erreur). Le moteur 3D de corps.js prend le relais quand une image manque.
 const Rendu=(()=>{
-  const seq={},vig={},GARDE=3,ANGLES={p:0,f:90,d:-90};let ok=typeof ImageDecoder!=='undefined',tmp,tc;
+  const seq={},vig={},GARDE=3,PLAFOND=13e7,ANGLES={p:0,f:90,d:-90};let tri=0,ok=typeof ImageDecoder!=='undefined',tmp,tc;
   const fini=n=>{const s=seq[n];if(!s||!s.i)return;s.i.forEach(b=>b&&b.close());delete seq[n]};
   const octets=b=>Uint8Array.from(atob(b),c=>c.charCodeAt(0));
   async function images(b,f){const d=new ImageDecoder({data:octets(b),type:'image/avif'});try{await d.tracks.ready;await d.completed;const n=d.tracks.selectedTrack.frameCount;for(let i=0;i<n;i++){const{image}=await d.decode({frameIndex:i});try{await f(image,i)}finally{image.close()}}}finally{d.close()}}
@@ -26,8 +26,10 @@ const Rendu=(()=>{
     [s.i[a],s.i[b]].forEach((im,i)=>{if(vue[i]===im)return;vue[i]=im;gl.activeTexture(gl.TEXTURE0+i);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,im)});
     if(vue[2]!==s||vue[3]!==a){vue[2]=s;vue[3]=a;const o=a*n*2,u=new Uint8Array(n*2);for(let i=0;i<n;i++){u[i*2]=s.d[o+i];u[i*2+1]=s.d[o+n+i]}gl.activeTexture(gl.TEXTURE2);gl.texImage2D(gl.TEXTURE_2D,0,gl.LUMINANCE_ALPHA,fw,fh,0,gl.LUMINANCE_ALPHA,gl.UNSIGNED_BYTE,u)}
     gl.uniform1f(lieu.r,r);gl.uniform2f(lieu.t,s.w,s.h);gl.drawArrays(gl.TRIANGLES,0,3);return c}
-  // restent en mémoire : ce qui est à l'écran et les derniers montrés
-  const touche=n=>{const t=performance.now(),neuf=!seq[n].vu;seq[n].vu=t;if(neuf)Object.keys(seq).filter(k=>seq[k].pret&&seq[k].vu).sort((a,b)=>seq[b].vu-seq[a].vu).slice(GARDE).forEach(k=>{if(t-seq[k].vu>1500)fini(k)})};
+  // restent en mémoire : ce qui est à l'écran et les derniers montrés, jusqu'à 130 Mo d'images
+  const touche=n=>{const t=performance.now(),neuf=!seq[n].vu;seq[n].vu=t;if(neuf||t-tri>2e3)tri=t,Object.keys(seq).filter(k=>seq[k].pret&&seq[k].vu).sort((a,b)=>seq[b].vu-seq[a].vu).filter((k,i,l)=>i>=GARDE||i&&l.slice(0,i+1).reduce((o,x)=>o+seq[x].w*seq[x].h*4*seq[x].i.length,0)>PLAFOND).forEach(k=>{if(t-seq[k].vu>1500)fini(k)})};
+  // en arrière-plan, rien n'est gardé : Android ferme d'abord les applications qui occupent le plus de mémoire
+  if(typeof document!=='undefined'&&document.addEventListener)document.addEventListener('visibilitychange',()=>{if(document.hidden)for(const n in seq)if(seq[n].pret)fini(n)});
   // la suite d'images qui montre un mouvement sous un angle, ou rien
   const def=n=>P3[n].az??38,pres=(a,b)=>Math.abs(((a-b+540)%360+360)%360-180)<.6;
   function suite(n,az,vue){if(!(n in P3))return null;if(n==='corps')return pres(az,90)?'corps@f':pres(az,-90)?'corps@d':null;if(az==null||pres(az,def(n)))return n;if(n.endsWith('!'))return null;

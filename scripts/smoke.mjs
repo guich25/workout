@@ -19,7 +19,7 @@ async function attach() {
   await until('application', () => js('typeof Native === "object" && !!Native.LN').catch(() => false));
 }
 const js = async expression => {
-  const id = ++seq, r = await new Promise((res, rej) => { wait.set(id, res); setTimeout(() => rej(new Error('DevTools muet')), 60000); ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } })); });
+  const id = ++seq, r = await new Promise((res, rej) => { wait.set(id, res); setTimeout(() => { if (!wait.has(id)) return; console.log('sans réponse :', expression.slice(0, 160)); console.log(adb('logcat', '-d').split('\n').filter(l => /lowmemorykiller|am_kill|Killing|freez|chromium|Renderer|RenderProcess|ANR|FATAL|AndroidRuntime|OutOfMemory/i.test(l)).slice(-60).join('\n')); console.log(adb('shell', 'dumpsys meminfo ' + PKG + ' | head -40; free -m')); rej(new Error('DevTools muet')); }, 60000); ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } })); });
   if (r.result.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || 'Erreur JS');
   return r.result.result.value;
 };
