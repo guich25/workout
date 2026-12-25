@@ -2,7 +2,7 @@ name: Rendus
 # Calcule les démonstrations réalistes avec Blender. Lancé seulement quand les scripts de rendu changent.
 on:
   push:
-    paths: ['scripts/rendu/**', '!scripts/rendu/flux.py', '!scripts/rendu/monte.py']   # ces deux-là ne changent pas les images
+    paths: ['scripts/rendu/**', '!scripts/rendu/flux.py', '!scripts/rendu/monte.py', '!scripts/rendu/__pycache__/**']   # ces deux-là ne changent pas les images
 permissions:
   contents: read
 concurrency:

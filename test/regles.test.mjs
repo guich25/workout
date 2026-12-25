@@ -2,7 +2,7 @@
 import { inflateSync } from 'node:zlib';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { app, PROFIL } from './app.mjs';
 
 const pret = (h, o) => { const a = app(h, o); a.x(PROFIL); return a; };
@@ -141,10 +141,15 @@ test('cétogène : refusé aux mineurs, aux points de santé et aux poids trop b
 
 test('démonstrations réalistes : chaque mouvement a ses images, complètes et avec ses muscles', () => {
   const a = pret(), D = new URL('../www/rendus/', import.meta.url);
-  for (const n of a.json("Object.keys(P3).filter(n => n !== 'corps' && !n.endsWith('!')).flatMap(n => P3[n].alt ? [n, n + '~'] : [n])")) {
-    const o = JSON.parse(readFileSync(new URL(n.replace('~', '_m') + '.js', D), 'utf8').replace(/^[^,]+,/, '').replace(/\);\s*$/, '')), p = n.replace('~', '');
+  // les suites attendues, telles que l'application les demande (voir scripts/rendu/poses.cjs)
+  const suites = a.json(`(() => { const az = n => P3[n].az ?? 38, loin = (x, y) => Math.abs(((x - y + 540) % 360) - 180) > .6, l = [['corps@f', 'corps'], ['corps@d', 'corps']];
+    for (const n in P3) { if (n === 'corps' || n.endsWith('!')) continue; l.push([n, n]); const e = FAUTE[n]; if (e) { l.push([n + '!', n]); if (loin(e.az ?? az(n), az(n))) l.push([n + '@e', n]); } if (P3[n].alt) l.push([n + '~', n]);
+      for (const [v, x] of [['p', 0], ['f', 90], ['d', -90]]) if (loin(x, az(n))) { l.push([n + '@' + v, n]); if (P3[n].alt && v === 'p') l.push([n + '~@p', n]); } } return l; })()`);
+  const manque = suites.map(([n]) => n).filter(n => !existsSync(new URL(n.replace('~', '_m').replace('!', '_e').replace('@', '-') + '.js', D))); assert.deepEqual(manque, []);
+  for (const [n, p] of suites) {
+    const o = JSON.parse(readFileSync(new URL(n.replace('~', '_m').replace('!', '_e').replace('@', '-') + '.js', D), 'utf8').replace(/^[^,]+,/, '').replace(/\);\s*$/, '')), autre = n.includes('~');
     assert.equal(o.t[0], 0, n); assert.ok(o.t.every((t, i) => !i || t > o.t[i - 1]), n); if (!o.c) assert.equal(inflateSync(Buffer.from(o.f, 'base64')).length, (o.t.length - 1) * 2 * (o.w >> 3) * (o.h >> 3), n); if (!o.c) assert.equal(o.t.at(-1), a.x(`(P3['${p}'].K || [0, 1]).length - 1`), n);
-    for (const k of a.json(`[P3['${p}'], ...Object.values(P3['${p}'].par || {})].flatMap(q => [...(q.m || []), ...(q.s || [])])`)) assert.ok(o.k.includes(n === p ? k : k.replace(/\.[rl]$/, c => c === '.r' ? '.l' : '.r')), `${n} ${k}`);
+    for (const k of p === 'corps' ? ['pec', 'dos', 'qua', 'fes', 'mol'] : n.endsWith('!') ? a.json(`FAUTE['${p}'].z`) : a.json(`[P3['${p}'], ...Object.values(P3['${p}'].par || {})].flatMap(q => [...(q.m || []), ...(q.s || [])])`)) assert.ok(o.k.includes(autre ? k.replace(/\.[rl]$/, c => c === '.r' ? '.l' : '.r') : k), `${n} ${k}`);
   }
 });
 

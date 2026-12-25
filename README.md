@@ -132,7 +132,7 @@ Les images sont calculées à l'avance avec [Blender](https://www.blender.org) (
 
 Un changement dans `scripts/rendu/` relance le calcul sur GitHub Actions (`rendus.yml`, 20 machines). Le résultat arrive dans la release brouillon `rendus-<branche>`, à placer dans `www/rendus/`. Après un changement de pose dans `www/poses.js`, il faut aussi relancer ce calcul.
 
-L'angle est fixe. Tourner le mannequin, changer d'angle ou comparer avec l'erreur fréquente passe par la 3D, comme un appareil sans `ImageDecoder`.
+Chaque mouvement est calculé sous son angle habituel, puis de profil, de face et de dos. L'erreur fréquente a ses propres images, et le bon geste est calculé sous le même angle pour les comparer. Un doigt qui glisse passe d'un angle au suivant : il n'y a pas d'image entre deux angles. La 3D ne sert plus que si une image manque ou si l'appareil n'a pas `ImageDecoder`.
 
 ## Limites connues
 
