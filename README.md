@@ -4,7 +4,7 @@ Application d'entraînement qui répartit de courts blocs d'exercice, l'hydratat
 
 ## Installer sur un téléphone Android
 
-[Télécharger la dernière version (APK, environ 44 Mo)](https://github.com/guich25/workout/releases/latest/download/workout.apk)
+[Télécharger la dernière version (APK, environ 44 Mo)](https://github.com/guich25/workout/raw/main/workout.apk)
 
 Ouvrir le lien dans Chrome, puis le fichier téléchargé, et autoriser l'installation depuis cette source quand Android le demande. Une mise à jour s'installe par-dessus la version précédente et garde les données ; désinstaller les efface.
 
