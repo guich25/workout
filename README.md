@@ -2,6 +2,12 @@
 
 Application d'entraînement qui répartit de courts blocs d'exercice, l'hydratation, les protéines et la créatine sur une journée de travail. Une seule base de code en HTML, CSS et JavaScript, sans framework, qui tourne dans un navigateur et dans une application Android ([Capacitor](https://capacitorjs.com)).
 
+## Installer sur un téléphone Android
+
+[Télécharger la dernière version (APK, environ 44 Mo)](https://github.com/guich25/workout/releases/latest/download/workout.apk)
+
+Ouvrir le lien dans Chrome, puis le fichier téléchargé, et autoriser l'installation depuis cette source quand Android le demande. Une mise à jour s'installe par-dessus la version précédente et garde les données ; désinstaller les efface.
+
 ## Lancer dans un navigateur
 
 ```sh
