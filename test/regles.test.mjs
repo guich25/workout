@@ -18,6 +18,22 @@ test('progression : trop dur allège, facile avance, le niveau change au plafond
   assert.equal(p('good', hi, 0).lvl, 1);
 });
 
+test('progression : une tenue ne descend jamais sous 5 s, même « plus facile » ou en semaine allégée', () => {
+  const a = pret(), tenues = a.json("Object.keys(EXO).filter(x => EXO[x].kind === 'hold')");
+  const dur = (x, d) => a.json(`(() => { const r = rx('${x}', ${d}), n = saveWork(${d}, 'b1', '${x}', Array(r.sets).fill(r.reps), 'hard', 60); return [n.reps, rx('${x}', ${d}).reps]; })()`);
+  a.x("Store.set(s => { s.prog.plank = { lvl: 0, reps: 20, slow: 0 }; })");
+  assert.deepEqual([1, 2, 3, 4].map(() => dur('plank', 'ymd()')[0]), [15, 10, 5, 5]);
+  for (const x of tenues) for (let i = 0; i < 20; i++) assert.ok(Math.min(...dur(x, 'ymd()')) >= 5, x);
+  a.x("Store.edit(ymd(), D => { D.ad = { dif: -1 }; })"); assert.deepEqual(dur('plank', 'ymd()'), [5, 5]);
+  assert.equal(a.x('(weekNo(addD(ymd(), 21)) - 1) % 4'), 3); assert.deepEqual(dur('plank', 'addD(ymd(), 21)'), [5, 5]);
+  // Durée d'une seconde déjà enregistrée par une version précédente : relevée dès l'affichage.
+  a.x("Store.edit(ymd(), D => { delete D.ad; }); Store.set(s => { s.prog.plank = { lvl: 0, reps: 1, slow: 0 }; })");
+  assert.equal(a.x("rx('plank').reps"), 5); assert.deepEqual(dur('plank', 'ymd()'), [5, 5]);
+  // En répétitions, le minimum reste 1.
+  assert.equal(a.x("nextProg('pushup', [1], 'hard', { lvl: 0, reps: 1, slow: 0 }).reps"), 1);
+  assert.equal(a.x("nextProg('pushup', [3], 'hard', { lvl: 0, reps: 3, slow: 0 }).reps"), 2);
+});
+
 test('décocher rend la progression d’avant', () => {
   const a = pret(); const av = a.json("prog('pushup')");
   a.x("saveWork(ymd(), 'b1', 'pushup', [20, 20], 'easy', 60)"); assert.notDeepEqual(a.json("prog('pushup')"), av);
