@@ -1,0 +1,22 @@
+name: Écrans
+# Montre les écrans qui ont changé depuis la dernière version acceptée. À part d'android.yml : un écart ne bloque ni ne ralentit la publication.
+on:
+  push:   # sans filtre de chemins : le commit vide qui accepte doit aussi passer ici
+permissions:
+  contents: read
+concurrency:
+  group: ecrans-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  captures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, fetch-depth: 0, filter: 'blob:none' }   # tout l'historique, sans les anciens fichiers
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24 }
+      - run: node scripts/ecrans.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: ecrans, path: ecrans/, retention-days: 14, if-no-files-found: ignore }

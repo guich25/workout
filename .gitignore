@@ -4,3 +4,4 @@ smoke/
 *.jks
 *.keystore
 __pycache__/
+/ecrans/

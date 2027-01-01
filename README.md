@@ -33,6 +33,21 @@ Attention : une compilation locale embarque ton `www/profil.js` s'il existe. À 
 
 L'APK `release` sort non signé. Pour qu'une mise à jour s'installe sans perdre les données, elle doit être signée avec la même clé que la précédente. La clé ne va pas dans le dépôt.
 
+## Voir les écrans modifiés
+
+```sh
+npm run ecrans              # compare avec la dernière version acceptée
+npm run ecrans -- a1b2c3d   # ou avec un autre commit
+```
+
+`scripts/ecrans.mjs` capture huit écrans, en clair et en sombre, à 360 × 640 et 400 × 800, avec une personne fictive et une heure figée. La référence est recapturée à chaque fois depuis git, par le même Chrome : aucune image n'est dans le dépôt. Chaque écart donne une image avant, après et différence dans `ecrans/`. Il faut Chrome (`CHROME=/chemin` s'il n'est pas trouvé).
+
+GitHub Actions fait la même chose à chaque push (`ecrans.yml`) : la liste est dans le résumé, les images dans l'artefact `ecrans`. Un écart met cette vérification en rouge, sans bloquer la publication, jusqu'à ce qu'un commit l'accepte. Ce commit contient une ligne qui commence par « Écrans acceptés » et vaut pour tout ce qui le précède :
+
+```sh
+git commit --allow-empty -m "Écrans acceptés"
+```
+
 ## Publier une version
 
 Augmenter `versionCode` et `versionName` (`1.2.3`) dans `android/app/build.gradle`, puis pousser sur `main`. Si les tests et l'essai sur émulateur passent, GitHub Actions signe l'APK et crée la release `v<versionName>`, avec le fichier `workout.apk`. Ses notes listent les cartes terminées que citent les commits depuis la version précédente (« Closes #N », « Refs #N ») : libellé `bug` dans les corrections, le reste dans les nouveautés. Une version déjà publiée n'est jamais remplacée. Si `versionCode` n'augmente pas, ou si le certificat n'est pas celui de la version installée, rien n'est publié.

@@ -6,6 +6,7 @@
   },
   "scripts": {
     "test": "node --test test/*.test.mjs",
+    "ecrans": "node scripts/ecrans.mjs",
     "start": "python3 -m http.server 8000 -d www",
     "vendor": "node scripts/vendor.mjs",
     "sync": "npm run vendor && cap sync android"
