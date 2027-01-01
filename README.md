@@ -67,6 +67,7 @@ L'APK `release` sort non signé. Pour qu'une mise à jour s'installe sans perdre
 | `www/app.js`, `www/app.css` | Écrans et styles |
 | `www/ceto.js` | Cycles cétogènes : plafond de glucides, suivi, comparaison, prévision de l'eau |
 | `test/` | Règles vérifiées sans navigateur : `npm test` |
+| `android/app/src/test/` | Calcul des sorties GPS, vérifié à chaque push : `./gradlew testDebugUnitTest` |
 | `www/vendor/` | Fichiers externes copiés par `npm run vendor` |
 
 ## Programme de la semaine avec une IA
