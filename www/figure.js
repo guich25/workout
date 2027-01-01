@@ -92,7 +92,6 @@ const FIG={
       front=`<g transform="translate(${s(a)}) rotate(${ang.toFixed(1)})"><path class="kh" d="M-6 9C-9 -3 9 -3 6 9"/><circle class="kb" cy="17" r="11"/><path class="kl" d="M-6 14A7 7 0 0 1 0 9.500"/></g>`}
     return `<ellipse class="sh" cx="${((q.p[0]+q.n[0])/2).toFixed(1)}" cy="151" rx="${name.match(FIG.low)?70:42}" ry="4"/>${gear}`
       +limb(q.n,q.b,22,ad,8,'fa')+limb(q.p,q.g,28.5,1,10,'fa')+foot(q.g,'fa')
-      +(name==='deadbug'||name==='row'?'':'')
       +limb(q.p,q.f,28.5,1,11,'le')+foot(q.f,'so')
       +`<path class="to" stroke-width="17" d="M${s(q.n)}Q${s(mid)} ${s(q.p)}"/><path class="le" stroke-width="16" d="M${s(q.p)}l.1 0"/>`
       +`<circle class="hd" cx="${q.h[0].toFixed(1)}" cy="${q.h[1].toFixed(1)}" r="9.500"/>`
