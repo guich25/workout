@@ -18,49 +18,76 @@ const newState=()=>({u:0,startAt:Date.now(),start:ymd(),cycles:[],
   eq:{bar:true,dipbars:true,armrest:true},nt:{b:true,w:true,c:true,f:false,h:false,r:true,s:true},pause:60,son:true,voix:true,fav:[],prog:{},sem:{},notes:{},cal:null,tests:[],defi:null,mus:false,hors:[],lieux:[],parc:[],fig:null,perso:[],chrono:[],chauf:true,mens:[],exos:[],courses:[],menu:null,ton:'sobre',
   poids:P0.poids?[{d:ymd(),v:P0.poids}]:[],tour:[]});
 const Store={
-  state:newState(),days:{},mode:'local',synced:false,col:null,dirty:new Set(),busy:false,timer:0,onChange(){},
+  state:newState(),days:{},mode:'local',synced:false,flou:[],col:null,dirty:new Set(),busy:false,timer:0,onChange(){},
   // Copie illisible : elle est mise de côté, sinon le premier enregistrement l'effacerait.
-  load(){let t;try{t=localStorage.getItem(KEY);const r=JSON.parse(t);if(r&&r.state){this.state={...newState(),...r.state};this.days=r.days||{};this.synced=!!r.synced;this.lu=r.lu}else this.local()}catch(e){if(t){try{localStorage.setItem(KEY+'.illisible',t)}catch(e){}Sauve.suspendre();this.alerte='Les données de cet appareil sont illisibles. Restaure ta dernière sauvegarde depuis Profil.'}}Exos.poser()},
-  local(){this.v=(this.v||0)+1;Exos.poser();try{localStorage.setItem(KEY,JSON.stringify({state:this.state,days:this.days,synced:this.synced,lu:this.lu}));this.plein=false}catch(e){this.plein=true}},
+  load(){let t;try{t=localStorage.getItem(KEY);const r=JSON.parse(t);if(r&&r.state){this.state={...newState(),...r.state};this.days=r.days||{};this.synced=!!r.synced;this.flou=r.flou||[];this.ancien(r.lu)}else this.local()}catch(e){if(t){try{localStorage.setItem(KEY+'.illisible',t)}catch(e){}Sauve.suspendre();this.alerte='Les données de cet appareil sont illisibles. Restaure ta dernière sauvegarde depuis Profil.'}}Exos.poser()},
+  local(){this.v=(this.v||0)+1;Exos.poser();try{localStorage.setItem(KEY,JSON.stringify({state:this.state,days:this.days,synced:this.synced,flou:this.flou}));this.plein=false}catch(e){this.plein=true}},
   day(d){return this.days[d]||{u:0,done:{}}},
-  edit(d,fn){const x=clone(this.day(d));x.done=x.done||{};fn(x);x.u=Date.now();this.days[d]=x;this.mark('d-'+d)},
+  edit(d,fn){const x=clone(this.day(d));x.done=x.done||{};fn(x);x.quand=this.dater(this.day(d),x);x.u=Date.now();this.days[d]=x;this.mark('d-'+d)},
   // neuf : l'état entier est remplacé, avec son propre passé.
-  set(fn,neuf){const x=clone(this.state);fn(x);if(!neuf)noterAvant(this.state,x);x.u=Date.now();this.state=x;this.mark('state')},
+  set(fn,neuf){const x=clone(this.state);fn(x);if(!neuf)noterAvant(this.state,x);x.quand=this.dater(this.vue(this.state),this.vue(x));x.u=Date.now();this.state=x;this.mark('state')},
   mark(k){this.local();Native.later();Sauve.bientot();this.dirty.add(k);clearTimeout(this.timer);this.timer=setTimeout(()=>this.pump(),700)},
   body(k){return k==='state'?this.state:this.days[k.slice(2)]},
   async pump(){
     if(!this.col||!this.ready||this.busy)return;this.busy=true;let fails=0;
     while(this.dirty.size){const k=[...this.dirty][0],b=this.body(k);this.dirty.delete(k);if(!b)continue;
-      try{await this.col.doc(k).set(clone(b));if(k==='state'){this.commun(b);this.local()}this.mode='cloud'}
+      try{await this.col.doc(k).set(clone(b));this.mode='cloud'}
       catch(e){this.dirty.add(k);this.mode='err';if(e&&(e.code==='unavailable'||e.code==='resource_exhausted')&&fails++<2){await new Promise(r=>setTimeout(r,2500+Math.random()*1500));continue}break}}
     this.busy=false;this.onChange('mode')},
-  // Mesures de la dernière version commune à l'appareil et au compte : sans elles, une pesée ajoutée ici ressemble à une pesée supprimée ailleurs.
-  commun(s){this.lu={u:s.u,poids:s.poids||[],tour:s.tour||[],mens:s.mens||[]}},
-  // Une valeur par date ; pour les mensurations, une par date et par mesure, toujours dans le même ordre.
-  valeurs:(s,f)=>f==='mens'?(s.mens||[]).flatMap(({d,...o})=>Object.keys(o).sort().filter(k=>o[k]!=null).map(k=>({d,k,v:o[k]}))):s[f]||[],
-  mesures(r){const l=this.state,lu=this.lu||{},v=z=>z&&z.v,m={};
-    for(const f of['poids','tour','mens']){const[R,L,C]=[r,l,lu].map(s=>new Map(this.valeurs(s,f).map(z=>[z.d+(z.k||''),z])));
-      m[f]=[...new Set([...R.keys(),...L.keys()])].sort().map(d=>{const a=R.get(d),b=L.get(d),c=C.get(d);
-        // Rien de changé ici : le compte décide, sauf s'il a été écrasé par une version plus ancienne que la commune.
-        if(v(b)===v(c))return r.u<lu.u?b||a:a;
-        if(v(a)===v(c))return b;
-        return this.synced&&r.u<l.u?b||a:a||b}).filter(Boolean)}
-    const e={};for(const{d,k,v}of m.mens)(e[d]=e[d]||{d})[k]=v;m.mens=Object.values(e);
+  // Réunir deux versions : chaque valeur a sa clé (« done.b1 », « eau#<heure de saisie> », « poids.2026-12-28 ») et `quand` note la date de son dernier changement ici, suppression comprise. La plus récente l'emporte, clé par clé, même si un appareil a écrasé le compte sans l'avoir relu.
+  // Sous la clé « _ » : la version d'avant ces dates, qui vaut pour toutes les clés sans date.
+  ENTIER:['rep','org'], // un bloc replacé est désigné par son rang dans la liste : elle ne se mélange pas
+  valeurs(o){const m={};for(const f in o){const v=o[f];if(f==='u'||f==='quand'||v===undefined)continue;
+      if(!v||typeof v!=='object'||this.ENTIER.includes(f))m[f]=v;
+      else if(Array.isArray(v))for(const z of v){let k=f+'#'+(z&&z.at||JSON.stringify(z));while(k in m)k+='#';m[k]=z}
+      else for(const c in v)if(v[c]!=null)m[f+'.'+c]=v[c]}
     return m},
+  // Même texte quel que soit l'ordre des champs.
+  texte:v=>JSON.stringify(v,(k,z)=>z&&typeof z==='object'&&!Array.isArray(z)?Object.fromEntries(Object.entries(z).sort((a,b)=>a[0]<b[0]?-1:1)):z),
+  dater(a,x,t=Date.now()){const A=this.valeurs(a),X=this.valeurs(x),q={...(a.quand||{_:a.u||0})};
+    for(const k of Object.keys({...A,...X}))if(this.texte(A[k])!==this.texte(X[k]))q[k]=Math.max(t,(q[k]||0)+1);
+    return q},
+  // Réunis dans l'état : mesures, tests de niveau et progression de chaque exercice. Le reste des réglages suit la version la plus récente, avec son passé.
+  PARTS:['poids','tour','mens','tests','cal','prog'],
+  vue(s){const o={u:s.u,quand:s.quand,cal:s.cal||{},prog:s.prog||{}};
+    for(const f of['poids','tour'])o[f]=Object.fromEntries((s[f]||[]).map(z=>[z.d,z]));
+    for(const f of['mens','tests'])o[f]=Object.fromEntries((s[f]||[]).flatMap(({d,...v})=>Object.keys(v).map(c=>[d+' '+c,v[c]])));
+    return o},
+  etat(s,o){const x={...s,quand:o.quand,prog:o.prog,cal:Object.keys(o.cal).length?o.cal:null};
+    for(const f of['poids','tour'])x[f]=Object.values(o[f]);
+    for(const f of['mens','tests']){const e={};for(const k in o[f]){const[d,c]=k.split(' ');(e[d]=e[d]||{d})[c]=o[f][k]}x[f]=Object.values(e)}
+    return x},
+  // État enregistré par une version précédente : `lu` était la dernière version commune avec le compte. Ce qui en diffère reste à envoyer. `flou` : ce qu'elle ne suivait pas, réuni sans rien retirer à la première lecture du compte.
+  ancien(lu){const s=this.state;if(s.quand)return;
+    s.quand=this.dater(this.vue({...s,...lu}),this.vue(s),s.u);this.flou=this.PARTS.filter(f=>!lu||!lu[f])},
+  // r : le compte ; l : cet appareil ; fait : le compte décide quand aucune date ne tranche.
+  reunir(r,l,fait){const base=fait?r:l,R=this.valeurs(r),L=this.valeurs(l),qr=r.quand||{_:r.u||0},ql=l.quand||{_:l.u||0},V={},q={_:Math.max(qr._,ql._)};
+    for(const k of Object.keys({...R,...L,...qr,...ql}).sort()){if(k==='_')continue;
+      // Jamais réunis jusqu'ici : rien ne dit qu'une valeur absente a été supprimée, celle qui existe date de sa version. Au premier contact, le programme du compte n'est pas remplacé par un bilan refait ici.
+      const c=k.split('.')[0],vague=!this.synced||this.flou.includes(c),a=qr[k]||(vague&&k in R?qr._:0),b=ql[k]||(vague&&k in L?ql._:0),
+        compte=!this.synced&&k in R&&(c==='prog'||c==='cal')||(a!==b?a>b:a||qr._===ql._?fait:qr._>ql._),z=compte?R:L;
+      if(k in z)V[k]=z[k];if(a||b)q[k]=Math.max(a,b)}
+    const x={u:base.u,quand:q};for(const f in base)if(base[f]&&typeof base[f]==='object'&&f!=='quand'&&!this.ENTIER.includes(f))x[f]=Array.isArray(base[f])?[]:{};
+    for(const k in V){const[,f,s,c]=k.match(/^(\w+)([.#]?)(.*)$/s);if(!s)x[f]=V[k];else if(s==='#')(x[f]=x[f]||[]).push(V[k]);else(x[f]=x[f]||{})[c]=V[k]}
+    const suite=(v,q)=>this.texte(Object.keys({...v,...q}).filter(k=>k!=='_').sort().map(k=>[k,v[k],q[k]||0])),n=suite(V,q);
+    // Ni l'une ni l'autre telle quelle : la réunion devient la version la plus récente, à envoyer.
+    if(n!==suite(fait?R:L,fait?qr:ql)||r.u===l.u&&n!==suite(R,qr))x.u=Math.max(Date.now(),r.u+1,l.u+1);
+    return clone(x)},
   take(docs){
-    let ch=false;const seen=new Set(),avant=k=>!this.synced||!this.ready&&this.dirty.has(k),neuf=(a=[],b=[])=>[...a,...b.filter(x=>!a.some(y=>JSON.stringify(y)===JSON.stringify(x)))];
+    let ch=false;const seen=new Set(),avant=k=>!this.synced||!this.ready&&this.dirty.has(k);
     for(const s of docs){const r=s.data(),k=s.id;if(!r)continue;seen.add(k);
       if(k==='state'){
-        // Premier contact, ou saisie faite avant d'avoir reçu le compte : il fait foi. Sinon le plus récent l'emporte. Les mesures, elles, sont toujours réunies.
-        const l=this.state,base=avant(k)||r.u>l.u?r:l,m=l.u?this.mesures(r):{},plat=(s,f)=>JSON.stringify(this.valeurs(s,f).map(z=>[z.d,z.k,z.v])),autre=Object.keys(m).some(f=>plat(m,f)!==plat(base,f));
-        if(base===r||autre){this.state={...newState(),...clone({...base,...m})};if(autre)this.state.u=Math.max(Date.now(),r.u+1,l.u+1);ch=true}
-        if(r.u<this.state.u)this.dirty.add('state');
-        this.commun(r)}
+        // Premier contact, ou saisie faite avant d'avoir reçu le compte : il fait foi pour les réglages. Sinon le plus récent l'emporte.
+        const l=this.state,fait=avant(k)||r.u>l.u;
+        if(l.u){const o=this.reunir(this.vue(r),this.vue(l),fait);if(fait||o.u!==l.u)ch=true;this.state=this.etat({...newState(),...clone(fait?r:l),u:o.u},o)}
+        else{this.state={...newState(),...clone(r)};ch=true}
+        if(r.u<this.state.u)this.dirty.add('state')}
       else if(k.startsWith('d-')){const d=k.slice(2),l=this.days[d];
-        if(l&&avant(k)){this.days[d]={...clone(r),...l,done:{...r.done,...l.done},eau:neuf(r.eau,l.eau),food:neuf(r.food,l.food),glu:neuf(r.glu,l.glu),u:Date.now()};this.dirty.add(k);ch=true}
-        else if(!l||r.u>l.u){this.days[d]=clone(r);ch=true}else if(r.u<l.u)this.dirty.add(k)}}
+        if(l&&r.u===l.u&&this.texte(r.quand)===this.texte(l.quand))continue; // même version : tout l'historique n'est pas comparé à chaque lecture
+        if(l){const x=this.reunir(r,l,this.synced&&r.u>l.u);if(x.u!==l.u)ch=true;this.days[d]={...x,done:x.done||{}};if(r.u<x.u)this.dirty.add(k)}
+        else{this.days[d]=clone(r);ch=true}}}
     if(!this.ready){if(!seen.has('state')&&this.state.u)this.dirty.add('state');for(const d in this.days)if(!seen.has('d-'+d))this.dirty.add('d-'+d)}
-    this.ready=true;this.synced=true;this.mode='cloud';this.local();if(ch)Native.later();this.onChange(ch?'data':'mode');if(this.dirty.size)this.pump()},
+    this.ready=this.synced=true;this.flou=[];this.mode='cloud';this.local();if(ch)Native.later();this.onChange(ch?'data':'mode');if(this.dirty.size)this.pump()},
   async connect(){
     if(!window.claude||!claude.use)return;
     try{const[db,user]=await Promise.all([claude.use('db'),claude.use('user')]);const id=db&&user?await user.id():null;if(!id){this.seul=true;return}

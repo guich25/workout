@@ -449,10 +449,12 @@ test('compte : une suppression ou une correction en attente n’est pas annulée
   }
 });
 
+// Données de la version précédente : pas de date par valeur, mais la dernière version commune (« lu »).
+const ancienne = (a, lu) => { const r = JSON.parse(a.disque['workout.v1']), nu = ({ quand, ...o }) => o; r.state = nu(r.state); for (const d in r.days) r.days[d] = nu(r.days[d]); delete r.lu; return { 'workout.v1': JSON.stringify({ ...r, ...(lu ? { lu } : {}) }) }; };
+
 test('compte : sans version commune enregistrée, aucune mesure n’est perdue', async () => {
   const { A, B, ouvrir } = await deux(); fixe(B, '10:00:00', PESER); fixe(A, '11:00:00', EAU); await A.envoyer();
-  const { state, days, synced } = JSON.parse(B.disque['workout.v1']); // données d'une version précédente
-  const C = await ouvrir('2026-12-28T12:00:00', { 'workout.v1': JSON.stringify({ state, days, synced }) }); await C.lire('12:00:00'); await A.lire('12:00:00');
+  const C = await ouvrir('2026-12-28T12:00:00', ancienne(B)); await C.lire('12:00:00'); await A.lire('12:00:00');
   for (const a of [A, C]) assert.deepEqual(pesees(a), [76, 74]);
 });
 
@@ -492,8 +494,8 @@ test('compte : l’ordre de saisie des mensurations ne provoque aucun renvoi', a
 
 test('compte : mensurations gardées avec les données d’une version précédente', async () => {
   const { docs, A, B, ouvrir } = await deuxMens({ bras: 35 }); fixe(B, '10:00:00', noter({ cuisse: 55 })); fixe(A, '11:00:00', noter({ hanches: 95 })); await A.envoyer();
-  const r = JSON.parse(B.disque['workout.v1']); delete r.lu.mens; // version commune enregistrée sans les mensurations
-  const C = await ouvrir('2026-12-28T12:00:00', { 'workout.v1': JSON.stringify(r) }); await reunis(A, C, docs, [{ d: J, bras: 35, cuisse: 55, hanches: 95 }]);
+  const C = await ouvrir('2026-12-28T12:00:00', ancienne(B, { u: +new Date('2026-12-28T09:10:00'), poids: B.json('S().poids'), tour: [] })); // version commune enregistrée sans les mensurations
+  await reunis(A, C, docs, [{ d: J, bras: 35, cuisse: 55, hanches: 95 }]);
   const z = await deux(); fixe(z.B, '10:00:00', 'Store.set(s => { delete s.mens; })'); fixe(z.A, '11:00:00', noter({ bras: 35 })); await z.A.envoyer(); await reunis(z.A, z.B, z.docs, [{ d: J, bras: 35 }]);
 });
 
@@ -504,6 +506,89 @@ test('compte : « Tout effacer » vide les mensurations partout, et annuler une 
   await A.lire('11:00:01'); fixe(A, '11:00:02', noter({ cuisse: 55 })); await A.envoyer(); await B.lire('11:00:03');
   B.avancer('2026-12-28T11:00:04'); B.x("document.querySelector('#toast').querySelector('button')").onclick(); await B.envoyer(); await A.lire('11:30:00');
   await reunis(A, B, docs, [{ d: J, bras: 35, cuisse: 55 }]);
+});
+
+test('compte : une mesure corrigée ou supprimée, envoyée sans avoir relu le compte, n’est pas annulée', async () => {
+  const PREMIER = `Store.set(s => { s.tour = [{ d: addD(ymd(), -1), v: 92 }]; });${noter({ bras: 35 })}`, valeurs = a => [pesees(a), a.json('S().tour.map(z => z.v)'), a.json('S().mens.map(z => z.bras)')];
+  for (const [s, attendu] of [['s.poids[0].v = 73; s.tour[0].v = 90; s.mens[0].bras = 36;', [[73], [90], [36]]], ['s.poids = []; s.tour = []; s.mens = [];', [[], [], []]]])
+    for (const ordre of ['AB', 'BA']) for (const encore of [false, true]) {
+      const { docs, A, B } = await deux(), lire = async h => { for (const n of ordre) await ({ A, B })[n].lire(h); };
+      fixe(A, '09:10:00', PREMIER); await A.envoyer(); await B.lire('09:20:00'); await A.lire('09:20:00');
+      fixe(B, '10:00:00', `Store.set(s => { ${s} })`); fixe(A, '11:00:00', EAU); await A.envoyer(); await B.envoyer(); // B écrase le compte sans l'avoir relu
+      if (encore) { fixe(B, '11:10:00', 'Store.set(s => { s.pause = 90; })'); await B.envoyer(); }
+      await lire('12:00:00'); await lire('12:01:00');
+      for (const a of [A, B]) { assert.deepEqual(valeurs(a), attendu); if (!encore) assert.equal(a.x('S().t.eau'), 3000); }
+      const fin = JSON.stringify(docs); await lire('12:02:00'); assert.equal(JSON.stringify(docs), fin, 'plus aucun renvoi');
+    }
+});
+
+test('compte : correction, ajout et suppression en attente dans les données d’une version précédente', async () => {
+  for (const [s, v] of [['s.poids[0].v = 73;', [73]], ['s.poids.push({ d: ymd(), v: 74 });', [76, 74]], ['s.poids = [];', []]]) {
+    const { docs, A, B, ouvrir } = await deux(), { u, poids, tour, mens } = B.json('S()');
+    fixe(B, '10:00:00', `Store.set(s => { ${s} })`); fixe(A, '11:00:00', EAU); await A.envoyer(); delete docs.state.quand;
+    const C = await ouvrir('2026-12-28T12:00:00', ancienne(B, { u, poids, tour, mens })); await C.lire('12:00:00'); await A.lire('12:00:00');
+    for (const a of [A, C]) { assert.deepEqual(pesees(a), v); assert.equal(a.x('S().t.eau'), 3000); }
+  }
+  const { docs, A, B, ouvrir } = await deux(), { u, poids, tour, mens } = B.json('S()'); // supprimée ailleurs par une version précédente
+  fixe(A, '11:00:00', OTER); await A.envoyer(); delete docs.state.quand;
+  const C = await ouvrir('2026-12-28T12:00:00', ancienne(B, { u, poids, tour, mens })); await C.lire('12:00:00'); assert.deepEqual(pesees(C), []);
+});
+
+// Journées et tests de niveau : B a une saisie en attente, A enregistre ensuite. Chaque cas est joué en relisant ou non le compte avant l'envoi, page fermée ou non, dans les deux ordres.
+const journee = a => a.json(`Store.day('${J}')`), EAU250 = 'Store.edit(ymd(), D => { (D.eau = D.eau || []).push({ v: 250, at: Date.now() }); })', BLOC = "saveWork(ymd(), 'b1', 'pushup', [10, 9], 'good', 60)";
+const partout = async (avant, enB, enA, verifier) => {
+  for (const ecrase of [false, true]) for (const ferme of [false, true]) for (const ordre of ['AB', 'BA']) {
+    let { docs, A, B, ouvrir } = await deux(); if (avant) { fixe(A, '09:10:00', avant); await A.envoyer(); await B.lire('09:20:00'); await A.lire('09:20:00'); }
+    fixe(B, '10:00:00', enB); fixe(A, '11:00:00', enA); await A.envoyer(); if (ecrase) await B.envoyer();
+    if (ferme) B = await ouvrir('2026-12-28T11:30:00', B.disque);
+    for (const h of ['12:00:00', '12:01:00']) for (const n of ordre) await ({ A, B })[n].lire(h);
+    for (const a of [A, B]) verifier(a);
+    const fin = JSON.stringify(docs); for (const a of [B, A]) await a.lire('12:02:00'); assert.equal(JSON.stringify(docs), fin, 'plus aucun renvoi');
+  }
+};
+
+test('compte : test de niveau en attente gardé, avec son effet sur le programme, malgré un réglage changé ailleurs', async () => {
+  const TEST = 'Store.set(s => { const c = { pushup: 20 }; s.tests.push({ d: ymd(), ...c }); s.cal = { ...s.cal, ...c, d: ymd() }; Bilan.regler(s.prog, c); })';
+  const t = app(); t.x(PROFIL); t.x(TEST); const niveau = t.json('S().prog.pushup'); assert.ok(niveau);
+  await partout('', TEST, EAU, a => { assert.deepEqual(a.json('S().tests'), [{ d: J, pushup: 20 }]); assert.deepEqual(a.json('S().prog.pushup'), niveau); assert.deepEqual(a.json('S().cal'), { pushup: 20, d: J }); assert.equal(a.x('S().t.eau'), 3000); });
+  await partout('', TEST, 'Store.set(s => { s.tests.push({ d: ymd(), plank: 60 }); })', a => assert.deepEqual(a.json('S().tests'), [{ d: J, plank: 60, pushup: 20 }])); // deux tests du même jour
+});
+
+test('compte : bloc en attente et eau ajoutée ailleurs le même jour, réunis une seule fois', async () => {
+  await partout(EAU250, BLOC, EAU250, a => { const D = journee(a); assert.equal(D.done.b1.x, 'pushup'); assert.deepEqual(D.eau.map(z => z.v), [250, 250]); });
+  await partout('', EAU250 + ';Store.edit(ymd(), D => { D.som = 2; D.food = [{ n: "Œuf", g: 6, at: 1 }]; })', EAU250, a => { const D = journee(a); assert.equal(D.eau.length, 2); assert.equal(D.som, 2); assert.equal(D.food.length, 1); });
+});
+
+test('compte : une action décochée ou une saisie retirée ne revient pas', async () => {
+  const sans = a => { const D = journee(a); assert.ok(!('b1' in D.done)); assert.ok(D.done.crea); assert.deepEqual((D.eau || []).length, 0); };
+  const RETIRER = "undo(ymd(), 'b1'); Store.edit(ymd(), D => { D.eau.pop(); })", AUTRE = 'Store.edit(ymd(), D => { D.done.crea = { at: 1 }; })';
+  await partout(BLOC + ';' + EAU250, RETIRER, AUTRE, sans); await partout(BLOC + ';' + EAU250, AUTRE, RETIRER, sans);
+  await partout(BLOC, "undo(ymd(), 'b1')", 'Store.edit(ymd(), D => {})', a => assert.deepEqual(journee(a).done, {}));
+});
+
+test('compte : « Tout effacer » et une restauration l’emportent sur les journées reçues avant', async () => {
+  const VIDER = 'for (const d in Store.days) Store.edit(d, D => { for (const k in D) delete D[k]; D.done = {}; })';
+  await partout(BLOC + ';' + EAU250, EAU, VIDER, a => assert.deepEqual([journee(a).done, journee(a).eau], [{}, undefined]));
+  await partout(BLOC + ';globalThis.copie = Sauve.texte()', EAU, `Store.edit(ymd(), D => { delete D.done.b1; }); ${EAU250}; Sauve.restaurer(Sauve.lire(copie))`, a => { assert.ok(journee(a).done.b1); assert.equal(journee(a).eau, undefined); });
+});
+
+test('compte : premier contact d’un appareil déjà rempli, tout est réuni et le programme du compte reste', async () => {
+  const { docs, A, ouvrir } = await deux(); fixe(A, '09:10:00', BLOC + ';' + EAU250 + ';Store.set(s => { s.prog.pullup = { lvl: 1, reps: 7, slow: 0 }; s.tests.push({ d: ymd(), pullup: 9 }); })'); await A.envoyer();
+  const neuf = pret('2026-12-28T10:00:00'); neuf.x('Store.set(s => { s.prog.pullup = { lvl: 0, reps: 3, slow: 0 }; s.tests.push({ d: ymd(), plank: 40 }); s.poids = [{ d: ymd(), v: 74 }]; })'); neuf.x(EAU250 + ';Store.edit(ymd(), D => { D.done.crea = { at: 1 }; })');
+  const C = await ouvrir('2026-12-28T10:05:00', neuf.disque); await C.lire('10:05:00'); await A.lire('10:06:00');
+  for (const a of [A, C]) { assert.deepEqual(Object.keys(journee(a).done).sort(), ['b1', 'crea']); assert.equal(journee(a).eau.length, 2); assert.equal(a.x('S().prog.pullup.reps'), 7); assert.deepEqual(a.json('S().tests'), [{ d: J, plank: 40, pullup: 9 }]); assert.deepEqual(pesees(a), [76, 74]); }
+});
+
+test('compte : journées enregistrées par une version précédente', async () => {
+  const { docs, A, B, ouvrir } = await deux(), k = 'd-' + J, lu = B.json('S()');
+  fixe(A, '09:10:00', BLOC + ';' + EAU250); await A.envoyer(); await B.lire('09:20:00');
+  for (const x in docs) delete docs[x].quand;
+  let C = await ouvrir('2026-12-28T10:00:00', ancienne(B, lu)); await C.lire('10:00:00'); assert.ok(journee(C).done.b1); assert.equal(journee(C).eau.length, 1);
+  C = await ouvrir('2026-12-28T10:00:00', ancienne(B, lu)); // le compte a reçu de l'eau d'une version précédente, et C coche avant de l'avoir lu
+  docs[k] = { ...docs[k], u: +new Date('2026-12-28T09:30:00'), eau: [...docs[k].eau, { v: 500, at: 5 }] }; delete docs[k].quand; fixe(C, '10:00:00', 'Store.edit(ymd(), D => { D.done.crea = { at: 1 }; })');
+  C = await ouvrir('2026-12-28T10:05:00', C.disque); await C.lire('10:05:00'); assert.deepEqual(Object.keys(journee(C).done).sort(), ['b1', 'crea']); assert.equal(journee(C).eau.length, 2);
+  C = await ouvrir('2026-12-28T11:00:00', ancienne(B, lu)); docs[k] = { u: +new Date('2026-12-28T10:30:00'), done: {} }; // décoché ailleurs par une version précédente
+  await C.lire('11:00:00'); assert.deepEqual(journee(C).done, {});
 });
 
 test('sauvegarde : aller-retour identique, fichier abîmé refusé, balises retirées', () => {
