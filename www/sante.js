@@ -14,7 +14,7 @@ const Sante={__proto__:reglage('workout-sante',{on:false,possible:false,accords:
     for(const k in vus)if(vus[k]<lim)delete vus[k];
     const P=(r.poids||[]).filter(neuf).filter(o=>o.kg>=30&&o.kg<=300).sort((a,b)=>a.t-b.t),aj=[];
     for(const o of P){const d=jour(o.t);if(bon(d)&&!S().poids.some(p=>p.d===d)&&!aj.some(p=>p.d===d))aj.push({d,v:Math.round(o.kg*10)/10,hc:1,t:o.t})}
-    if(aj.length){Store.set(s=>{s.poids=[...s.poids,...aj.map(({d,v,hc})=>({d,v,hc}))].sort((a,b)=>a.d<b.d?-1:1)});for(const o of aj)Store.edit(o.d,D=>{D.done.kg={at:o.t}})}
+    if(aj.length){Store.set(s=>{s.poids=[...s.poids,...aj.map(({d,v,hc})=>({d,v,hc}))].sort((a,b)=>a.d<b.d?-1:1)});for(const o of aj)Store.edit(o.d,D=>{D.done.kg={at:o.t};if(D.skip)delete D.skip.kg})}
     // Nuit : durée totale des sessions finies ce jour-là, sans compter deux fois celles qui se recouvrent. Les siestes de moins de 2 h sont ignorées.
     const N={};for(const s of(r.sommeil||[]).filter(s=>s.b-s.a>=72e5))(N[jour(s.b)]=N[jour(s.b)]||[]).push([s.a,s.b]);
     for(const d in N){let fin=0,m=0;for(const[a,b]of N[d].sort((a,b)=>a[0]-b[0])){m+=Math.max(0,b-Math.max(a,fin));fin=Math.max(fin,b)}m=Math.round(m/6e4);if(bon(d)&&m<=1080&&Store.day(d).dodo!==m)Store.edit(d,D=>{D.dodo=m})}

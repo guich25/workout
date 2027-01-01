@@ -439,7 +439,7 @@ function check(d,id){
   if(s.done){const old=clone(s.done);const lies=Object.entries(Store.day(d).done).filter(([,v])=>v.par===id);undo(d,id);toast('Décoché.',()=>{Store.edit(d,D=>{D.done[id]=old;Object.assign(D.done,Object.fromEntries(lies))});if(old.feel)Store.set(z=>{z.prog[old.x]=old.nx})});return}
   if(id==='kg')return slotSheet(d,id);
   cocher(d,s);toast(`${s.t} : coché.`,()=>undo(d,id))}
-function weigh(d,v){Store.set(s=>{s.poids=s.poids.filter(z=>z.d!==d);s.poids.push({d,v});s.poids.sort((a,b)=>a.d<b.d?-1:1)});Store.edit(d,D=>{D.done.kg={at:dateDe(d,'kg')}});toast(`${kg(v)} kg enregistrés.`)}
+function weigh(d,v){Store.set(s=>{s.poids=s.poids.filter(z=>z.d!==d);s.poids.push({d,v});s.poids.sort((a,b)=>a.d<b.d?-1:1)});Store.edit(d,D=>{D.done.kg={at:dateDe(d,'kg')};if(D.skip)delete D.skip.kg});toast(`${kg(v)} kg enregistrés.`)}
 const lancer=(d,s)=>s.type==='seance'?Guide.open(s.p,d,s.id):Player.open(d,s.id,s.x);
 const ACT={
   tab:b=>{aller(b.dataset.t);history.replaceState(null,'','#'+tab);render();view.scrollTo?.(0,0);scrollTo(0,0)},
@@ -469,7 +469,7 @@ const ACT={
   // la ligne touchée reste sous le doigt quand le groupe d'au-dessus se replie
   bg:b=>{const k=b.dataset.k,y=b.getBoundingClientRect().top;BF.g=BF.g===k?'':k;render();const n=$(`[data-a=bg][data-k=${k}]`);scrollBy(0,n.getBoundingClientRect().top-y);n.focus({preventScroll:true})},bf:b=>{BF[b.dataset.k]=!BF[b.dataset.k];render()},
   free:b=>{shut2();Player.open(today,'x'+Date.now(),b.dataset.x)},
-  eau:b=>{const v=+b.dataset.v,n=v===500&&plan(today).find(s=>s.type==='water'&&!s.done);if(n)Store.edit(today,D=>{D.done[n.id]={at:Date.now()}});else Store.edit(today,D=>{(D.eau=D.eau||[]).push({v,at:Date.now()})});render();toast(`${v} ml ajoutés.`,()=>Store.edit(today,D=>{if(n)delete D.done[n.id];else D.eau.pop()}))},
+  eau:b=>{const v=+b.dataset.v,n=v===500&&plan(today).find(s=>s.type==='water'&&!s.done);if(n)cocher(today,n);else Store.edit(today,D=>{(D.eau=D.eau||[]).push({v,at:Date.now()})});render();toast(`${v} ml ajoutés.`,()=>Store.edit(today,D=>{if(n){delete D.done[n.id];if(n.skip)(D.skip=D.skip||{})[n.id]=1}else D.eau.pop()}))},
   eauundo:()=>{Store.edit(today,D=>{D.eau.pop()});render()},
   food:b=>{const f=FOODS[b.dataset.i];Store.edit(today,D=>{(D.food=D.food||[]).push({n:f[0],g:f[1],k:f[2],at:Date.now()})});render();toast(`${f[0]} : ${f[1]} g de protéines.`,()=>Store.edit(today,D=>{D.food.pop()}))},
   adapt:()=>adaptSheet(),adk:b=>{const k=b.dataset.k;Store.edit(today,D=>{const a=D.ad=D.ad||{};if(a[k])delete a[k];else a[k]=1});adaptSheet()},
@@ -557,7 +557,7 @@ document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,v=i=>
   if(Ecrans.FORMS[f.id])return Ecrans.FORMS[f.id]();
   if(f.id==='fkg'||f.id==='fkgs'){const n=val(v(f.id==='fkg'?'ikg':'skg'),30,300);if(!n)return bad('Entre un poids entre 30 et 300 kg.');weigh(f.dataset.d||today,n);shut2()}
   if(f.id==='fcm'){const n=val(v('icm'),40,200);if(!n)return bad('Entre une mesure entre 40 et 200 cm.');Store.set(s=>{s.tour=s.tour.filter(z=>z.d!==today);s.tour.push({d:today,v:n})});toast('Mesure enregistrée.')}
-  if(f.id==='ffood'){const{id,d}=f.dataset,g=val(v('mg'),0,400);if(g==null)return bad('Indique les protéines en grammes.');Store.edit(d,D=>{D.done[id]={at:dateDe(d,id),g,k:val(v('mk'),0,9000)||0}});shut();toast('Repas enregistré.')}
+  if(f.id==='ffood'){const{id,d}=f.dataset,g=val(v('mg'),0,400);if(g==null)return bad('Indique les protéines en grammes.');Store.edit(d,D=>{D.done[id]={at:dateDe(d,id),g,k:val(v('mk'),0,9000)||0};if(D.skip)delete D.skip[id]});shut();toast('Repas enregistré.')}
   if(f.id==='fch'){const n=val(v('ich'),1,60),l=Charge.liste();if(!n)return bad('Entre un poids entre 1 et 60 kg.');const o=Charge.ajouter(l,n);if(o.length===l.length)return bad('Ce poids est déjà dans ta liste.');Store.set(s=>Charge.regler(s,o));toast(`${num(n)} kg ajoutés.`)}
   if(f.id==='flieu'){const n=v('ln').trim();if(!n)return bad('Donne un nom à ce lieu.');Store.set(s=>{(s.lieux=s.lieux||[]).push({n,eq:{bar:false,dipbars:false,armrest:false,kb:false,rope:false,banc:true}})});LI=S().lieux.length;shut();toast(`${n} ajouté. Coche le matériel que tu y trouves.`)}
   if(f.id==='fsea'){const d=v('sd'),m=v('st')&&toMin(v('st')),l=seaBlocs(f.dataset.k);if(m===''||m==null)return bad('Choisis une heure.');if(new Date(+dt(d).setHours(0,m,0,0))<Date.now()-6e4)return bad('Cette heure est déjà passée.');

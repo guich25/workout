@@ -668,6 +668,28 @@ test('cocher à l’écran ou depuis une notification, à la même heure : même
   }
 });
 
+const envoyer = (a, id, dataset, champs) => { for (const k in champs) a.c.document.getElementById(k).value = champs[k]; a.ecoute.submit[0]({ preventDefault() {}, target: { id, dataset } }); };
+for (const [moyen, id, saisir] of [
+  ['« + 500 ml »', 'w0', a => a.x('App.eau()')],
+  ['le formulaire de repas', 'f1', a => envoyer(a, 'ffood', { id: 'f1', d: a.x('ymd()') }, { mg: '30', mk: '500' })],
+  ['la pesée', 'kg', a => envoyer(a, 'fkg', {}, { ikg: '74,5' })],
+  ['une pesée lue dans Santé Connect', 'kg', a => a.x("Store.set(s => { s.poids = []; }); Sante.ranger({ poids: [{ id: 'balance', kg: 74.5, t: Date.now() }] })")],
+  ['la fin d’une séance', 'b0', a => a.x("saveWork(ymd(), 'b0', plan(ymd()).find(s => s.id === 'b0').x, [5], 'good', 60)")],
+]) test(`action passée puis enregistrée avec ${moyen} : plus « passé », comptée dans le score`, () => {
+  const a = pret('2026-12-28T12:00:00'), action = () => a.json(`plan(ymd()).find(s => s.id === '${id}')`), score = () => a.json('score(ymd())');
+  a.x(`Store.edit(ymd(), D => { D.skip = { ${id}: 1 }; })`); const avant = score(); assert.ok(action().skip);
+  saisir(a); assert.ok(action().done); assert.equal(action().skip, false, 'encore marquée « passé »');
+  assert.deepEqual([score().n, score().of], [avant.n + 1, avant.of + 1]);
+});
+
+test('eau ajoutée puis annulée : « passé » revient seulement si l’action l’était', () => {
+  for (const passe of [true, false]) {
+    const a = pret('2026-12-28T12:00:00'); if (passe) a.x('Store.edit(ymd(), D => { D.skip = { w0: 1 }; })');
+    const avant = a.json('score(ymd())'); a.x('App.eau()'); a.x("document.querySelector('#toast').querySelector('button')").onclick();
+    const w = a.json("plan(ymd()).find(s => s.id === 'w0')"); assert.ok(!w.done); assert.equal(w.skip, passe); assert.deepEqual(a.json('score(ymd())'), avant);
+  }
+});
+
 test('Santé Connect : deux bouteilles à la même heure restent deux enregistrements', () => {
   const a = pret('2026-12-28T07:00:00'); a.x(`Store.edit('${HIER}', D => { D.shift = { w0: 600, w1: 600, w2: 600 }; })`); apres(a);
   a.x(`App.geste('done', { d: '${HIER}', ids: ['w0', 'w1', 'w2'] }, Date.now()); Sante.garder({ on: true, possible: true, depuis: '2026-12-01', accords: ['WRITE_HYDRATION'] })`);
