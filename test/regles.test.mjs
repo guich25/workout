@@ -221,6 +221,56 @@ test('compte : sans version commune enregistrée, aucune mesure n’est perdue',
   for (const a of [A, C]) assert.deepEqual(pesees(a), [76, 74]);
 });
 
+// Mensurations : plusieurs mesures par date, réunies une par une.
+const noter = o => `Mesures.noter(ymd(), ${JSON.stringify(o)})`, mens = a => a.json('S().mens'), J = '2026-12-28';
+const deuxMens = async o => { const z = await deux(); fixe(z.A, '09:10:00', noter(o)); await z.A.envoyer(); await z.B.lire('09:20:00'); assert.deepEqual(mens(z.B), [{ d: J, ...o }]); return z; };
+const reunis = async (A, B, docs, attendu) => {
+  await B.lire('12:00:00'); await A.lire('12:00:00'); for (const a of [A, B]) assert.deepEqual(mens(a), attendu);
+  const avant = JSON.stringify(docs.state); for (const h of ['12:01:00', '12:02:00']) { await B.lire(h); await A.lire(h); } assert.equal(JSON.stringify(docs.state), avant, 'plus aucun renvoi');
+};
+
+test('compte : mensuration en attente gardée malgré un réglage plus récent ailleurs', async () => {
+  const { docs, A, B } = await deux(); fixe(B, '10:00:00', noter({ bras: 35 })); fixe(A, '11:00:00', EAU); await A.envoyer();
+  await reunis(A, B, docs, [{ d: J, bras: 35 }]); for (const a of [A, B]) assert.equal(a.x('S().t.eau'), 3000);
+});
+
+test('compte : deux mensurations du même jour sont réunies, et une correction suit à côté d’un ajout', async () => {
+  for (const ecrase of [false, true]) { // B relit le compte, ou l'écrase sans l'avoir relu
+    const { docs, A, B } = await deux(); fixe(B, '10:00:00', noter({ cuisse: 55 })); fixe(A, '11:00:00', noter({ bras: 35 })); await A.envoyer(); if (ecrase) { await B.envoyer(); await A.lire('11:30:00'); }
+    await reunis(A, B, docs, [{ d: J, bras: 35, cuisse: 55 }]);
+  }
+  const { docs, A, B } = await deuxMens({ bras: 35 }); fixe(B, '10:00:00', noter({ bras: 36 })); fixe(A, '11:00:00', noter({ cuisse: 55 })); await A.envoyer();
+  await reunis(A, B, docs, [{ d: J, bras: 36, cuisse: 55 }]);
+});
+
+test('compte : une mensuration supprimée ne revient pas, et une entrée vidée disparaît', async () => {
+  const VIDER = 'Store.set(s => { s.mens = []; })';
+  let { docs, A, B } = await deuxMens({ bras: 35, cuisse: 55 }); fixe(A, '11:00:00', VIDER); await A.envoyer(); await reunis(A, B, docs, []);
+  ({ docs, A, B } = await deuxMens({ bras: 35 })); fixe(B, '10:00:00', VIDER); fixe(A, '11:00:00', EAU); await A.envoyer(); await reunis(A, B, docs, []); // suppression en attente
+  ({ docs, A, B } = await deuxMens({ bras: 35 })); fixe(B, '10:00:00', noter({ cuisse: 55 })); fixe(A, '11:00:00', VIDER); await A.envoyer(); await reunis(A, B, docs, [{ d: J, cuisse: 55 }]);
+});
+
+test('compte : l’ordre de saisie des mensurations ne provoque aucun renvoi', async () => {
+  const { docs, A, B } = await deuxMens({ cuisse: 55, bras: 35 }), u = docs.state.u;
+  await reunis(A, B, docs, [{ d: J, bras: 35, cuisse: 55 }]); assert.equal(docs.state.u, u);
+});
+
+test('compte : mensurations gardées avec les données d’une version précédente', async () => {
+  const { docs, A, B, ouvrir } = await deuxMens({ bras: 35 }); fixe(B, '10:00:00', noter({ cuisse: 55 })); fixe(A, '11:00:00', noter({ hanches: 95 })); await A.envoyer();
+  const r = JSON.parse(B.disque['workout.v1']); delete r.lu.mens; // version commune enregistrée sans les mensurations
+  const C = await ouvrir('2026-12-28T12:00:00', { 'workout.v1': JSON.stringify(r) }); await reunis(A, C, docs, [{ d: J, bras: 35, cuisse: 55, hanches: 95 }]);
+  const z = await deux(); fixe(z.B, '10:00:00', 'Store.set(s => { delete s.mens; })'); fixe(z.A, '11:00:00', noter({ bras: 35 })); await z.A.envoyer(); await reunis(z.A, z.B, z.docs, [{ d: J, bras: 35 }]);
+});
+
+test('compte : « Tout effacer » vide les mensurations partout, et annuler une suppression ne retire pas une mesure reçue entre-temps', async () => {
+  const toucher = async (a, action, d) => { a.ecoute.click[0]({ target: { closest: () => ({ dataset: { a: action, d } }) } }); await new Promise(r => setImmediate(r)); };
+  let { docs, A, B } = await deuxMens({ bras: 35 }); B.avancer('2026-12-28T11:00:00'); await toucher(B, 'reset2'); await B.envoyer(); await A.lire('11:30:00'); await reunis(A, B, docs, []);
+  ({ docs, A, B } = await deuxMens({ bras: 35 })); B.avancer('2026-12-28T11:00:00'); await toucher(B, 'mensdel', J); assert.deepEqual(mens(B), []); await B.envoyer();
+  await A.lire('11:00:01'); fixe(A, '11:00:02', noter({ cuisse: 55 })); await A.envoyer(); await B.lire('11:00:03');
+  B.avancer('2026-12-28T11:00:04'); B.x("document.querySelector('#toast').querySelector('button')").onclick(); await B.envoyer(); await A.lire('11:30:00');
+  await reunis(A, B, docs, [{ d: J, bras: 35, cuisse: 55 }]);
+});
+
 test('sauvegarde : aller-retour identique, fichier abîmé refusé, balises retirées', () => {
   const a = pret(); a.x("saveWork(ymd(), 'b1', 'pushup', [10, 9], 'good', 60)"); const t = a.x('Sauve.texte()');
   const b = app(); b.c.t = t; b.x('Sauve.restaurer(Sauve.lire(t))');

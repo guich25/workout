@@ -93,7 +93,7 @@ const ACT={
   souffle:()=>souffleSheet(),zok:b=>{ZO.k=b.dataset.k;souffleSheet()},zom:b=>{ZO.m=+b.dataset.k;souffleSheet()},zogo:()=>{App.shut();Souffle.open(ZO.k,ZO.m)},
   hcv:()=>Native.SanteP.ouvrir().catch(()=>App.toast('Santé Connect ne s’ouvre pas sur ce téléphone.')),
   pas:async()=>{const e=await Pas.activer();App.render();App.toast(e==='REFUS'?'Accès refusé. Tu peux l’autoriser dans les réglages Android de l’application.':e==='ABSENT'?'Ce téléphone n’a pas les services Google Play nécessaires, ou ils sont trop anciens.':e?'Le compteur n’a pas démarré. Réessaie plus tard.':'Tes pas sont comptés à partir de maintenant.')},
-  mens:()=>mensSheet(),mensdel:b=>{const o=clone(S().mens);Store.set(s=>{s.mens=s.mens.filter(m=>m.d!==b.dataset.d)});mensSheet();App.render();App.toast('Mesures supprimées.',()=>Store.set(s=>{s.mens=o}))},
+  mens:()=>mensSheet(),mensdel:b=>{const o=S().mens.find(m=>m.d===b.dataset.d);Store.set(s=>{s.mens=s.mens.filter(m=>m.d!==b.dataset.d)});mensSheet();App.render();App.toast('Mesures supprimées.',()=>Mesures.noter(o.d,o))},
   mois:b=>moisSheet(b.dataset.m||ymd().slice(0,7)),
   recs:()=>recsSheet(),recf:b=>{Cuisine.F.t=b.dataset.k;recsSheet()},recv:b=>{Cuisine.F[b.dataset.k]=!Cuisine.F[b.dataset.k];recsSheet()},rec:b=>{RP=1;recSheet(b.dataset.k)},recp:b=>{RP=+b.dataset.k;recSheet(b.dataset.r)},
   recnote:b=>{const k=b.dataset.k,v=Cuisine.val(k),d=ymd();App.shut();plus(d,()=>Store.edit(d,D=>{(D.food=D.food||[]).push({n:RECETTES[k].n,g:v.g,k:v.k,at:Date.now()})}),`${RECETTES[k].n} : ${v.g} g de protéines.`)},

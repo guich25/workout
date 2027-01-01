@@ -35,21 +35,24 @@ const Store={
       catch(e){this.dirty.add(k);this.mode='err';if(e&&(e.code==='unavailable'||e.code==='resource_exhausted')&&fails++<2){await new Promise(r=>setTimeout(r,2500+Math.random()*1500));continue}break}}
     this.busy=false;this.onChange('mode')},
   // Mesures de la dernière version commune à l'appareil et au compte : sans elles, une pesée ajoutée ici ressemble à une pesée supprimée ailleurs.
-  commun(s){this.lu={u:s.u,poids:s.poids||[],tour:s.tour||[]}},
+  commun(s){this.lu={u:s.u,poids:s.poids||[],tour:s.tour||[],mens:s.mens||[]}},
+  // Une valeur par date ; pour les mensurations, une par date et par mesure, toujours dans le même ordre.
+  valeurs:(s,f)=>f==='mens'?(s.mens||[]).flatMap(({d,...o})=>Object.keys(o).sort().filter(k=>o[k]!=null).map(k=>({d,k,v:o[k]}))):s[f]||[],
   mesures(r){const l=this.state,lu=this.lu||{},v=z=>z&&z.v,m={};
-    for(const f of['poids','tour']){const[R,L,C]=[r,l,lu].map(s=>new Map((s[f]||[]).map(z=>[z.d,z])));
+    for(const f of['poids','tour','mens']){const[R,L,C]=[r,l,lu].map(s=>new Map(this.valeurs(s,f).map(z=>[z.d+(z.k||''),z])));
       m[f]=[...new Set([...R.keys(),...L.keys()])].sort().map(d=>{const a=R.get(d),b=L.get(d),c=C.get(d);
         // Rien de changé ici : le compte décide, sauf s'il a été écrasé par une version plus ancienne que la commune.
         if(v(b)===v(c))return r.u<lu.u?b||a:a;
         if(v(a)===v(c))return b;
         return this.synced&&r.u<l.u?b||a:a||b}).filter(Boolean)}
+    const e={};for(const{d,k,v}of m.mens)(e[d]=e[d]||{d})[k]=v;m.mens=Object.values(e);
     return m},
   take(docs){
     let ch=false;const seen=new Set(),avant=k=>!this.synced||!this.ready&&this.dirty.has(k),neuf=(a=[],b=[])=>[...a,...b.filter(x=>!a.some(y=>JSON.stringify(y)===JSON.stringify(x)))];
     for(const s of docs){const r=s.data(),k=s.id;if(!r)continue;seen.add(k);
       if(k==='state'){
         // Premier contact, ou saisie faite avant d'avoir reçu le compte : il fait foi. Sinon le plus récent l'emporte. Les mesures, elles, sont toujours réunies.
-        const l=this.state,base=avant(k)||r.u>l.u?r:l,m=l.u?this.mesures(r):{},autre=Object.keys(m).some(f=>JSON.stringify(m[f].map(z=>[z.d,z.v]))!==JSON.stringify((base[f]||[]).map(z=>[z.d,z.v])));
+        const l=this.state,base=avant(k)||r.u>l.u?r:l,m=l.u?this.mesures(r):{},plat=(s,f)=>JSON.stringify(this.valeurs(s,f).map(z=>[z.d,z.k,z.v])),autre=Object.keys(m).some(f=>plat(m,f)!==plat(base,f));
         if(base===r||autre){this.state={...newState(),...clone({...base,...m})};if(autre)this.state.u=Math.max(Date.now(),r.u+1,l.u+1);ch=true}
         if(r.u<this.state.u)this.dirty.add('state');
         this.commun(r)}
