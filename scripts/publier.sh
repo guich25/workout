@@ -3,9 +3,9 @@
 #   publier.sh verifier   dit si la version de build.gradle est à publier
 #   publier.sh <apk>      signe l'APK, contrôle son certificat et crée la release
 set -euo pipefail
-# APK 0.16.0, signé et installé à la main avant la première release : toute version publiée doit le remplacer.
+# Version 0.16.0 installée à la main avant la première release, signée avec la clé créée le 1er janvier 2027 : toute version publiée doit la remplacer.
 DERNIERE=v0.16.0 CODE_DERNIERE=18
-CERTIFICAT=5df0b1ac9f9461559174d2c1872ee32e6e76635e4e5681f91138168ae9149acb
+CERTIFICAT=9fa351bbe731662600617dd361cd908e5335db6b525854ed23017d5b1d26431b
 
 erreur() { echo "::error::$1"; exit 1; }
 code_de() { sed -nE 's/^ *versionCode ([0-9]+) *$/\1/p'; }
@@ -59,7 +59,7 @@ apk=$travail/workout.apk   # nom fixe : le README et l'application téléchargen
 "$outils/apksigner" sign "${options[@]}" --out "$apk" "$1" < /dev/null || erreur "La signature a échoué."
 
 certificats=$("$outils/apksigner" verify --print-certs "$apk" | sed -nE 's/^.*certificate SHA-256 digest: ([0-9a-f]+)$/\1/p' | sort -u)
-[[ $certificats == "$CERTIFICAT" ]] || erreur "Ce n'est pas la clé de la version 0.16.0 : la mise à jour serait refusée et rien n'est publié."
+[[ $certificats == "$CERTIFICAT" ]] || erreur "Ce n'est pas la clé de la version installée : la mise à jour serait refusée et rien n'est publié."
 contenu=$("$outils/aapt2" dump badging "$apk")
 [[ $contenu == "package: name='com.guich25.workout' versionCode='$code' versionName='$nom' "* ]] || erreur "L'APK ne correspond pas à la version $nom ($code)."
 [[ $contenu != *application-debuggable* ]] || erreur "L'APK est une version de débogage."

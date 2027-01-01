@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const SCRIPT = fileURLToPath(new URL('../scripts/publier.sh', import.meta.url));
-const CERTIFICAT = '5df0b1ac9f9461559174d2c1872ee32e6e76635e4e5681f91138168ae9149acb';
+const CERTIFICAT = '9fa351bbe731662600617dd361cd908e5335db6b525854ed23017d5b1d26431b';
 const CLES = { SIGNATURE_CLE: Buffer.from('fausse clé').toString('base64'), SIGNATURE_MOT_DE_PASSE: 'essai' };
 /** releases : lignes « tag estLaDerniere » ; avant : versionCode de la dernière ; panne : commande GitHub qui échoue. */
 const publier = (quoi, { nom = '0.17.0', code = 19, releases = '', avant = '', tag = '', panne = 'aucune', certificat = CERTIFICAT, signe = 0, apk = `versionCode='${code}' versionName='${nom}'`, cles = CLES } = {}) => {

@@ -35,7 +35,7 @@ L'APK `release` sort non signé. Pour qu'une mise à jour s'installe sans perdre
 
 ## Publier une version
 
-Augmenter `versionCode` et `versionName` (`1.2.3`) dans `android/app/build.gradle`, puis pousser sur `main`. Si les tests et l'essai sur émulateur passent, GitHub Actions signe l'APK et crée la release `v<versionName>`, avec le fichier `workout.apk`. Une version déjà publiée n'est jamais remplacée. Si `versionCode` n'augmente pas, ou si le certificat n'est pas celui de la version 0.16.0, rien n'est publié.
+Augmenter `versionCode` et `versionName` (`1.2.3`) dans `android/app/build.gradle`, puis pousser sur `main`. Si les tests et l'essai sur émulateur passent, GitHub Actions signe l'APK et crée la release `v<versionName>`, avec le fichier `workout.apk`. Une version déjà publiée n'est jamais remplacée. Si `versionCode` n'augmente pas, ou si le certificat n'est pas celui de la version installée, rien n'est publié.
 
 La clé se donne une seule fois, dans l'environnement GitHub `publication`, lisible depuis `main` seulement. Ne pas l'enregistrer dans les secrets du dépôt : toutes les branches pourraient la lire.
 
