@@ -107,7 +107,7 @@ await sleep(2500);
 
 // Voix, journée chargée et séance courte.
 console.log('voix française', await js('Voix.preparer().then(() => Voix.prete)'));
-await js(`App.render(); document.querySelector('[data-t=jour]').click()`); await sleep(1500); await js(`document.querySelector('.raps').scrollIntoView()`); await sleep(1500); shot('11-forme');
+await js(`App.render(); document.querySelector('[data-t=jour]').click()`); await sleep(1500); await js(`document.querySelector('[data-a=adapter]').click()`); await sleep(1500); shot('11-forme');
 await js(`document.querySelector('[data-a=eclair]').click()`); await sleep(3000); shot('12-cinq-minutes'); await js(`document.querySelector('#sheet').close()`);
 
 // Sauvegarde dans un fichier choisi, puis tenue à jour.

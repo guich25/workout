@@ -156,3 +156,20 @@ test('démonstrations réalistes : chaque mouvement a ses images, complètes et 
 test('le premier du mois s’écrit « 1er »', () => {
   const a = pret(), f = d => a.x(`fr('${d}', { day: 'numeric', month: 'long' })`); assert.equal(f('2027-01-01'), '1er janvier'); assert.equal(f('2027-01-11'), '11 janvier'); assert.equal(a.x("fr('2027-01-01', { month: 'long', year: 'numeric' })"), 'janvier 2027');
 });
+
+test('voix du coach : la française naturelle d’abord, et le choix est gardé', async () => {
+  const a = pret(); let dit; const v = (name, lang) => ({ name, lang, voiceURI: name });
+  a.c.speechSynthesis = { getVoices: () => [v('English', 'en-US'), v('Québec', 'fr-CA'), v('Basique', 'fr-FR'), v('Denise Natural', 'fr-FR')], cancel() {}, speak: u => { dit = u.voice?.name; } };
+  a.c.SpeechSynthesisUtterance = class {};
+  await a.x('Voix.preparer()'); assert.deepEqual(a.json('Voix.liste.map(v => v.n)'), ['Denise Natural', 'Basique', 'Québec']);
+  a.x("Voix.dire('Repos.')"); assert.equal(dit, 'Denise Natural');
+  await a.x("Voix.choisir('Basique')"); a.x("Voix.dire('Repos.')"); assert.equal(dit, 'Basique');
+  a.x('Voix.choix = ""'); await a.x('Voix.lire()'); assert.equal(a.x('Voix.choix'), 'Basique');
+});
+
+test('variante : nommée quand elle change l’exercice, celle du jour où il a été fait', () => {
+  const a = pret('2026-12-29T10:40:00'), n = (x, l) => a.json(`variante(EXO.${x}, ${l})`);
+  assert.deepEqual(n('pullup', 0), { n: 'Tractions négatives', d: 'Monte avec un appui' }); assert.equal(n('rope', 1).n, 'Corde à sauter'); assert.equal(n('squat', 0).n, 'Squats'); assert.equal(n('mob', 0).n, 'Mobilité');
+  a.x("Store.set(s => { s.startAt = 0; s.prog.pullup = { lvl: 1, reps: 5, slow: 0 }; }); Store.edit(ymd(), D => { D.add = { x1: { time: 700, x: 'pullup' }, x2: { time: 800, x: 'pullup' } }; D.done.x1 = { at: 1, x: 'pullup', lvl: 0, sets: [5], side: 1 }; })");
+  assert.deepEqual(a.json("plan(ymd()).filter(s => s.plus).map(s => s.t)"), ['Tractions négatives', 'Tractions en supination']);
+});

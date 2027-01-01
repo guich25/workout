@@ -41,6 +41,8 @@ function rx0(x,d){
   const cle=o.rythme||(F?'regulier':rythme(x,d,easy,w)),T=RYTHMES[cle],ph=tempo(e,cle,s.slow||0),reps=o.repetitions??(F?F.reps:T?Math.max(Math.min(e.lo,s.reps),Math.round(s.reps*T.k)):s.reps),pause=o.repos??(T&&T.repos?Math.max(rest,Math.min(90,rest+T.repos)):rest),one=ph.reduce((a,p)=>a+p[1],0),sd=e.side?2:1;
   return{...r,cle,ry:T,sets,reps,defi:!!F,base:o.repetitions??s.reps,rest:pause,ph,one,side:sd,sec:sets*sd*reps*one+(sets*(sd-1))*10+(sets-1)*pause};
 }
+// Nom de la variante quand elle change l'exercice (« Tractions négatives »), et sa précision entre parenthèses.
+function variante(e,lvl){const v=(e.lvls||[])[lvl]||'',[n,d]=v.split(' (');return e.lvls&&e.lvls.length>1&&n.startsWith(e.n.split(' ')[0])?{n,d:d?cap(d.replace(')','')):''}:{n:e.n,d:''}}
 const mins=s=>Math.max(1,Math.round(s/60));
 const num=v=>String(v).replace('.',',');
 // Dépense estimée en kcal par minute d'exercice : [bas, haut], ou null sans valeur publiée ou sans poids.
@@ -80,7 +82,7 @@ function plan(d){
   (D.rep||[]).forEach((q,i)=>{if(D.done['r'+i]||!(Store.day(q.d).done||{})[q.id])add('r'+i,l+165,'work',{x:real(menage(d,q.x,pris)||'mob',d),rep:q.d})});
   for(const id in D.add||{})add(id,D.add[id].time,'work',{x:real(D.add[id].x,d),plus:1,fixe:true,series:D.add[id].s});
   for(const s of out){s.done=D.done[s.id];s.skip=!!(D.skip&&D.skip[s.id]);s.rpt=!s.done&&(D.rpt||{})[s.id];
-    if(s.type==='work'){const x=s.done&&s.done.x||s.x;if(x!==s.x)delete s.gene;s.x=x;s.r=rx(x,d);if(s.series)s.r=Eclair.coupe(s.r,1e6,s.series)||s.r;s.t=EXO[x].n;s.s=`${s.r.defi?'Défi : ':''}${rxText(s.r)}, ${mins(s.r.sec)} min`}
+    if(s.type==='work'){const x=s.done&&s.done.x||s.x;if(x!==s.x)delete s.gene;s.x=x;s.r=rx(x,d);if(s.series)s.r=Eclair.coupe(s.r,1e6,s.series)||s.r;s.t=variante(EXO[x],s.done?s.done.lvl:s.r.lvl).n;s.s=`${s.r.defi?'Défi : ':''}${rxText(s.r)}, ${mins(s.r.sec)} min`}
   }
   if(d>=ymd())Agenda.decaler(d,out);
   for(const s of out)s.pre=!s.done&&dt(d).setHours(0,s.time,0,0)<S().startAt-6e5;

@@ -69,14 +69,22 @@ const Sauve={etat:null,timer:0,
 };
 
 /* ---------- Coach vocal ---------- */
-const Voix={prete:null,
+const ACCENTS={CA:'accent canadien',BE:'accent belge',CH:'accent suisse'};
+const Voix={prete:null,liste:[],choix:'',web:reglage('workout.voix',{id:''}),
   // voix : consignes parlées et bips ; bips : bips seuls ; muet
   get mode(){return S().son?S().voix===false?'bips':'voix':'muet'},
   suivant(){const m=this.mode;Store.set(s=>{s.son=m!=='bips';s.voix=m==='muet'});this.taire();return this.mode},
   async preparer(){if(this.mode!=='voix'||this.prete!=null)return;
-    if(Native.VoixP){this.prete=false;try{this.prete=(await Native.VoixP.preparer()).prete}catch(e){}}else this.prete=!!window.speechSynthesis},
+    if(Native.VoixP){this.prete=false;try{const r=await Native.VoixP.preparer();this.prete=r.prete;this.choix=r.choix||'';this.liste=(r.voix||[]).map((v,i)=>({id:v.id,n:`Voix ${i+1}${ACCENTS[v.pays]?`, ${ACCENTS[v.pays]}`:''}`}))}catch(e){}}
+    else if(this.prete=!!window.speechSynthesis)await this.lire()},
+  // Navigateur : la liste arrive parfois après coup. Les voix naturelles passent devant.
+  async lire(){const s=speechSynthesis,bien=v=>/natural|neural|premium|enhanced|google/i.test(v.name);
+    if(!s.getVoices().length)await new Promise(r=>{s.addEventListener?.('voiceschanged',r,{once:true});setTimeout(r,1000)});
+    const l=s.getVoices().filter(v=>/^fr/i.test(v.lang)).sort((a,b)=>/FR$/i.test(b.lang)-/FR$/i.test(a.lang)||bien(b)-bien(a));
+    this.liste=l.map(v=>({id:v.voiceURI,n:v.name}));this.choix=l.some(v=>v.voiceURI===this.web.etat.id)?this.web.etat.id:l.length?l[0].voiceURI:''},
+  async choisir(id){this.choix=id;if(Native.VoixP)await Native.VoixP.choisir({id});else this.web.garder({id})},
   dire(t,suite=false){if(this.mode!=='voix'||!this.prete||!t)return;this.dit=t;Musique.baisse(.5+t.length*.065);
     if(Native.VoixP){Native.VoixP.parler({texte:t,suite}).catch(()=>{});return}
-    try{if(!suite)speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';u.rate=1.05;speechSynthesis.speak(u)}catch(e){}},
+    try{if(!suite)speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';u.rate=1.05;const v=speechSynthesis.getVoices().find(v=>v.voiceURI===this.choix);if(v)u.voice=v;speechSynthesis.speak(u)}catch(e){}},
   taire(){if(Native.VoixP&&this.prete)Native.VoixP.taire().catch(()=>{});else try{speechSynthesis.cancel()}catch(e){}},
 };

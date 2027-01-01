@@ -1,5 +1,7 @@
 package com.guich25.workout;
 
+import android.speech.tts.Voice;
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -21,7 +23,19 @@ public class VoixPlugin extends Plugin {
     private void repondre(PluginCall call) {
         JSObject o = new JSObject();
         o.put("prete", parole != null && parole.prete());
+        JSArray liste = new JSArray();
+        if (parole != null) {
+            for (Voice v : parole.voix()) liste.put(new JSObject().put("id", v.getName()).put("pays", v.getLocale().getCountry()));
+            o.put("choix", parole.choix());
+        }
+        o.put("voix", liste);
         call.resolve(o);
+    }
+
+    @PluginMethod
+    public void choisir(PluginCall call) {
+        if (parole != null) parole.choisir(call.getString("id", ""));
+        call.resolve();
     }
 
     @PluginMethod
