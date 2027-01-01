@@ -43,7 +43,7 @@ L'APK `release` sort non signé. Pour qu'une mise à jour s'installe sans perdre
 | `www/previ.js` | Prévisions de poids, de répétitions et d'endurance |
 | `www/suivi.js` | Récupération par muscle, défis, photos, musique |
 | `www/mobile.js` | Agenda, code-barres, comptage par les capteurs |
-| `www/seances.js` | Journée adaptée, lieux, exclusions, parcours, figures, séances créées et contre la montre |
+| `www/seances.js` | Journée adaptée, lieux, charges, exclusions, parcours, figures, séances créées et contre la montre |
 | `www/carnet.js` | Mensurations, activités, pas, bilan du mois, exercices personnels, ton du coach |
 | `www/dehors.js` | Sorties par GPS, respiration guidée |
 | `www/recettes.js` | Aliments, recettes, menu de la semaine, courses |

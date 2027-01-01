@@ -10,6 +10,23 @@ const Lieu={
   du(d){const l=this.liste(d),D=Store.day(d),k=D.lieu??(dayType(d)==='bureau'?l.findIndex(x=>x.bureau):-1);return l[k]?k:0},
   eq(d){return{...LIEU0,...this.liste(d)[this.du(d)].eq}},
 };
+/* ---------- Charges ---------- */
+// Kettlebells et haltères, communs à tous les lieux. `eq.kg` est une liste ; une donnée plus ancienne contient un seul poids.
+const Charge={
+  liste(eq=S().eq){const l=[...new Set([].concat(eq.kg).map(Number).filter(v=>v>0))].sort((a,b)=>a-b);return l.length?l:[15]},
+  // Les répétitions de départ des exercices sont prévues pour 15 kg : la charge la plus proche sert de départ.
+  depart:l=>l.reduce((a,b)=>Math.abs(b-15)<Math.abs(a-15)?b:a),
+  // La progression déjà acquise reste attachée à la charge d'avant le changement.
+  regler(s,l){const k=this.depart(this.liste(s.eq));for(const x in s.prog)if(EXO[x]&&EXO[x].kb&&!s.prog[x].kg)s.prog[x].kg=k;s.eq.kg=l},
+  ajouter:(l,v)=>[...new Set([...l,Math.round(v*100)/100])].sort((a,b)=>a-b),
+  // Progression d'un exercice à la charge kg, sinon à celle proposée. o : semaine adaptée. Une charge qui n'est plus là laisse sa place à la plus proche en dessous ; plus lourd que prévu, on repart du bas de la fourchette.
+  prog(x,kg,o={}){const e=EXO[x],p=prog(x),s={...p,lvl:o.niveau??p.lvl,reps:o.repetitions??p.reps};if(!e.kb)return s;
+    const l=this.liste(),de=o.kg||p.kg||this.depart(l),k=kg||l.filter(v=>v<=de).pop()||l[0];return{...s,kg:k,...(k>de?{reps:Math.min(e.lo,s.reps),slow:0}:{})}},
+  // Blocs d'un même exercice par charge, la plus lourde d'abord ; 0 : charge inconnue, ou exercice sans charge.
+  groupes(W){const o={};for(const w of W)(o[w.kg||0]=o[w.kg||0]||[]).push(w);return Object.entries(o).map(([k,l])=>[+k,l]).sort((a,b)=>b[0]-a[0])},
+  texte:(x,kg)=>!EXO[x].kb?'':kg?`, ${num(kg)} kg`:', charge inconnue',
+  puces:(l,a)=>l.length?`<div class="chips kgs" role="group" aria-label="Tes charges">${l.map(v=>`<button type="button" ${a} data-v="${v}" aria-label="Retirer ${num(v)} kg">${num(v)} kg${App.ico('x')}</button>`).join('')}</div>`:'',
+};
 const BANC=['declin','pistolc','pikeup','bulg'];
 // Un exercice est possible si le lieu a son matériel et s'il n'est pas exclu.
 const orig=x=>EXO[x].base||x;
@@ -100,7 +117,7 @@ const Chrono=(()=>{
     el.innerHTML=`<header><button class="ib" data-c="close" aria-label="Quitter la séance">${App.ico('x')}</button><div><strong>${App.esc(C.c.n)}</strong><span>${C.c.t>1?`Tour ${q.t+1} sur ${C.c.t}`:`Exercice ${Math.max(0,C.i)+1} sur ${C.l.length}`}</span></div><span class="ib"></span></header>
       <div class="dots">${C.l.map((_,i)=>`<i class="${i<C.i?'on':i===C.i?'cur':''}"></i>`).join('')}</div>
       <div class="stage">${FIG.tag(r.pose,0,'pf')}</div>
-      <div class="read"><div class="big" id="chr"></div><div class="cue">${e.n}</div><p class="chq">${Circuit.unite(q.x,q.n)}</p><p class="tip" id="che">${pre?'À ton rythme, sans pause imposée. La technique passe avant le temps.':ecart()!=null?`${mmss(Math.abs(ecart()))} ${ecart()<=0?'d’avance sur':'de retard sur'} ton record`:nx?`Ensuite : ${EXO[nx.x].n.toLowerCase()}, ${Circuit.unite(nx.x,nx.n)}`:'Dernier exercice'}</p></div>
+      <div class="read"><div class="big" id="chr"></div><div class="cue">${e.n}</div><p class="chq">${Circuit.unite(q.x,q.n)}${r.kg?`, ${num(r.kg)} kg`:''}</p><p class="tip" id="che">${pre?'À ton rythme, sans pause imposée. La technique passe avant le temps.':ecart()!=null?`${mmss(Math.abs(ecart()))} ${ecart()<=0?'d’avance sur':'de retard sur'} ton record`:nx?`Ensuite : ${EXO[nx.x].n.toLowerCase()}, ${Circuit.unite(nx.x,nx.n)}`:'Dernier exercice'}</p></div>
       <footer><button class="ib" data-c="back" aria-label="Exercice précédent" ${C.i<1?'disabled':''}>${App.ico('prev')}</button><button class="go" data-c="next">${pre?'Partir':nx?'Fait, suivant':'Terminer'}</button><button class="ib" data-c="pause" aria-label="${C.run?'Pause':'Reprendre'}">${App.ico(C.run?'pause':'next')}</button></footer>`;peindre()}
   function peindre(){const b=document.getElementById('chr');if(!b)return;const t=C.i<0?`${Math.ceil(C.t)}<small>s</small>`:mmss(C.s);if(b.innerHTML!==t)b.innerHTML=t;
     const c=el.querySelector('.pf');if(c&&(C.run||!c.dataset.ok)){const q=Player.sample(C.r,C.a||0,{boucle:1}),m=typeof P3!=='undefined'&&P3[C.r.pose]||0;FIG.draw(c,C.r.pose,q.t,{...FIG.live(C.r.pose,q),pad:.84,up:.02,mir:!!m.alt&&q.rep%2===1});c.dataset.ok=1}}

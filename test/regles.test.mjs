@@ -79,6 +79,61 @@ test('décocher rend la progression d’avant', () => {
   a.x("undo(ymd(), 'b1')"); assert.deepEqual(a.json("prog('pushup')"), av);
 });
 
+// Charges du matériel et progression d'un exercice avec charge.
+const charges = (kg, prog) => { const a = pret(); a.c.q = { kg, prog }; a.x('Store.set(s => { s.chauf = false; if (q.kg) s.eq.kg = q.kg; if (q.prog) s.prog.goblet = q.prog; })'); return a; };
+const bloc = (a, sets, feel, kg = null) => a.x(`saveWork(ymd(), 'b1', 'goblet', [${sets}], '${feel}', 60, undefined, ${kg})`), fait = a => a.json("Store.day(ymd()).done.b1");
+
+test('charges : l’ancien poids unique devient la première, la liste est triée et sans doublon', () => {
+  const a = charges(16, { lvl: 0, reps: 14, slow: 1 });
+  assert.deepEqual(a.json('Charge.liste()'), [16]); assert.match(a.x('rxText(rx("goblet"))'), /^\d × \d+, 16 kg$/);
+  const ajouter = v => { a.c.document.getElementById('ich').value = v; a.ecoute.submit[0]({ preventDefault() {}, target: { id: 'fch', dataset: {} } }); };
+  for (const v of ['20,5', '12', '16', '0', '90', 'abc']) ajouter(v);
+  assert.deepEqual(a.json('S().eq.kg'), [12, 16, 20.5]);
+  // La progression acquise reste celle de l'ancienne charge.
+  assert.deepEqual(a.json('(r => [r.kg, r.base])(rx("goblet"))'), [16, 14]);
+  const b = app(); b.c.t = charges(16, { lvl: 0, reps: 14, slow: 1 }).x('Sauve.texte()'); b.x('Sauve.restaurer(Sauve.lire(t))');
+  assert.deepEqual(b.json('Charge.liste()'), [16]); assert.equal(b.x('rx("goblet").base'), 14);
+  assert.deepEqual(charges().json('Charge.liste()'), [15]); assert.deepEqual(charges(['x" a', 20, null, 12]).json('Charge.liste()'), [12, 20]);
+});
+
+test('charge : enregistrée avec les séries, celle choisie compte, décocher rend celle d’avant', () => {
+  const a = charges([12, 16, 20], { lvl: 0, reps: 12, slow: 0, kg: 16 }), av = a.json('S().prog.goblet');
+  bloc(a, '12, 12, 12', 'good'); assert.equal(fait(a).kg, 16); assert.deepEqual(a.json('S().prog.goblet'), { lvl: 0, reps: 13, slow: 0, kg: 16 });
+  a.x("undo(ymd(), 'b1')"); assert.deepEqual(a.json('S().prog.goblet'), av);
+  // Plus lourd choisi pour ce bloc : bas de la fourchette, et la suite part de là.
+  assert.equal(a.x('rx("goblet", ymd(), 20).base'), 8); bloc(a, '8, 8, 8', 'good', 20); assert.equal(fait(a).kg, 20); assert.deepEqual(a.json('S().prog.goblet'), { lvl: 0, reps: 9, slow: 0, kg: 20 });
+  a.x("undo(ymd(), 'b1')"); assert.deepEqual(a.json('S().prog.goblet'), av);
+  bloc(a, '12, 12, 12', 'good', 12); assert.deepEqual(a.json('S().prog.goblet'), { lvl: 0, reps: 13, slow: 0, kg: 12 });
+  a.x("saveWork(ymd(), 'b2', 'pushup', [8, 8], 'good', 60)"); assert.ok(!('kg' in a.json('{ ...Store.day(ymd()).done.b2, ...S().prog.pushup }')));
+  a.x("saveWork(ymd(), 'b3', 'goblet', [12], null)"); assert.equal(a.x('Store.day(ymd()).done.b3.kg'), 12); // coché sans séance
+});
+
+test('charge : en haut de la fourchette, la suivante avec moins de répétitions ; sans plus lourd, rien ne change', () => {
+  const p = (kg, reps, feel, l = [12, 16, 20], slow = 0) => { const a = charges(l, { lvl: 0, reps, slow, kg }); bloc(a, [reps, reps, reps], feel); return a.json('S().prog.goblet'); };
+  assert.deepEqual(p(12, 20, 'good'), { lvl: 0, reps: 8, slow: 0, kg: 16 }); assert.deepEqual(p(12, 20, 'good', [12, 16], 1), { lvl: 0, reps: 8, slow: 0, kg: 16 });
+  // La plus lourde : la descente ralentit deux fois, puis le haut de la fourchette.
+  assert.deepEqual(p(20, 20, 'good'), { lvl: 0, reps: 14, slow: 1, kg: 20 }); assert.deepEqual(p(20, 20, 'good', [20], 2), { lvl: 0, reps: 20, slow: 2, kg: 20 });
+  // Trop dur en bas de la fourchette : plus léger s'il y en a.
+  assert.deepEqual(p(16, 8, 'hard'), { lvl: 0, reps: 14, slow: 0, kg: 12 }); assert.deepEqual(p(12, 8, 'hard'), { lvl: 0, reps: 7, slow: 0, kg: 12 });
+});
+
+test('charge retirée : la plus proche en dessous, sinon plus lourd avec moins de répétitions', () => {
+  const r = l => charges(l, { lvl: 0, reps: 15, slow: 1, kg: 16 }).json('(r => [r.kg, r.base])(rx("goblet"))');
+  assert.deepEqual(r([8, 12, 20]), [12, 15]); assert.deepEqual(r([20, 24]), [20, 8]); assert.deepEqual(r([]), [15, 15]);
+  const a = charges([20], { lvl: 0, reps: 15, slow: 1, kg: 16 }); for (const t of ['jour', 'plan', 'nutri', 'prog', 'moi']) { a.c.location.hash = '#' + t; a.x('App.boot()'); } a.x('App.essayer()');
+  assert.ok(a.json('Previ.exercices()').length);
+});
+
+test('charge : changée avant de commencer, annoncée et gardée à la reprise', () => {
+  const a = charges([12, 16], { lvl: 0, reps: 12, slow: 0, kg: 12 }), el = a.c.document.getElementById('player'); el.querySelector = () => null;
+  const touche = p => el.ecoute.click({ target: { closest: q => q === '[data-p]' ? { dataset: { p }, setAttribute() {} } : null } });
+  a.x("Player.open(ymd(), 'b1', 'goblet')"); assert.match(el.innerHTML, /12 kg/); touche('kgplus'); assert.match(el.innerHTML, /16 kg/); assert.equal(a.x('Player.active.kg'), 16);
+  const avant = a.json('Player.active'); touche('kgplus'); assert.equal(a.x('Player.active.kg'), 16);
+  a.c.q = { ...avant, i: 1 }; a.x("Player.open(q.d, q.id, q.x, q)"); assert.equal(a.x('Player.active.kg'), 16);
+  for (let i = 0; i < 20 && a.x('!!Player.active'); i++) touche('next'); a.x('App.toast = t => { globalThis.dit = t; }');
+  el.ecoute.click({ target: { closest: q => q === '[data-feel]' ? { dataset: { feel: 'good' } } : null } }); assert.equal(fait(a).kg, 16);
+});
+
 // Séance ouverte dans la page simulée : `touche` appuie sur un bouton, `finir` passe toutes les étapes.
 const seance = x => {
   const a = app('2026-12-28T09:00:00'); a.x(PROFIL);
@@ -516,6 +571,15 @@ test('réponse d’une IA : guillemets, accolades et espaces insécables dans le
   assert.ok(lire(json('Coupée « ici ».').slice(0, -2)).err);
 });
 
+test('réponse d’une IA : le récap dit les charges, et ses répétitions gardent celle du moment', () => {
+  const a = charges([12, 16, 20.5], { lvl: 0, reps: 20, slow: 0, kg: 16 }); bloc(a, '20, 20, 20', 'good'); a.x("Store.set(s => { s.prog.goblet = { lvl: 0, reps: 18, slow: 0, kg: 16 }; })");
+  const r = a.x("Coach.recap('2026-12-28', '2027-01-04')"); assert.match(r, /Squat goblet, 16 kg/); assert.match(r, /de 12, 16 ou 20,5 kg/); assert.match(r, /- goblet : .*Charge prévue : 16 kg/);
+  const o = a.json("Coach.base('2027-01-04')"); o.exercices.goblet = { ...o.exercices.goblet, niveau: 0, repetitions: 20, charge: 40 }; a.c.t = JSON.stringify(o);
+  assert.equal(a.x("globalThis.lu = Coach.read(t, '2027-01-04'), lu.err"), undefined); a.x("Coach.apply('2027-01-04', lu.ov)"); a.avancer('2027-01-04T09:00:00');
+  // Passé à 20,5 kg dans la semaine : les 20 répétitions demandées restent à 16 kg, la suite vient la semaine d'après.
+  bloc(a, '20, 20, 20', 'good'); assert.equal(a.x('S().prog.goblet.kg'), 20.5); assert.deepEqual(a.json("['2027-01-07', '2027-01-11'].map(d => (r => [r.kg, r.base])(rx('goblet', d)))"), [[16, 20], [20.5, 8]]);
+});
+
 test('bilan de départ : aucun profil sans programme ni exercice impossible', () => {
   const a = pret();
   for (const kb of [0, 1]) for (const bar of [0, 1]) for (const calme of [0, 1]) for (const zone of ['', 'dos', 'genou', 'epaule', 'poignet']) for (const nb of [2, 5]) {
@@ -810,7 +874,7 @@ test('progrès : aucun gain de force annoncé après le retour à une variante p
 
 // Touche un record de l'écran Progrès et rend le panneau ouvert. `l` : [jours avant aujourd'hui, variante, séries, ressenti].
 const evolution = (x, l) => { const a = pret('2026-12-29T18:00:00');
-  a.x(`${JSON.stringify(l)}.forEach(([j, lvl, sets, feel], i) => Store.edit(addD(ymd(), -j), D => { D.done['x' + i] = { at: i + 1, x: '${x}', lvl, sets, side: 1, feel, sec: 60 }; })); location.hash = '#prog'; App.boot(); document.querySelector('#view').innerHTML = ''`);
+  a.x(`${JSON.stringify(l)}.forEach(([j, lvl, sets, feel, kg], i) => Store.edit(addD(ymd(), -j), D => { D.done['x' + i] = { at: i + 1, x: '${x}', lvl, sets, side: 1, feel, sec: 60, kg }; })); location.hash = '#prog'; App.boot(); document.querySelector('#view').innerHTML = ''`);
   const touche = o => a.ecoute.click[0]({ target: { closest: () => ({ dataset: o }) } }), html = q => a.x(`document.querySelector('${q}').innerHTML`);
   touche({ a: 'page', k: 'defis' }); assert.ok(html('#view').includes(`data-a="evo" data-x="${x}"`)); touche({ a: 'evo', x }); return html('#sheet'); };
 test('évolution : courbe de la meilleure série, changement de variante nommé, séances avec leur ressenti', () => {
@@ -821,10 +885,26 @@ test('évolution : courbe de la meilleure série, changement de variante nommé,
   const l = h.split('<li>').slice(1); assert.equal(l.length, 6);
   for (const [i, t] of [['29 décembre', '11, 9', 'Ressenti non indiqué'], ['28 décembre', '10, 6', 'Pas terminé'], ['28 décembre', '9, 8', 'Difficile, mais terminé'], ['26 décembre', '8, 7', 'Trop dur'], ['23 décembre', '20, 16', 'Pompes sur les genoux. Juste bien']].entries()) for (const m of t) assert.ok(l[i].includes(m), m);
 });
+test('évolution : une charge plus lourde coupe la courbe et se lit, une charge inconnue le reste', () => {
+  const h = evolution('goblet', [[9, 0, [15], 'good'], [6, 0, [18], 'good', 16], [3, 0, [20], 'good', 16], [1, 0, [8], 'good', 20]]);
+  assert.equal(h.split('stroke-dasharray').length - 1, 2); assert.match(h, />20 kg</); assert.match(h, /changement de charge/); assert.match(h, /Charge inconnue\. Juste bien/); assert.match(h, /20 kg\. Juste bien/);
+});
 test('évolution : une seule séance, pas de courbe ; une tenue se lit en secondes ; valeurs égales', () => {
   const un = evolution('plank', [[2, 0, [40, 35], 'good']]); assert.doesNotMatch(un, /<svg viewBox="0 0 330/); assert.match(un, /40, 35 s/); assert.match(un, /27 décembre/);
   for (const v of [40, 0]) { const h = evolution('plank', [[3, 0, [50], 'good'], [2, 0, [v], 'good'], [1, 0, [v], 'good']]); assert.doesNotMatch(h, /NaN|Infinity/); assert.match(h, /en secondes/); assert.doesNotMatch(h, /stroke-dasharray/); }
   assert.doesNotMatch(evolution('plank', [[2, 0, [40], 'good'], [1, 0, [40], 'good']]), /NaN|Infinity/);
+});
+
+test('records, mois et preuve : deux charges ne se comparent pas, une charge inconnue le reste', () => {
+  const a = pret('2026-12-28T09:00:00'); a.x("Store.set(s => { s.start = '2026-10-05'; s.startAt = 0; s.eq.kg = [16, 20]; })");
+  const note = l => l.forEach(([d, kg, n], i) => { a.c.q = { at: 1, x: 'goblet', lvl: 0, sets: [n], side: 1, feel: 'good', sec: 60, ...(kg ? { kg } : {}) }; a.x(`Store.edit('${d}', D => { D.done.g${i} = q; })`); });
+  note([['2026-11-10', 0, 18], ['2026-11-12', 16, 14], ['2026-12-10', 16, 15], ['2026-12-12', 20, 8]]);
+  a.c.location.hash = '#prog'; a.x('App.boot()');
+  assert.deepEqual(a.json('Charge.groupes(allWork()).map(([k, l]) => [k, l.length])'), [[20, 1], [16, 2], [0, 1]]);
+  assert.deepEqual(a.json("Mois.calc('2026-12').rec"), [{ x: 'goblet', b: 15, o: 14, kg: 16 }]);
+  const f = () => a.json("Preuve.force('2026-10-05', ymd())");
+  assert.equal(f().moy, null); assert.ok(f().l[0].dur); assert.equal(f().l[0].kg, 20);
+  note([['2026-12-13', 20, 8], ['2026-12-14', 20, 10], ['2026-12-15', 20, 10]]); assert.ok(f().moy > 0);
 });
 
 test('restauration : une séance sans liste est refusée', () => {

@@ -51,17 +51,18 @@ function tempo(e,cle,slow=0){
     if(q.r==='tenue'&&T.tenue!=null)p[1]=T.tenue?Math.max(p[1],T.tenue):0;if(q.r==='eff')p[1]=Math.max(p[1]*(T.eff||1),T.effMin||.5)}
   const l=ph.filter(q=>q.p[1]>0),tot=l.reduce((a,q)=>a+q.p[1],0),de=l.find(q=>q.r==='desc');if(tot>8&&de)de.p[1]=Math.max(2,de.p[1]-(tot-8));
   return l.map(q=>{q.p[1]=Math.round(q.p[1]*10)/10;return q.p})}
-function rx(x,d=ymd()){return Adapte.dose(d,rx0(x,d))}
-function rx0(x,d){
-  const V=ovOf(d),o=V&&V.ex&&V.ex[x]||{},s0=prog(x),s={...s0,lvl:o.niveau??s0.lvl,reps:o.repetitions??s0.reps},e=EXO[x],w=weekNo(d),easy=(w-1)%4===3,pi=PHASES.indexOf(phaseOf(w)),r={x,e,lvl:s.lvl,name:e.lvls[s.lvl]||e.n,pose:(e.poses||[])[s.lvl]||e.pose};
+// kg : charge choisie pour ce bloc, sinon celle proposée.
+function rx(x,d=ymd(),kg){return Adapte.dose(d,rx0(x,d,kg))}
+function rx0(x,d,kg){
+  const V=ovOf(d),o=V&&V.ex&&V.ex[x]||{},s=Charge.prog(x,kg,o),e=EXO[x],w=weekNo(d),easy=(w-1)%4===3,pi=PHASES.indexOf(phaseOf(w)),r={x,e,kg:s.kg,lvl:s.lvl,name:e.lvls[s.lvl]||e.n,pose:(e.poses||[])[s.lvl]||e.pose};
   const F=typeof Defi!=='undefined'&&!V?.ex?.[x]?Defi.seance(x,d):null;
   if(e.kind==='interval'){let[on,off]=e.iv[s.lvl];if(F){on=Math.min(600,F.reps);off=60}const c=e.g==='cardio'?easy?.9:phaseOf(w).cad:1,vite=e.g==='cardio'&&!easy&&pi===2,n=F?Math.max(1,F.sets-(easy?1:0)):allege(d,e.rounds-(s.moins||0),true);
     return{...r,on,off,defi:!!F,cad:c,vite,bpm:e.bpm&&Math.round(e.bpm*c/2)*2,cadence:i=>c*(vite&&i%2?1.08:1),sets:n,sec:n*(on+off)-off}}
   if(e.kind==='flow')return{...r,sets:e.flow.length,sec:e.flow.reduce((a,f)=>a+f[2]+5,0)};
   let sets=e.sets+(pi>0&&EXTRA.includes(x)?1:0);if(easy||w===1)sets=Math.max(2,e.sets-1);if(F)sets=easy?F.sets-1:F.sets;sets=allege(d,o.series??sets);const rest=o.repos??(F?90:e.rest);
   if(e.kind==='hold'){const sd=e.side?2:1;s.reps=Math.max(5,s.reps);const t=F?F.reps:s.reps;return{...r,sets,reps:t,defi:!!F,base:s.reps,rest,side:sd,sec:sets*sd*t+sets*(sd-1)*10+(sets-1)*rest}};
-  const cle=o.rythme||(F?'regulier':rythme(x,d,easy,w)),T=RYTHMES[cle],ph=tempo(e,cle,s.slow||0),reps=o.repetitions??(F?F.reps:T?Math.max(Math.min(e.lo,s.reps),Math.round(s.reps*T.k)):s.reps),pause=o.repos??(T&&T.repos?Math.max(rest,Math.min(90,rest+T.repos)):rest),one=ph.reduce((a,p)=>a+p[1],0),sd=e.side?2:1;
-  return{...r,cle,ry:T,sets,reps,defi:!!F,base:o.repetitions??s.reps,rest:pause,ph,one,side:sd,sec:sets*sd*reps*one+(sets*(sd-1))*10+(sets-1)*pause};
+  const cle=o.rythme||(F?'regulier':rythme(x,d,easy,w)),T=RYTHMES[cle],ph=tempo(e,cle,s.slow||0),reps=o.repetitions!=null?s.reps:(F?F.reps:T?Math.max(Math.min(e.lo,s.reps),Math.round(s.reps*T.k)):s.reps),pause=o.repos??(T&&T.repos?Math.max(rest,Math.min(90,rest+T.repos)):rest),one=ph.reduce((a,p)=>a+p[1],0),sd=e.side?2:1;
+  return{...r,cle,ry:T,sets,reps,defi:!!F,base:s.reps,rest:pause,ph,one,side:sd,sec:sets*sd*reps*one+(sets*(sd-1))*10+(sets-1)*pause};
 }
 // Nom de la variante quand elle change l'exercice (« Tractions négatives »), et sa précision entre parenthèses.
 function variante(e,lvl){const v=(e.lvls||[])[lvl]||'',[n,d]=v.split(' (');return e.lvls&&e.lvls.length>1&&n.startsWith(e.n.split(' ')[0])?{n,d:d?cap(d.replace(')','')):''}:{n:e.n,d:''}}
@@ -72,7 +73,8 @@ const kcalMin=(met,f=1)=>{const k=refKg();return met&&k?[].concat(met).map(v=>v*
 const palier=(m,bpm)=>m.cad.find(c=>bpm<=c[0])||m.cad[m.cad.length-1];
 function depense(r,i=0){const m=MET[r.x];if(!m)return null;return m.cad?kcalMin(palier(m,Math.round(r.e.bpm*r.cadence(i)))[1]):kcalMin(m.v,r.cle==='lent'?LENT.min:1)}
 const kcalText=v=>{if(!v)return'';const a=Math.round(v[0]),b=Math.round(v[v.length-1]);return`≈ ${a===b?a:`${a} à ${b}`} kcal/min`};
-const rxText=r=>r.on?`${r.sets} × ${r.on} s, ${r.off} s de repos`:r.e.kind==='flow'?`${r.sets} mouvements`:r.e.kind==='hold'?`${r.sets} × ${r.reps} s${r.side>1?' par côté':''}`:`${r.sets} × ${r.reps}${r.side>1?' par côté':''}`;
+const rxText=r=>(r.kg?`${doseText(r)}, ${num(r.kg)} kg`:doseText(r));
+const doseText=r=>r.on?`${r.sets} × ${r.on} s, ${r.off} s de repos`:r.e.kind==='flow'?`${r.sets} mouvements`:r.e.kind==='hold'?`${r.sets} × ${r.reps} s${r.side>1?' par côté':''}`:`${r.sets} × ${r.reps}${r.side>1?' par côté':''}`;
 const tempoText=r=>(r.ry?r.ry.n.toLowerCase()+' : ':'')+r.ph.map(p=>`${p[0].toLowerCase()} ${num(p[1])} s`).join(', ');
 
 const dayType=d=>Store.day(d).type||reg(d).types[wd(d)];
@@ -122,19 +124,19 @@ function totals(d){const D=Store.day(d);let eau=0,prot=0,kcal=0;
 // Réponses : easy, good, tough (difficile, mais terminé), partial (pas terminé). hard (trop dur) n'existe plus que dans l'historique, avec l'effet de partial.
 const lutte=f=>f==='tough'||f==='partial'||f==='hard';
 function nextProg(x,sets,feel,from){
-  const e=EXO[x],s={slow:0,...prog(x),...from},but=s.but||s.reps;delete s.but;
+  const e=EXO[x],s={slow:0,...Charge.prog(x,from&&from.kg),...from},but=s.but||s.reps;delete s.but;
   if(e.kind==='flow'||feel==='tough')return s;if(feel==='partial')feel='hard';
   // Au niveau le plus bas, c'est le nombre de tours qui baisse (moins), puis remonte avant le niveau.
   if(e.kind==='interval'){const m=s.moins||0;if(feel==='hard'){if(s.lvl>0)s.lvl--;else s.moins=Math.max(0,Math.min(e.rounds-3,m+2))}else if(m)s.moins=Math.max(0,m-2);else if(feel==='easy')s.lvl=Math.min(e.iv.length-1,s.lvl+1);if(!s.moins)delete s.moins;return s}
-  const step=e.kind==='hold'?5:1,ok=sets.length&&sets.every(v=>v>=but);
+  const L=e.kb?Charge.liste():[],plus=L.find(v=>v>s.kg),moins=L.filter(v=>v<s.kg).pop(),step=e.kind==='hold'?5:1,ok=sets.length&&sets.every(v=>v>=but);
   if(feel==='hard'||!ok)s.reps-=(feel==='hard'?step:0);else s.reps+=feel==='easy'?2*step:step;
-  if(s.reps>e.hi){if(s.lvl<e.lvls.length-1){s.lvl++;s.reps=e.lo;s.slow=0}else if(e.ph&&e.ecc!=null&&s.slow<2){s.slow++;s.reps=Math.round((e.lo+e.hi)/2)}else s.reps=e.hi}
-  if(s.reps<e.lo){if(s.lvl>0){s.lvl--;s.reps=Math.round((e.lo+e.hi)/2)}else s.reps=Math.max(step,s.reps)}
+  if(s.reps>e.hi){if(s.lvl<e.lvls.length-1){s.lvl++;s.reps=e.lo;s.slow=0}else if(plus){s.kg=plus;s.reps=e.lo;s.slow=0}else if(e.ph&&e.ecc!=null&&s.slow<2){s.slow++;s.reps=Math.round((e.lo+e.hi)/2)}else s.reps=e.hi}
+  if(s.reps<e.lo){if(moins&&feel==='hard'){s.kg=moins;s.reps=Math.round((e.lo+e.hi)/2);s.slow=0}else if(s.lvl>0){s.lvl--;s.reps=Math.round((e.lo+e.hi)/2)}else s.reps=Math.max(step,s.reps)}
   return s;
 }
-function saveWork(d,id,x,sets,feel,sec,at=dateDe(d,id)){
-  const r=rx(x,d),prev=clone(prog(x)),nx=feel?nextProg(x,sets,feel,r.reps?{lvl:r.lvl,reps:r.base||r.reps,but:r.reps}:{lvl:r.lvl}):prev;
-  Store.edit(d,D=>{D.done[id]={at,x,sets,lvl:r.lvl,ry:r.cle||null,side:r.side||1,feel:feel||null,sec:Math.round(sec||r.sec),prev,nx};if(D.skip)delete D.skip[id]});
+function saveWork(d,id,x,sets,feel,sec,at=dateDe(d,id),kg){
+  const r=rx(x,d,kg),prev=clone(prog(x)),nx=feel?nextProg(x,sets,feel,r.reps?{lvl:r.lvl,reps:r.base||r.reps,but:r.reps,kg:r.kg}:{lvl:r.lvl}):prev;
+  Store.edit(d,D=>{D.done[id]={at,x,sets,kg:r.kg,lvl:r.lvl,ry:r.cle||null,side:r.side||1,feel:feel||null,sec:Math.round(sec||r.sec),prev,nx};if(D.skip)delete D.skip[id]});
   if(feel)Store.set(s=>{s.prog[x]=nx});
   return nx;
 }

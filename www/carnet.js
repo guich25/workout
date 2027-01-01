@@ -66,8 +66,8 @@ const Mois={
       pas=J.map(d=>Store.day(d).pas).filter(n=>n>0),so=J.flatMap(d=>Store.day(d).souffle||[]);
     const mus={};for(const w of W){const k=EXO[w.x]&&EXO[w.x].mus;if(k)mus[k]=(mus[k]||0)+w.sets.filter(v=>v>0).length}
     const sc=J.map(score),of=sc.reduce((a,s)=>a+s.of,0);
-    // Record du mois : meilleure série au-dessus de tout ce qui a été noté avant, sur la même variante.
-    const rec=[];for(const x of new Set(W.map(w=>w.x))){const e=EXO[x];if(!e||e.kind==='flow'||e.kind==='interval')continue;const l=Math.max(...W.filter(w=>w.x===x).map(w=>w.lvl||0)),b=Math.max(...W.filter(w=>w.x===x&&(w.lvl||0)===l).flatMap(w=>w.sets)),av=allWork().filter(w=>w.x===x&&w.d<m+'-01'&&(w.lvl||0)===l).flatMap(w=>w.sets),o=av.length?Math.max(...av):null;if(o!=null&&b>o)rec.push({x,b,o})}
+    // Record du mois : meilleure série au-dessus de tout ce qui a été noté avant, sur la même variante et à la même charge.
+    const rec=[];for(const x of new Set(W.map(w=>w.x))){const e=EXO[x];if(!e||e.kind==='flow'||e.kind==='interval')continue;for(const[kg,M]of Charge.groupes(W.filter(w=>w.x===x))){const l=Math.max(...M.map(w=>w.lvl||0)),b=Math.max(...M.filter(w=>(w.lvl||0)===l).flatMap(w=>w.sets)),av=allWork().filter(w=>w.x===x&&w.d<m+'-01'&&(w.lvl||0)===l&&(w.kg||0)===kg).flatMap(w=>w.sets),o=av.length?Math.max(...av):null;if(o!=null&&b>o)rec.push({x,b,o,kg})}}
     return{jours:J.length,blocs:W.length,actifs:new Set([...W,...A].map(w=>w.d)).size,series:W.reduce((a,w)=>a+w.sets.filter(v=>v>0).length,0),min:Math.round(W.reduce((a,w)=>a+(w.sec||0),0)/60),faits:of?sc.reduce((a,s)=>a+s.n,0)/of:null,
       act:A.length,actMin:Math.round(A.reduce((a,x)=>a+x.sec,0)/60),km:A.reduce((a,x)=>a+(x.km||0),0),pas:moy(pas),pasJ:pas.length,eau:T.filter((t,i)=>t.eau>=reg(J[i]).t.eau).length,prot:protT()?T.filter((t,i)=>{const g=protT(J[i]);return g&&t.prot>=g}).length:null,crea:T.filter(t=>t.crea).length,
       mus,rec:rec.sort((a,b)=>b.b/b.o-a.b/a.o).slice(0,5),souffle:Math.round(so.reduce((a,s)=>a+s.sec,0)/60)}},

@@ -8,9 +8,9 @@ const Preuve={
     Store.set(s=>{s.figeJ=d;if(Object.keys(o).length)s.prevu={...s.prevu,[m]:o}})},
   // Écart entre les premières et les dernières pesées, trois au plus de chaque côté.
   poids(l){if(l.length<2)return null;const n=Math.min(3,l.length>>1);return[moyV(l.slice(0,n).map(p=>p.v)),moyV(l.slice(-n).map(p=>p.v))]},
-  // Meilleure série de chaque séance, sur une même variante : les deux premières contre les deux dernières. Trois séances au moins. Revenu à une variante plus facile : aucun gain annoncé.
+  // Meilleure série de chaque séance, sur une même variante et à la même charge : les deux premières contre les deux dernières. Trois séances au moins. Revenu à une variante plus facile ou plus légère : aucun gain annoncé. Dès qu'une charge est connue, les séries sans charge ne comptent plus.
   force(a,b){const G={};for(const w of allWork()){const e=EXO[w.x];if(w.d<a||w.d>b||!e||!w.feel||e.kind!=='reps'&&e.kind!=='hold')continue;(G[w.x]=G[w.x]||[]).push(w)}
-    const l=[];for(const x in G){const W=G[x],n=Math.max(...W.map(w=>w.lvl||0)),q=W.filter(w=>(w.lvl||0)===n).map(w=>Math.max(...w.sets)),dur=n>Math.min(...W.map(w=>w.lvl||0));if(q.length<3){if(dur)l.push({x,lvl:n,dur,b:q[q.length-1]});continue}if((W[W.length-1].lvl||0)<n){l.push({x,lvl:n,dur,b:q[q.length-1]});continue}const A=moyV(q.slice(0,2)),B=moyV(q.slice(-2));if(A>0)l.push({x,lvl:n,a:Math.round(A),b:Math.round(B),p:B/A-1,dur})}
+    const l=[];const cran=w=>(w.lvl||0)*1e3+(w.kg||0);for(const x in G){const W=G[x].some(w=>w.kg)?G[x].filter(w=>w.kg):G[x],n=Math.max(...W.map(cran)),Q=W.filter(w=>cran(w)===n),{lvl=0,kg}=Q[0],q=Q.map(w=>Math.max(...w.sets)),dur=n>Math.min(...W.map(cran));if(q.length<3){if(dur)l.push({x,lvl,kg,dur,b:q[q.length-1]});continue}if(cran(W[W.length-1])<n){l.push({x,lvl,kg,dur,b:q[q.length-1]});continue}const A=moyV(q.slice(0,2)),B=moyV(q.slice(-2));if(A>0)l.push({x,lvl,kg,a:Math.round(A),b:Math.round(B),p:B/A-1,dur})}
     const p=l.filter(q=>q.p!=null).map(q=>q.p);return{l:l.sort((q,r)=>!!r.dur-!!q.dur||(r.p||0)-(q.p||0)),moy:p.length?moyV(p):null,n:p.length}},
   // Blocs faits et prévus sur une liste de jours. Aujourd'hui, seuls les blocs déjà faits comptent.
   blocs(l){let faits=0,prevus=0;for(const d of l)for(const w of plan(d)){if(w.type!=='work'||w.pre||d===ymd()&&!w.done)continue;if(!w.rep&&!w.plus)prevus++;if(w.done)faits++}return{faits,prevus}},
@@ -29,7 +29,7 @@ const Preuve={
 
   /* ---------- Affichage ---------- */
   signe:(v,u,n=1)=>(v=+v.toFixed(n),`${v>0?'+':v<0?'−':''}${num(Math.abs(v).toFixed(n))}${u}`),
-  ligne:q=>`<li><span>${variante(EXO[q.x],q.lvl).n}</span><b>${q.a!=null?`${q.a} → ${q.b}`:q.b}${EXO[q.x].kind==='hold'?' s':''}</b>${q.dur?'<small>Variante plus dure qu’en début de période</small>':''}</li>`,
+  ligne:q=>`<li><span>${variante(EXO[q.x],q.lvl).n}${Charge.texte(q.x,q.kg)}${q.dur?`<br><small>${q.kg?'Charge plus lourde':'Variante plus dure'} qu’en début de période</small>`:''}</span><b>${q.a!=null?`${q.a} → ${q.b}`:q.b}${EXO[q.x].kind==='hold'?' s':''}</b></li>`,
   // Quatre chiffres du mois, avec l'écart depuis le départ dessous.
   chiffres(c){const S1=(q,u)=>q?this.signe(Math.round((q[1]-q[0])*10)/10,u):null,li=(n,v,d,vide)=>`<div><dt>${n}</dt><dd>${v??`<i>${vide[0]}</i>`}</dd>${d?`<small>${d} depuis le départ</small>`:v==null?`<small>${vide[1]}</small>`:''}</div>`,pc=f=>f.moy==null?null:this.signe(Math.round(f.moy*100),' %',0);
     return`<dl class="preuve">${li('Force',pc(c.force),pc(c.force0),['Pas encore','Il faut trois séances du même exercice'])}${li('Tour de taille',S1(c.taille,' cm'),S1(c.taille0,' cm'),['Pas encore','Il faut deux mesures'])}${li('Poids',S1(c.poids,' kg'),S1(c.poids0,' kg'),['Pas encore','Il faut deux pesées'])}${li('Blocs faits',c.prevus?`${c.faits} sur ${c.prevus}`:null,'',['Aucun','Rien de prévu ce mois-ci'])}</dl>`},
@@ -49,6 +49,6 @@ const Preuve={
     return`<div class="pvr"><p><b>${q.n}</b><span>${dit}</span></p><div class="pvb"><i style="left:${X(a)}%;width:${Math.max(2,X(b)-X(a))}%"></i>${r==null?'':`<u style="left:${X(r)}%"></u>`}</div><small>Prévu le ${fr(q.f.d,{day:'numeric',month:'long'})} : ${a===b?f(a):`${num(a)} à ${f(b)}`}. ${r==null?'':`Réel : ${f(r)}.`}</small></div>`},
   detail(m){const c=this.calc(m),man=m===ymd().slice(0,7)?this.manque(m):[],F=c.force.l.slice(0,6);
     return this.chiffres(c)+`<h3>Prévu contre réel</h3>${c.prevus?`<div class="pvr"><p><b>Blocs</b><span>${Math.round(c.faits/c.prevus*100)} %</span></p><div class="bar"><i style="width:${Math.min(100,c.faits/c.prevus*100)}%"></i></div><small>${c.faits} faits sur ${c.prevus} prévus.</small></div>`:''}${c.pr.map(q=>this.barre(q)).join('')}${c.pr.length?'':`<p>Aucune prévision n’a été notée ce mois-là. Elle se note en début de mois, avec une pesée et un test.</p>`}
-    <h3>Force</h3>${F.length?`<ul class="log">${F.map(this.ligne).join('')}</ul><p class="hint">Meilleure série : deux premières séances contre deux dernières, à variante égale. Une partie du gain vient de l’habitude du geste.</p>`:'<p>Il faut trois séances notées du même exercice pour comparer.</p>'}
+    <h3>Force</h3>${F.length?`<ul class="log">${F.map(this.ligne).join('')}</ul><p class="hint">Meilleure série : deux premières séances contre deux dernières, à variante et charge égales. Une partie du gain vient de l’habitude du geste.</p>`:'<p>Il faut trois séances notées du même exercice pour comparer.</p>'}
     ${S().poids.some(p=>p.d.startsWith(m)&&Ceto.faussee(p.d))?'<p class="hint">Les mesures prises pendant un cycle cétogène et la semaine qui suit sont écartées : l’eau les fausse.</p>':''}${man.length?`<p class="hint">Pour compléter ce mois : ${man.map(q=>q[1]).join(' et ')}.</p>`:''}`},
 };

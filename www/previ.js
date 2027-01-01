@@ -47,13 +47,13 @@ const Previ={
   // Rejoue les règles du programme jusqu'à la fin. r : part des séances qui font progresser. Plafond : 85 % du maximum prévu.
   programme(r){
     const sim={},acc={},vu={},fin=this.fin(),m={pushup:1,pullup:1,dips:1,plank:1};for(const k in m)m[k]=this.test(k).v;
-    for(let d=addD(ymd(),1);d<=fin;d=addD(d,1))for(const x of blocs(d)){const e=EXO[x];if(e.kind==='flow'||!e.start)continue;const s=sim[x]||(sim[x]=clone(prog(x)));vu[x]=(vu[x]||0)+1;acc[x]=(acc[x]||0)+r;
+    for(let d=addD(ymd(),1);d<=fin;d=addD(d,1))for(const x of blocs(d)){const e=EXO[x];if(e.kind==='flow'||!e.start)continue;const s=sim[x]||(sim[x]=Charge.prog(x));vu[x]=(vu[x]||0)+1;acc[x]=(acc[x]||0)+r;
       if(acc[x]<1)continue;acc[x]--;const n=nextProg(x,[999],'good',s),haut=e.lvls.length>1?s.lvl>0:true;
       if(m[x]&&haut&&n.lvl===s.lvl&&n.reps>s.reps&&n.reps>Math.max(s.reps,m[x][1]*.85))continue;sim[x]=n}
     return{sim,vu}},
   exercices(){
     const as=this.assidu(),f=as==null?1:as,bas=this.programme(.5*f),haut=this.programme(f);
-    return Object.keys(haut.sim).map(x=>({x,n:haut.vu[x],now:prog(x),a:bas.sim[x],b:haut.sim[x]})).sort((p,q)=>q.n-p.n)},
+    return Object.keys(haut.sim).map(x=>({x,n:haut.vu[x],now:Charge.prog(x),a:bas.sim[x],b:haut.sim[x]})).sort((p,q)=>q.n-p.n)},
   // Minutes d'effort de cardio prévues sur une semaine.
   cardio(d){let s=0;for(let i=0;i<7;i++){const q=addD(mondayOf(d),i);for(const x of blocs(q)){const r=EXO[x].g==='cardio'&&rx(x,q);if(r&&r.on)s+=r.on*r.sets}}return s/60},
 };
