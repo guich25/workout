@@ -121,6 +121,15 @@ test('compte : pesée et tour de taille en attente gardés malgré un réglage p
   }
 });
 
+test('compte : réunir les mesures garde le passé des réglages retenus, sans rien y ajouter', async () => {
+  for (const ecrase of [false, true]) { // B relit le compte, ou l'écrase sans l'avoir relu
+    const { A, B } = await deux(), hier = s => `Store.set(s => { s.start = addD(ymd(), -7); }); Store.set(s => { ${s} })`;
+    fixe(B, '10:00:00', hier('s.t.eau = 1000;') + ';' + PESER); fixe(A, '11:00:00', hier('s.t.eau = 3000; s.t.crea = 0;')); const av = A.json('S().avant || null');
+    assert.ok(av && av.length); await A.envoyer(); if (ecrase) { await B.envoyer(); await A.lire('12:00:00'); } await B.lire('12:00:00'); await A.lire('12:00:00');
+    for (const a of [A, B]) { assert.deepEqual(a.json('S().avant'), av); assert.deepEqual([a.x('S().t.eau'), a.x('S().t.crea')], [3000, 0]); assert.deepEqual(pesees(a), [76, 74]); }
+  }
+});
+
 test('compte : une version plus ancienne envoyée par-dessus n’emporte aucune mesure', async () => {
   const { docs, A, B } = await deux();
   fixe(B, '10:00:00', PESER); fixe(A, '11:00:00', EAU + ';Store.set(s => { s.poids.unshift({ d: addD(ymd(), -2), v: 77 }); })');
