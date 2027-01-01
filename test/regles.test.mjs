@@ -801,6 +801,25 @@ test('progrès : aucun gain de force annoncé après le retour à une variante p
   assert.equal(f([[1, 8], [1, 10], [1, 12], [0, 7], [0, 6]]), null);
 });
 
+// Touche un record de l'écran Progrès et rend le panneau ouvert. `l` : [jours avant aujourd'hui, variante, séries, ressenti].
+const evolution = (x, l) => { const a = pret('2026-12-29T18:00:00');
+  a.x(`${JSON.stringify(l)}.forEach(([j, lvl, sets, feel], i) => Store.edit(addD(ymd(), -j), D => { D.done['x' + i] = { at: i + 1, x: '${x}', lvl, sets, side: 1, feel, sec: 60 }; })); location.hash = '#prog'; App.boot(); document.querySelector('#view').innerHTML = ''`);
+  const touche = o => a.ecoute.click[0]({ target: { closest: () => ({ dataset: o }) } }), html = q => a.x(`document.querySelector('${q}').innerHTML`);
+  touche({ a: 'page', k: 'defis' }); assert.ok(html('#view').includes(`data-a="evo" data-x="${x}"`)); touche({ a: 'evo', x }); return html('#sheet'); };
+test('évolution : courbe de la meilleure série, changement de variante nommé, séances avec leur ressenti', () => {
+  const h = evolution('pushup', [[9, 0, [18, 15], 'easy'], [6, 0, [20, 16], 'good'], [3, 1, [8, 7], 'hard'], [1, 1, [9, 8], 'tough'], [1, 1, [10, 6], 'partial'], [0, 1, [11, 9], null]]);
+  assert.equal(h.split('class="pt"').length - 1, 6); assert.equal(h.split('stroke-dasharray').length - 1, 1); assert.match(h, />Niveau 2</);
+  assert.equal(h.match(/class="ln" d="([^"]+)"/)[1].split('M').length - 1, 2);
+  assert.match(h, /aria-label="Meilleure série par séance, 6 séances : 18 le 20 décembre, 11 le 29 décembre, maximum 20\. Pompes à partir du 26 décembre\."/);
+  const l = h.split('<li>').slice(1); assert.equal(l.length, 6);
+  for (const [i, t] of [['29 décembre', '11, 9', 'Ressenti non indiqué'], ['28 décembre', '10, 6', 'Pas terminé'], ['28 décembre', '9, 8', 'Difficile, mais terminé'], ['26 décembre', '8, 7', 'Trop dur'], ['23 décembre', '20, 16', 'Pompes sur les genoux. Juste bien']].entries()) for (const m of t) assert.ok(l[i].includes(m), m);
+});
+test('évolution : une seule séance, pas de courbe ; une tenue se lit en secondes ; valeurs égales', () => {
+  const un = evolution('plank', [[2, 0, [40, 35], 'good']]); assert.doesNotMatch(un, /<svg viewBox="0 0 330/); assert.match(un, /40, 35 s/); assert.match(un, /27 décembre/);
+  for (const v of [40, 0]) { const h = evolution('plank', [[3, 0, [50], 'good'], [2, 0, [v], 'good'], [1, 0, [v], 'good']]); assert.doesNotMatch(h, /NaN|Infinity/); assert.match(h, /en secondes/); assert.doesNotMatch(h, /stroke-dasharray/); }
+  assert.doesNotMatch(evolution('plank', [[2, 0, [40], 'good'], [1, 0, [40], 'good']]), /NaN|Infinity/);
+});
+
 test('restauration : une séance sans liste est refusée', () => {
   const a = pret(); a.x(`Store.set(s => { s.perso = [{ id: 'z', n: 'Ma séance' }]; })`);
   assert.throws(() => a.x('App.essayer()'));
