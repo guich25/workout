@@ -100,6 +100,60 @@ test('compte : une connexion en panne n’efface pas ce qui y est plus récent',
   assert.equal(z.docs['d-2026-12-28'].eau.length, 1); assert.equal(z.docs.state.poids.length, 2);
 });
 
+// Deux appareils déjà synchronisés sur le même compte, avec une pesée commune de la veille. Ils relisent le compte quand le test appelle `lire`.
+const deux = async () => {
+  const docs = {}, a0 = pret(); a0.x("Store.set(s => { s.poids = [{ d: addD(ymd(), -1), v: 76 }]; s.tour = []; })");
+  const ouvrir = async (heure, memoire) => { const z = compte(docs), a = app(heure, { memoire, claude: z.claude }); await new Promise(r => setImmediate(r));
+    a.envoyer = async () => { await new Promise(r => setImmediate(r)); await a.x('Store.pump()'); }; a.lire = async h => { a.avancer('2026-12-28T' + h); z.recu(); await a.envoyer(); }; return a; };
+  const A = await ouvrir('2026-12-28T09:00:00', a0.disque); await A.lire('09:00:00'); const B = await ouvrir('2026-12-28T09:00:00', a0.disque); await B.lire('09:00:00');
+  return { docs, A, B, ouvrir };
+};
+const fixe = (a, h, s) => { a.avancer('2026-12-28T' + h); a.x(s); }, pesees = a => a.json('S().poids.map(z => z.v)');
+const PESER = 'Store.set(s => { s.poids.push({ d: ymd(), v: 74 }); s.tour.push({ d: ymd(), v: 90 }); })', EAU = 'Store.set(s => { s.t.eau = 3000; })', OTER = 'Store.set(s => { s.poids = s.poids.filter(z => z.v !== 76); })';
+
+test('compte : pesée et tour de taille en attente gardés malgré un réglage plus récent ailleurs', async () => {
+  for (const ferme of [false, true]) {
+    let { A, B, ouvrir } = await deux();
+    fixe(B, '10:00:00', PESER); fixe(A, '11:00:00', EAU); await A.envoyer();
+    if (ferme) B = await ouvrir('2026-12-28T12:00:00', B.disque); // page fermée avant l'envoi
+    await B.lire('12:00:00'); await A.lire('12:00:00');
+    for (const a of [A, B]) { assert.deepEqual(pesees(a), [76, 74]); assert.deepEqual(a.json('S().tour.map(z => z.v)'), [90]); assert.equal(a.x('S().t.eau'), 3000); }
+  }
+});
+
+test('compte : une version plus ancienne envoyée par-dessus n’emporte aucune mesure', async () => {
+  const { docs, A, B } = await deux();
+  fixe(B, '10:00:00', PESER); fixe(A, '11:00:00', EAU + ';Store.set(s => { s.poids.unshift({ d: addD(ymd(), -2), v: 77 }); })');
+  await A.envoyer(); await B.envoyer(); // B écrase le compte sans l'avoir relu
+  await A.lire('12:00:00'); await B.lire('12:00:00');
+  for (const a of [A, B]) { assert.deepEqual(pesees(a), [77, 76, 74]); assert.equal(a.x('S().t.eau'), 3000); }
+  const u = docs.state.u; await A.lire('12:00:00'); await B.lire('12:00:00'); assert.equal(docs.state.u, u);
+});
+
+test('compte : une pesée supprimée ailleurs ne revient pas', async () => {
+  let { A, B } = await deux(); // B a une autre pesée en attente
+  fixe(B, '10:00:00', PESER); fixe(A, '11:00:00', OTER); await A.envoyer(); await B.lire('12:00:00'); await A.lire('12:00:00');
+  for (const a of [A, B]) assert.deepEqual(pesees(a), [74]);
+  ({ A, B } = await deux()); // ajoutée et envoyée par B, puis supprimée sur A
+  fixe(B, '10:00:00', PESER); await B.envoyer(); await A.lire('10:30:00'); fixe(A, '11:00:00', 'Store.set(s => { s.poids.pop(); })'); await A.envoyer(); await B.lire('12:00:00');
+  for (const a of [A, B]) assert.deepEqual(pesees(a), [76]);
+});
+
+test('compte : une suppression ou une correction en attente n’est pas annulée', async () => {
+  for (const [s, v] of [[OTER, []], ['Store.set(s => { s.poids[0].v = 75.5; })', [75.5]]]) {
+    const { A, B } = await deux();
+    fixe(B, '10:00:00', s); fixe(A, '11:00:00', EAU); await A.envoyer(); await B.lire('12:00:00'); await A.lire('12:00:00');
+    for (const a of [A, B]) { assert.deepEqual(pesees(a), v); assert.equal(a.x('S().t.eau'), 3000); }
+  }
+});
+
+test('compte : sans version commune enregistrée, aucune mesure n’est perdue', async () => {
+  const { A, B, ouvrir } = await deux(); fixe(B, '10:00:00', PESER); fixe(A, '11:00:00', EAU); await A.envoyer();
+  const { state, days, synced } = JSON.parse(B.disque['workout.v1']); // données d'une version précédente
+  const C = await ouvrir('2026-12-28T12:00:00', { 'workout.v1': JSON.stringify({ state, days, synced }) }); await C.lire('12:00:00'); await A.lire('12:00:00');
+  for (const a of [A, C]) assert.deepEqual(pesees(a), [76, 74]);
+});
+
 test('sauvegarde : aller-retour identique, fichier abîmé refusé, balises retirées', () => {
   const a = pret(); a.x("saveWork(ymd(), 'b1', 'pushup', [10, 9], 'good', 60)"); const t = a.x('Sauve.texte()');
   const b = app(); b.c.t = t; b.x('Sauve.restaurer(Sauve.lire(t))');
