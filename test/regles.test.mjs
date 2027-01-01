@@ -763,6 +763,34 @@ test('rappels : pas de message si l’action est cochée ensuite, ni pour un rep
   await vider(['later', ids[1], '2026-12-28T20:00']); assert.equal(dits.length, 0); assert.equal(a.json("Store.day('2026-12-28').shift")[ids[1]], 1230);
 });
 
+// Réponse de GitHub simulée ; `appels` compte les vérifications. Sans numéro de version, c'est la réponse elle-même qui est donnée.
+const verifier = async (reponse, installee = '0.16.0') => {
+  const a = pret(), appels = []; a.c.AbortSignal = AbortSignal; a.x(`Native.on = true; Native.version = '${installee}'`);
+  a.c.fetch = async (u, o) => { appels.push([u, o]); if (reponse instanceof Error) throw reponse; return typeof reponse === 'string' ? { ok: true, status: 200, json: async () => ({ tag_name: reponse, assets: [{ name: 'workout.apk', browser_download_url: 'https://ailleurs.example/x.apk' }] }) } : reponse; };
+  a.x("location.hash = '#moi'; App.boot()"); assert.equal(appels.length, 0, 'rien ne part sans toucher le bouton');
+  a.ecoute.click[0]({ target: { closest: () => ({ dataset: { a: 'maj' } }) } }); await new Promise(r => setImmediate(r));
+  return { appels, dit: a.x("document.querySelector('#maj').innerHTML") };
+};
+test('mise à jour : seule une version plus récente se télécharge, depuis le dépôt', async () => {
+  for (const [dispo, moi] of [['v0.17.0', '0.16.0'], ['v0.16.0', '0.9.0'], ['v1.0.0', '0.16.9'], ['v0.16.10', '0.16.9']]) {
+    const r = await verifier(dispo, moi); assert.ok(r.dit.includes(moi) && r.dit.includes(dispo.slice(1)), r.dit);
+    assert.ok(r.dit.includes(`href="https://github.com/guich25/workout/releases/download/${dispo}/workout.apk"`)); assert.doesNotMatch(r.dit, /ailleurs/);
+    assert.equal(r.appels.length, 1); assert.equal(r.appels[0][0], 'https://api.github.com/repos/guich25/workout/releases/latest'); assert.ok(!JSON.stringify(r.appels[0][1]).includes('uthorization'));
+  }
+  for (const [dispo, moi] of [['v0.16.0', '0.16.0'], ['v0.9.0', '0.16.0'], ['v0.16.0', '1.0.0']]) { const r = await verifier(dispo, moi); assert.match(r.dit, /à jour/); assert.doesNotMatch(r.dit, /href/); }
+});
+test('mise à jour : hors connexion, sans version publiée ou réponse illisible, un message clair', async () => {
+  const json = v => ({ ok: true, status: 200, json: async () => v });
+  for (const [x, dit] of [[new TypeError('Failed to fetch'), /connexion/], [{ ok: false, status: 404 }, /Aucune version/], [{ ok: false, status: 403 }, /réponse inattendue/], [{ ok: true, status: 200, json: async () => { throw new SyntaxError(); } }, /réponse inattendue/],
+    [json(null), /réponse inattendue/], [json({}), /réponse inattendue/], [json({ tag_name: 'v0.17.0', assets: [] }), /réponse inattendue/], ['v0.17', /réponse inattendue/], ['v9.9.9/../<img>', /réponse inattendue/]]) {
+    const r = await verifier(x); assert.match(r.dit, dit); assert.doesNotMatch(r.dit, /href|img/);
+  }
+});
+test('mise à jour : le bouton et la version n’existent que dans l’application Android', () => {
+  const a = pret(), page = () => { a.x("location.hash = '#moi'; App.boot()"); return a.x("document.querySelector('#view').innerHTML"); };
+  assert.doesNotMatch(page(), /mises à jour/); a.x("Native.on = true; Native.version = '0.16.0'"); assert.match(page(), /Vérifier les mises à jour.*Version 0\.16\.0/);
+});
+
 // Quatre semaines stables à 75 kg, puis un cycle de 7 jours qui fait tomber la balance.
 const cycle = () => { const a = app('2027-02-10T12:00'); a.x(PROFIL);
   a.x("Store.set(s => { s.start = '2027-01-04'; s.poids = []; s.tour = [{ d: '2027-02-01', v: 88 }]; for (let i = 0; i < 30; i++) { const d = addD('2027-01-08', i); s.poids.push({ d, v: d <= '2027-02-01' ? 75 : 75 - Math.min(2, .5 * (dt(d) - dt('2027-02-01')) / 864e5) }); } s.tour.push({ d: '2027-02-08', v: 86 }); s.ceto = { max: 40, l: [{ d: '2027-02-01', fin: '2027-02-07', max: 40 }] }; })");

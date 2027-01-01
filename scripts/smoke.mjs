@@ -67,7 +67,18 @@ const rac = adb('shell', 'cmd', 'shortcut', 'get-shortcuts', '--flags', '1', PKG
 console.log(rac.split('\n').filter(l => l.includes(PKG) || /id=/.test(l)).slice(0, 12).join('\n') || `aucun raccourci dans ${rac.length} caractères`, adb('logcat', '-d', '-s', 'ShortcutService:*', 'ShortcutParser:*').split('\n').slice(-8).join('\n')); check('raccourcis déclarés', ['eclair', 'eau', 'sortie', 'souffle'].every(i => new RegExp(`id="?${i}\\b`).test(rac)));
 check('alarmes Android', alarms > 20);
 check('erreur de rappel', !(await js('Native.err || ""')), await js('Native.err || "aucune"'));
-await js(`document.querySelector('[data-t=moi]').click()`); await sleep(1200); shot('3a-reglages'); await js(`document.querySelector('[data-a=page][data-k=rappels]').click()`); await sleep(800); await js(`document.querySelector('#nt-b').closest('section').scrollIntoView()`); await sleep(800); shot('3-rappels');
+await js(`document.querySelector('[data-t=moi]').click()`); await sleep(1200); shot('3a-reglages');
+// Mise à jour : version lue dans Android, vraie réponse de GitHub, puis lien de téléchargement ouvert hors de l'application.
+check('version affichée', /versionName=(\S+)/.exec(adb('shell', 'dumpsys', 'package', PKG))?.[1] === await js('Native.version') && await js(`/Version \\d/.test(document.querySelector('[data-a=maj]').textContent)`), await js('Native.version'));
+// L'émulateur n'a pas toujours le réseau dès son démarrage : on réessaie, et la cause est écrite.
+const github = await until('réponse de GitHub', async () => { const r = await js('Native.maj().then(r => r.cas)'); if (r !== 'reseau') return r;
+  console.log('GitHub injoignable', await js(`fetch('https://api.github.com/repos/guich25/workout/releases/latest').then(r => r.status, e => String(e)).then(x => [x, navigator.onLine, typeof AbortSignal.timeout, navigator.userAgent].join(' | '))`), adb('logcat', '-d').split('\n').filter(l => /chromium|net::|Capacitor\/Console/.test(l)).slice(-4).join('\n')); }, 20).catch(() => 'reseau');
+check('GitHub répond à la page', github !== 'reseau', github);
+await js(`window.__f = fetch; window.fetch = async () => new Response('{"tag_name":"v99.0.0","assets":[{"name":"workout.apk"}]}'); document.querySelector('[data-a=maj]').click()`); await sleep(1500); shot('3c-mise-a-jour');
+await js('void (window.fetch = window.__f)'); adb('logcat', '-c'); await viser('#maj a'); await sleep(4000);
+check('téléchargement ouvert hors de l’application', /START u0.*VIEW.*github\.com/.test(adb('logcat', '-d')) && !devant(), adb('logcat', '-d').split('\n').find(l => /START u0/.test(l)));
+start(); await sleep(2500); check('page restée en place', await js(`!!document.querySelector('#maj a')`)); await js(`document.querySelector('#sheet').close()`);
+await js(`document.querySelector('[data-a=page][data-k=rappels]').click()`); await sleep(800); await js(`document.querySelector('#nt-b').closest('section').scrollIntoView()`); await sleep(800); shot('3-rappels');
 check('aucune fenêtre au premier plan', devant());
 await js(`Player.open(ymd(), 'essai', 'pushup')`); // Pendant la préparation, retour ferme sans confirmation : attendre la première série, même sur un émulateur lent.
 await until('première série', () => js('Player.active.i > 0'), 60); await sleep(1500); shot('4-seance');
