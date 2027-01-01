@@ -109,6 +109,15 @@ test('rappels : un numéro par action, tous à venir', () => {
   assert.equal(new Set(l.map(n => n.id)).size, l.length); const t = +new Date('2026-12-28T09:00:00'); for (const n of l) assert.ok(n.at > t);
 });
 
+test('rappels : une action en erreur dans la file ne fait pas perdre les suivantes', async () => {
+  const a = pret(), traces = [], quand = +new Date('2026-12-28T08:30:00'), fait = id => ({ acte: 'done', extra: { d: '2026-12-28', ids: [id] }, quand });
+  const [un, trois] = a.json("plan(ymd()).filter(s => s.type !== 'work' && s.id !== 'kg' && !s.done).map(s => s.id)");
+  a.c.console = { error: (...m) => traces.push(m) }; a.c.actions = [fait(un), { acte: 'done', extra: { d: '2026-12-28', ids: 5 }, quand }, fait(trois)];
+  a.x('Native.R = { vider: async () => ({ actions }) }; App.modeChanged = () => { rendu = true; }'); await a.x('Native.vider()');
+  const D = a.json('Store.day(ymd()).done'); assert.equal(D[un].at, quand); assert.equal(D[trois]?.at, quand);
+  assert.equal(traces.length, 1); assert.equal(traces[0][1], a.c.actions[1]); assert.equal(a.c.rendu, true);
+});
+
 // Quatre semaines stables à 75 kg, puis un cycle de 7 jours qui fait tomber la balance.
 const cycle = () => { const a = app('2027-02-10T12:00'); a.x(PROFIL);
   a.x("Store.set(s => { s.start = '2027-01-04'; s.poids = []; s.tour = [{ d: '2027-02-01', v: 88 }]; for (let i = 0; i < 30; i++) { const d = addD('2027-01-08', i); s.poids.push({ d, v: d <= '2027-02-01' ? 75 : 75 - Math.min(2, .5 * (dt(d) - dt('2027-02-01')) / 864e5) }); } s.tour.push({ d: '2027-02-08', v: 86 }); s.ceto = { max: 40, l: [{ d: '2027-02-01', fin: '2027-02-07', max: 40 }] }; })");

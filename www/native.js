@@ -44,7 +44,7 @@ const Native={on:!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNa
     Sauve.etat=await this.Fichier.etat();
     await this.refresh()},
   // Reprend les actions cochées ou reportées depuis une notification pendant que l'application était fermée.
-  async vider(){try{const{actions}=await this.R.vider();for(const a of actions)App.geste(a.acte,a.extra||{},a.quand);if(actions.length)App.modeChanged()}catch(e){console.error('File',e)}},
+  async vider(){try{const{actions}=await this.R.vider();for(const a of actions)try{App.geste(a.acte,a.extra||{},a.quand)}catch(e){console.error('File',a,e)}if(actions.length)App.modeChanged()}catch(e){console.error('File',e)}},
   async refresh(){if(!this.LN)return;this.perm=(await this.LN.checkPermissions()).display;this.exact=(await this.LN.checkExactNotificationSetting()).exact_alarm;this.widget=await this.R.widget({}).catch(()=>null);await Agenda.lire();App.modeChanged();await this.sync();
     // Les rappels passent d'abord : ces lectures dépendent d'autres services, parfois lents.
     Promise.allSettled([Pas.lire(),Sante.lire()]).then(()=>App.modeChanged())},
