@@ -20,7 +20,7 @@ const Orga={
     if(D.dodo&&D.som==null)Store.edit(d,x=>{x.som=this.NUIT.filter(m=>x.dodo>=m).length});
     if(!this.actif(d))return;if(S().orgJ!==d)this.matin(d);this.retard(d)},
   // Premier passage du jour : les blocs de force manqués les deux jours d'avant reviennent, trois au plus.
-  matin(d){const l=[];for(const y of[addD(d,-1),addD(d,-2)])if(y>=S().start)for(const s of plan(y))if(s.type==='work'&&!s.done&&!s.pre&&!s.rpt&&!s.rep)l.push({d:y,id:s.id,x:s.x});
+  matin(d){const l=[];for(const y of[addD(d,-1),addD(d,-2)])if(y>=S().start)for(const s of plan(y))if(s.type==='work'&&!s.done&&!s.skip&&!s.pre&&!s.rpt&&!s.rep)l.push({d:y,id:s.id,x:s.x});
     this.reporter(l,d,3);Store.set(s=>{s.orgJ=d})},
   // Bloc en retard : nouvelle heure aujourd'hui, deux fois au plus et deux blocs au plus après le travail. Sinon il part sur un autre jour.
   retard(d){const n=nowM(),W=plan(d).filter(s=>s.type==='work'&&!s.skip&&!s.rpt),L=W.filter(s=>!s.done&&!s.pre&&(s.plein||s.time<n-this.RETARD));if(!L.length)return;

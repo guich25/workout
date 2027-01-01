@@ -45,6 +45,24 @@ test('bloc en retard : replacé aujourd’hui, puis reporté', () => {
   assert.ok(a.x("Object.keys(Store.day(ymd()).rpt || {}).length") > 0);
 });
 
+// Jour 1 : passe les blocs choisis. Jour 2 : premier affichage. `aVenir` : blocs ajoutés à partir d'une date.
+const passer = (a, filtre) => a.x(`for (const s of plan(ymd()).filter(s => s.type === 'work' && (${filtre}))) Store.edit(ymd(), D => { (D.skip = D.skip || {})[s.id] = 1; })`);
+const lendemain = filtre => { const a = pret('2026-12-28T07:00:00'); passer(a, filtre); a.avancer('2026-12-29T07:00:00'); a.x('Orga.passe()'); return a; };
+const aVenir = (a, d) => a.json(`[0, 1, 2, 3, 4].flatMap(i => Store.day(addD('${d}', i)).rep || [])`);
+
+test('bloc passé volontairement : pas replacé le lendemain, un bloc manqué si', () => {
+  const [{ id }] = aVenir(lendemain('false'), '2026-12-29'), reste = aVenir(lendemain(`s.id === '${id}'`), '2026-12-29');
+  assert.ok(reste.length > 0); assert.ok(reste.every(q => q.id !== id));
+  assert.deepEqual(aVenir(lendemain('true'), '2026-12-29'), []);
+});
+
+test('bloc déjà replacé puis passé : il ne revient pas', () => {
+  const a = lendemain('false'); assert.ok(a.x('plan(ymd()).some(s => s.rep)'));
+  const avant = aVenir(a, '2026-12-30'); passer(a, 'true');
+  a.avancer('2026-12-30T07:00:00'); a.x('Orga.passe()');
+  assert.deepEqual(aVenir(a, '2026-12-30'), avant);
+});
+
 // Compte simulé : `docs` est ce qu'il contient, `recu()` livre une lecture, `coupe()` une panne.
 const compte = docs => { const z = { docs, claude: { use: async n => n === 'user' ? { id: async () => 'u1' } : { collection: () => ({ doc: k => ({ set: async v => { docs[k] = JSON.parse(JSON.stringify(v)); } }), onSnapshot: (ok, non) => { z.coupe = non; z.recu = () => ok({ metadata: { fromCache: false }, docs: Object.entries(docs).map(([id, v]) => ({ id, data: () => v })) }); } }) } } }; return z; };
 
