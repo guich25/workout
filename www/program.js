@@ -55,7 +55,7 @@ function rx(x,d=ymd()){return Adapte.dose(d,rx0(x,d))}
 function rx0(x,d){
   const V=ovOf(d),o=V&&V.ex&&V.ex[x]||{},s0=prog(x),s={...s0,lvl:o.niveau??s0.lvl,reps:o.repetitions??s0.reps},e=EXO[x],w=weekNo(d),easy=(w-1)%4===3,pi=PHASES.indexOf(phaseOf(w)),r={x,e,lvl:s.lvl,name:e.lvls[s.lvl]||e.n,pose:(e.poses||[])[s.lvl]||e.pose};
   const F=typeof Defi!=='undefined'&&!V?.ex?.[x]?Defi.seance(x,d):null;
-  if(e.kind==='interval'){let[on,off]=e.iv[s.lvl];if(F){on=Math.min(600,F.reps);off=60}const c=e.g==='cardio'?easy?.9:phaseOf(w).cad:1,vite=e.g==='cardio'&&!easy&&pi===2,n=F?Math.max(1,F.sets-(easy?1:0)):allege(d,e.rounds,true);
+  if(e.kind==='interval'){let[on,off]=e.iv[s.lvl];if(F){on=Math.min(600,F.reps);off=60}const c=e.g==='cardio'?easy?.9:phaseOf(w).cad:1,vite=e.g==='cardio'&&!easy&&pi===2,n=F?Math.max(1,F.sets-(easy?1:0)):allege(d,e.rounds-(s.moins||0),true);
     return{...r,on,off,defi:!!F,cad:c,vite,bpm:e.bpm&&Math.round(e.bpm*c/2)*2,cadence:i=>c*(vite&&i%2?1.08:1),sets:n,sec:n*(on+off)-off}}
   if(e.kind==='flow')return{...r,sets:e.flow.length,sec:e.flow.reduce((a,f)=>a+f[2]+5,0)};
   let sets=e.sets+(pi>0&&EXTRA.includes(x)?1:0);if(easy||w===1)sets=Math.max(2,e.sets-1);if(F)sets=easy?F.sets-1:F.sets;sets=allege(d,o.series??sets);const rest=o.repos??(F?90:e.rest);
@@ -124,7 +124,8 @@ const lutte=f=>f==='tough'||f==='partial'||f==='hard';
 function nextProg(x,sets,feel,from){
   const e=EXO[x],s={slow:0,...prog(x),...from},but=s.but||s.reps;delete s.but;
   if(e.kind==='flow'||feel==='tough')return s;if(feel==='partial')feel='hard';
-  if(e.kind==='interval'){if(feel==='easy')s.lvl=Math.min(e.iv.length-1,s.lvl+1);if(feel==='hard')s.lvl=Math.max(0,s.lvl-1);return s}
+  // Au niveau le plus bas, c'est le nombre de tours qui baisse (moins), puis remonte avant le niveau.
+  if(e.kind==='interval'){const m=s.moins||0;if(feel==='hard'){if(s.lvl>0)s.lvl--;else s.moins=Math.max(0,Math.min(e.rounds-3,m+2))}else if(m)s.moins=Math.max(0,m-2);else if(feel==='easy')s.lvl=Math.min(e.iv.length-1,s.lvl+1);if(!s.moins)delete s.moins;return s}
   const step=e.kind==='hold'?5:1,ok=sets.length&&sets.every(v=>v>=but);
   if(feel==='hard'||!ok)s.reps-=(feel==='hard'?step:0);else s.reps+=feel==='easy'?2*step:step;
   if(s.reps>e.hi){if(s.lvl<e.lvls.length-1){s.lvl++;s.reps=e.lo;s.slow=0}else if(e.ph&&e.ecc!=null&&s.slow<2){s.slow++;s.reps=Math.round((e.lo+e.hi)/2)}else s.reps=e.hi}

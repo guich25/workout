@@ -119,6 +119,13 @@ test('pas terminé : chaque série se corrige avant d’enregistrer, en répéti
   for (let i = 0; i < 4; i++) corrige(s, 'plus', 0); corrige(s, 'minus', 0); repond(s, 'partial');
   assert.deepEqual(s.a.json('Store.day(ymd()).done.essai.sets'), Array.from({ length: sets }, (_, i) => i < 3 ? on : 0));
 });
+test('pas terminé : au premier niveau de cardio, les tours baissent, puis remontent avant le niveau', () => {
+  const a = pret(), bloc = feel => { a.x(`saveWork(ymd(), 'essai', 'rope', [30], '${feel}', 60)`); return [a.x("rx('rope').sets"), a.x("prog('rope').lvl")]; };
+  const depart = a.x("rx('rope').sets"); assert.deepEqual(bloc('partial'), [depart - 2, 0]); a.x("undo(ymd(), 'essai')"); assert.equal(a.x("rx('rope').sets"), depart);
+  bloc('partial'); assert.deepEqual(bloc('tough'), [depart - 2, 0]); for (let i = 0; i < 6; i++) bloc('partial'); assert.deepEqual(bloc('partial'), [3, 0]);
+  for (let i = 0; i < 3; i++) bloc('good'); assert.deepEqual(bloc('good'), [depart, 0]); assert.deepEqual(bloc('easy'), [depart, 1]);
+});
+
 test('pas terminé : on peut changer de réponse, et un défi à la corde se corrige en secondes', () => {
   const s = seance('pushup'); s.finir(); s.touche('non'); s.touche('non'); assert.ok(s.el.innerHTML.includes('data-feel="tough"')); repond(s, 'tough');
   assert.equal(s.a.json('Store.day(ymd()).done.essai').feel, 'tough'); assert.match(s.a.c.dit, /même dose/);
