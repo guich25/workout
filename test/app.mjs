@@ -15,6 +15,8 @@ export function app(heure = '2026-12-28T09:00:00', { memoire = {}, claude } = {}
   let t = +new Date(heure);
   class D extends Date { constructor(...a) { a.length ? super(...a) : super(t); } static now() { return t; } }
   const disque = { ...memoire }, doc = page();
+  // Un même élément par identifiant ; `ecoute` garde ses écouteurs, pour simuler une touche.
+  const par = {}; doc.getElementById = id => { if (!par[id]) { const e = par[id] = page(); e.ecoute = {}; e.addEventListener = (k, f) => { const avant = e.ecoute[k]; e.ecoute[k] = v => { avant?.(v); f(v); }; }; } return par[id]; };
   doc.hidden = false; doc.querySelectorAll = () => []; doc.addEventListener = () => {}; doc.activeElement = null;
   const c = {
     document: doc, Date: D, console, Intl, URL, Blob, performance, crypto: globalThis.crypto, structuredClone,

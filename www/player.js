@@ -85,7 +85,7 @@ const Player=(()=>{
     if(calme){q.t=q.tl=Math.round(q.t);q.br=.3}
     const c=el.querySelector('.pf');if(c&&(P.run||!c.dataset.ok||FIG.view[s.pose])){const m=typeof P3==='undefined'?0:P3[s.pose]||0,sd=s.sd||(s.flow?/côté/.test(s.l)?s.l:'':s.k!=='work'&&s.k!=='hold'&&(P.st.slice(P.i+1).find(z=>z.sd&&z.pose===s.pose)||{}).sd||''),dur=s.k==='work'||s.k==='hold',o=FIG.live(s.pose,q,{e:dur&&!s.flow?P.el/s.dur:0,fx:dur?1:.35});FIG.draw(c,s.pose,q.t,{...o,pad:.84,up:.02,cote:!!sd,mir:sd?sd.includes('gauche')!==!!m.gauche:!!m.alt&&q.rep%2===1});c.dataset.ok=1}}
   function finish(){
-    P.end=true;P.run=false;Musique.stop();beep(880,250);buzz([120,80,240]);Voix.dire(P.o.suite&&P.o.suite.length?`${ton('bloc')} Dis-moi comment c’était, puis on enchaîne.`:`${ton('fin')} Comment c’était ?`);
+    P.end=true;P.run=false;P.ask=0;Musique.stop();beep(880,250);buzz([120,80,240]);Voix.dire(P.o.suite&&P.o.suite.length?`${ton('bloc')} Dis-moi comment c’était, puis on enchaîne.`:`${ton('fin')} Comment c’était ?`);
     Capteur.fermer();bilan()}
   // Écran de fin : le muscle travaillé se colore. Les répétitions restent corrigeables, la dernière série comprise.
   function bilan(){
@@ -104,7 +104,7 @@ const Player=(()=>{
     if(f&&P){const q=P,b=clone(prog(q.x)),n=saveWork(q.d,q.id,q.x,q.log,f.dataset.feel,q.spent),nx=(q.o.suite||[])[0];close();if(nx)open(nx.d,nx.id,nx.x,null,{series:nx.series,suite:q.o.suite.slice(1)});
       const e=EXO[q.x];App.toast((ovOf(q.d)||{}).ex?.[q.x]?'Enregistré. Ton IA le verra dans le prochain récap.':e.kind==='flow'?'Mobilité enregistrée.':n.lvl>b.lvl?`Niveau supérieur : ${e.lvls[n.lvl]}.`:n.reps>b.reps?`Enregistré. Prochaine fois : ${n.reps} ${e.kind==='hold'?'s':'répétitions'}.`:n.slow>(b.slow||0)?'Enregistré. Prochaine fois : descente plus lente.':n.reps<b.reps||n.lvl<b.lvl?'Enregistré. La prochaine séance sera allégée.':'Enregistré.');return}
     const b=ev.target.closest('[data-p]');if(!b||!P)return;const a=b.dataset.p,s=!P.end&&cur();
-    if(a==='close'){if(P.end||P.i===0||s.ch||P.ask)return close();P.ask=1;P.run=false;draw();App.toast('Touche encore la croix pour quitter sans enregistrer.');setTimeout(()=>{if(P)P.ask=0},4000);return}
+    if(a==='close'){if(P.i===0||s.ch||Date.now()-P.ask<4000)return close();P.ask=Date.now();P.run=false;if(!P.end)draw();App.toast('Touche encore la croix pour quitter sans enregistrer.');return}
     if(a==='pause'){P.run=!P.run;if(!P.run){Voix.taire();Musique.stop()}if(P.cap&&s.set!=null)Capteur.actif=P.run;beep(600,40);b.innerHTML=ico(P.run?'pause':'play');b.setAttribute('aria-label',P.run?'Pause':'Relancer le chrono');el.classList.toggle('pz',!P.run)}
     if(a==='fini')go(P.i+1,true);
     if(a==='next')go(P.i+1,false);

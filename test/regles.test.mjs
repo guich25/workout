@@ -24,6 +24,30 @@ test('décocher rend la progression d’avant', () => {
   a.x("undo(ymd(), 'b1')"); assert.deepEqual(a.json("prog('pushup')"), av);
 });
 
+// Séance ouverte dans la page simulée : `touche` appuie sur un bouton, `finir` passe toutes les étapes.
+const seance = x => {
+  const a = app('2026-12-28T09:00:00'); a.x(PROFIL);
+  const el = a.c.document.getElementById('player'), touche = p => el.ecoute.click({ target: { closest: q => q === '[data-p]' ? { dataset: { p }, setAttribute() {} } : null } });
+  el.querySelector = q => q === '[data-p=close]' ? { click: () => touche('close') } : null;
+  a.x(`App.toast = t => { globalThis.dit = t; }; Store.set(s => { s.chauf = false; }); Player.open(ymd(), 'essai', '${x}')`);
+  return { a, el, touche, ouvert: () => a.x('Player.shown'), finir() { for (let i = 0; i < 99 && a.x('!!Player.active'); i++) touche('next'); assert.match(el.className, /pl-end/); } };
+};
+test('bloc terminé : une seule touche ne ferme pas l’écran de ressenti', () => {
+  for (const x of ['pushup', ...app().json(`Object.keys(EXO).filter(k => EXO[k].kind === 'flow').slice(0, 1)`)]) {
+    const s = seance(x); s.finir(); const ecran = s.el.innerHTML;
+    s.a.x('Player.back()');
+    assert.ok(s.ouvert(), x + ' : le bloc est perdu dès la première touche'); assert.equal(s.el.innerHTML, ecran);
+    assert.match(s.a.c.dit, /Touche encore/);
+    s.a.avancer('2026-12-28T09:00:05'); s.touche('close'); assert.ok(s.ouvert(), 'le délai de 4 secondes est passé');
+    s.a.avancer('2026-12-28T09:00:08'); s.touche('close'); assert.ok(!s.ouvert());
+    assert.equal(s.a.x(`Object.keys(Store.day(ymd()).done || {}).length`), 0);
+  }
+  // Une première touche pendant la dernière série ne compte pas pour l'écran de ressenti.
+  const s = seance('pushup'); s.touche('next'); s.touche('close'); assert.ok(s.ouvert()); s.finir(); s.touche('close'); assert.ok(s.ouvert());
+  // Une fois le ressenti donné, le bloc est enregistré et l'écran se ferme sans rien demander.
+  s.el.ecoute.click({ target: { closest: q => q === '[data-feel]' ? { dataset: { feel: 'good' } } : null } });
+  assert.ok(!s.ouvert()); assert.ok(s.a.x(`Store.day(ymd()).done.essai`));
+});
 test('réunion : aucun bloc dedans, et chacun garde son créneau', () => {
   const a = pret(); a.x('Store.set(s => { s.reu = [{ d: addD(ymd(), 1), a: 600, b: 780 }]; })');
   const W = a.json("plan(addD(ymd(), 1)).filter(s => s.type === 'work').map(s => [s.time, s.time + duree(s)])");
