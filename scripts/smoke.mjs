@@ -67,7 +67,7 @@ const rac = adb('shell', 'cmd', 'shortcut', 'get-shortcuts', '--flags', '1', PKG
 console.log(rac.split('\n').filter(l => l.includes(PKG) || /id=/.test(l)).slice(0, 12).join('\n') || `aucun raccourci dans ${rac.length} caractères`, adb('logcat', '-d', '-s', 'ShortcutService:*', 'ShortcutParser:*').split('\n').slice(-8).join('\n')); check('raccourcis déclarés', ['eclair', 'eau', 'sortie', 'souffle'].every(i => new RegExp(`id="?${i}\\b`).test(rac)));
 check('alarmes Android', alarms > 20);
 check('erreur de rappel', !(await js('Native.err || ""')), await js('Native.err || "aucune"'));
-await js(`document.querySelector('[data-t=moi]').click()`); await sleep(800); await js(`document.querySelector('#nt-b').closest('section').scrollIntoView()`); await sleep(800); shot('3-rappels');
+await js(`document.querySelector('[data-t=moi]').click()`); await sleep(1200); shot('3a-reglages'); await js(`document.querySelector('[data-a=page][data-k=rappels]').click()`); await sleep(800); await js(`document.querySelector('#nt-b').closest('section').scrollIntoView()`); await sleep(800); shot('3-rappels');
 check('aucune fenêtre au premier plan', devant());
 await js(`Player.open(ymd(), 'essai', 'pushup')`); // Pendant la préparation, retour ferme sans confirmation : attendre la première série, même sur un émulateur lent.
 await until('première série', () => js('Player.active.i > 0'), 60); await sleep(1500); shot('4-seance');
@@ -144,6 +144,13 @@ adb('shell', 'input', 'keyevent', '4'); await sleep(2000);
 await js(`Store.set(s => { s.mus = true; s.voix = false; }); window.__n = 0; { const j = Musique.joue; Musique.joue = function () { window.__n++; return j.apply(this, arguments); }; } Player.open(ymd(), 'x1', 'pushup')`);
 await sleep(8000); check('musique jouée', (await js('window.__n')) > 5 && !(await js('Musique.err')), `${await js('window.__n')} temps, ${await js('Musique.ac && Musique.ac.state')}`);
 await js(`document.querySelector('[data-p=close]').click(); document.querySelector('[data-p=close]').click(); Store.set(s => { s.mus = false; s.defi = null; })`);
+
+// Une série, le repos, la fin : chaque écran garde son gros bouton.
+await js(`Store.set(s => { s.chauf = false; }); Player.open(ymd(), 'x9', 'pushup')`); await sleep(2500); await js(`document.querySelector('[data-p=next]').click()`); await sleep(4000); shot('18-serie');
+await js(`document.querySelector('[data-p=fini]').click()`); await sleep(3000); shot('19-repos'); check('repos corrigeable', await js(`!!document.querySelector('#adj') && !!document.querySelector('[data-p=more]')`));
+for (let i = 0; i < 12 && !(await js(`!!document.querySelector('[data-feel]')`)); i++) { await js(`document.querySelector('[data-p=fini],footer [data-p=next]').click()`); await sleep(300); }
+await sleep(3000); shot('20-fin'); await js(`document.querySelector('[data-feel=good]').click()`); await sleep(500); check('bloc enregistré', await js('!!Store.day(ymd()).done.x9'));
+await js(`document.querySelector('[data-t=jour]').click()`); await sleep(3000); shot('21-jour-fait'); await js(`document.querySelector('#nav [data-t=plan]').click()`); await sleep(3000); shot('22-semaine');
 
 // Échauffement, séance contre la montre, journée adaptée.
 await js(`for (const d in Store.days) Store.edit(d, D => { D.done = {}; }); Store.set(s => { s.chauf = true; }); Player.open(ymd(), 'x1', 'goblet')`); await sleep(6000); shot('23-echauffement');
@@ -239,7 +246,7 @@ console.log(adb('logcat', '-d', '-s', 'Capacitor/Sante:*', 'HealthConnectManager
 console.log(rac.split('\n').filter(l => /acte|rappel/.test(l)).slice(0, 4).join('\n'));
 const eau0 = await js('totals(ymd()).eau'); adb('shell', `am start -a android.intent.action.VIEW -n ${PKG}/.MainActivity --es acte eau`); await sleep(2500);
 check('raccourci eau', (await js('totals(ymd()).eau')) === eau0 + 500);
-await js(`Souffle.open('calme', 3)`); await sleep(7000); shot('30-respiration'); await js('Souffle.back()'); await js(`document.querySelector('[data-t=jour]').click(); document.querySelector('[data-a=bouge]').click(); document.querySelector('.act2').scrollIntoView({ block: 'center' })`); await sleep(1500); shot('31-bouger'); await js(`document.querySelector('#sheet').close()`);
+await js(`Souffle.open('calme', 3)`); await sleep(7000); shot('30-respiration'); await js('Souffle.back()'); await js(`document.querySelector('[data-t=jour]').click(); document.querySelector('[data-a=bouge]').click()`); await sleep(2500); shot('31a-bouger'); check('bouger en plein écran', await js(`document.querySelector('#sheet').className === 'plein' && !!document.querySelector('#sheet [data-a=ecgo]')`)); await js(`document.querySelector('.act2').scrollIntoView({ block: 'center' })`); await sleep(1500); shot('31-bouger'); await js(`document.querySelector('#sheet').close()`);
 
 // Widget : ajout depuis l'application, puis action cochée sur l'écran d'accueil sans l'ouvrir.
 console.log('widget', await js('Native.R.widget({ ajouter: true }).then(r => JSON.stringify(r))')); await sleep(5000); shot('20-widget-ajout');

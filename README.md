@@ -114,7 +114,7 @@ La voix est celle du téléphone. Sans voix française installée, l'application
 ## Séances
 
 - **Remplacements** : `real()` choisit un exercice possible selon le lieu du jour (`Lieu`), le matériel et les exclusions. `Adapte` ne change que la journée en cours.
-- **Échauffement** : trois gestes de 30 s (`CHAUFFE`) si aucun bloc n'a été fait depuis 90 minutes. Il se désactive dans Profil.
+- **Échauffement** : trois gestes de 30 s (`CHAUFFE`) si aucun bloc n'a été fait depuis 90 minutes. Il se désactive dans Réglages, « Séance et voix ».
 - **Parcours** (`PARCOURS`) : autre répartition des blocs, à partir de la date du choix. Les jours passés ne changent pas.
 - **Figures** (`FIGURES`) : une étape est validée par trois séries propres. Les exercices marqués `avance` ne sont jamais proposés au hasard.
 - **Contre la montre** (`CIRCUITS`, `Chrono`) : quantités fixes, meilleur temps gardé dans `state.chrono`.
@@ -143,7 +143,7 @@ Chaque mouvement est calculé sous son angle habituel, puis de profil, de face e
 ## Limites connues
 
 - Les rappels sont programmés 7 jours à l'avance et renouvelés à chaque ouverture ou modification.
-- L'application Android garde ses données sur le téléphone. Elle ne se synchronise pas avec l'artefact claude.ai : utiliser la sauvegarde dans Profil, « Tes données », puis « Restaurer ».
+- L'application Android garde ses données sur le téléphone. Elle ne se synchronise pas avec l'artefact claude.ai : utiliser la sauvegarde dans Réglages, « Mes données », puis « Restaurer ».
 - Le téléphone ne sait pas si l'on est assis : le rappel de pause dépend du temps écoulé.
 - Les gênes et le sommeil adaptent la séance selon des règles choisies pour l'application, pas selon un avis médical.
 - Les choix d'exercices, de séries et d'horaires s'appuient sur les études citées dans `www/data.js`, sans garantie de résultat.

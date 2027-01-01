@@ -196,3 +196,10 @@ test('restauration : une séance sans liste est refusée', () => {
   const a = pret(); a.x(`Store.set(s => { s.perso = [{ id: 'z', n: 'Ma séance' }]; })`);
   assert.throws(() => a.x('App.essayer()'));
 });
+
+test('muscles du jour : deux blocs voisins n’ont pas le même nom, et le corps montre le bon côté', () => {
+  const a = pret();
+  assert.deepEqual(a.json("Muscle.noms(['pullup', 'row', 'rope', 'mob'])"), ['Dos', 'Biceps', 'Souffle', 'Souplesse']);
+  assert.equal(a.x("Muscle.dos(['pullup'])"), true); assert.equal(a.x("Muscle.dos(['pushup'])"), false);
+  for (const x of a.json('Object.keys(EXO)')) assert.ok(a.x(`Muscle.fini('${x}')`).length > 10, x);
+});

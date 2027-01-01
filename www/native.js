@@ -28,9 +28,9 @@ const Native={on:!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNa
     await new Promise((r,j)=>{const s=document.createElement('script');s.src='vendor/capacitor.js';s.onload=r;s.onerror=j;document.head.append(s)});
     const reg=n=>capacitorExports.registerPlugin(n);
     this.LN=reg('LocalNotifications');this.Screen=reg('Screen');this.Share=reg('Share');this.R=reg('Rappels');this.VoixP=reg('Voix');this.Fichier=reg('Fichier');this.AgendaP=reg('Agenda');this.ProduitP=reg('Produit');this.CapteurP=reg('Capteur');this.TrajetP=reg('Trajet');this.PasP=reg('Pas');this.SanteP=reg('Sante');const A=reg('App'),B=reg('SystemBars');
-    // Repos et préparation passent en graphite même en thème clair : les icônes du système doivent suivre.
-    const pl=document.getElementById('player');let sombre=false;
-    new MutationObserver(()=>{const s=!pl.hidden&&/pl-(rest|prep)/.test(pl.className);if(s!==sombre){sombre=s;B.setStyle({style:s?'DARK':'DEFAULT'}).catch(()=>{});this.Screen.fond({sombre:s}).catch(()=>{})}}).observe(pl,{attributes:true,attributeFilter:['class','hidden']});
+    // La séance et le panneau « Bouger » sont sombres même en thème clair : les icônes du système doivent suivre.
+    const pl=document.getElementById('player'),pn=document.getElementById('sheet');let sombre=false;
+    const oeil=new MutationObserver(()=>{const s=!pl.hidden&&!/pl-end/.test(pl.className)||pn.open&&pn.className==='plein';if(s!==sombre){sombre=s;B.setStyle({style:s?'DARK':'DEFAULT'}).catch(()=>{});this.Screen.fond({sombre:s}).catch(()=>{})}});for(const q of[pl,pn])oeil.observe(q,{attributes:true,attributeFilter:['class','hidden','open']});
     A.addListener('backButton',()=>{if(!App.back())A.minimizeApp()});
     A.addListener('resume',async()=>{await this.vider();App.render();this.refresh()});
     A.addListener('pause',()=>Sauve.auto());
