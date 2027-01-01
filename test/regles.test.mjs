@@ -874,14 +874,14 @@ test('rappels : pas de message si l’action est cochée ensuite, ni pour un rep
 // Réponse de GitHub simulée ; `appels` compte les vérifications. Sans numéro de version, c'est la réponse elle-même qui est donnée.
 const verifier = async (reponse, installee = '0.16.0') => {
   const a = pret(), appels = []; a.c.AbortSignal = AbortSignal; a.x(`Native.on = true; Native.version = '${installee}'`);
-  a.c.fetch = async (u, o) => { appels.push([u, o]); if (reponse instanceof Error) throw reponse; return typeof reponse === 'string' ? { ok: true, status: 200, json: async () => ({ tag_name: reponse, assets: [{ name: 'workout.apk', browser_download_url: 'https://ailleurs.example/x.apk' }] }) } : reponse; };
+  a.c.fetch = async (u, o) => { appels.push([u, o]); if (reponse instanceof Error) throw reponse; return typeof reponse === 'string' ? { ok: true, status: 200, json: async () => ({ tag_name: reponse, assets: [{ name: 'workout.apk', size: 62.7e6, browser_download_url: 'https://ailleurs.example/x.apk' }] }) } : reponse; };
   a.x("location.hash = '#moi'; App.boot()"); assert.equal(appels.length, 0, 'rien ne part sans toucher le bouton');
   a.ecoute.click[0]({ target: { closest: () => ({ dataset: { a: 'maj' } }) } }); await new Promise(r => setImmediate(r));
   return { appels, dit: a.x("document.querySelector('#maj').innerHTML") };
 };
 test('mise à jour : seule une version plus récente se télécharge, depuis le dépôt', async () => {
   for (const [dispo, moi] of [['v0.17.0', '0.16.0'], ['v0.16.0', '0.9.0'], ['v1.0.0', '0.16.9'], ['v0.16.10', '0.16.9']]) {
-    const r = await verifier(dispo, moi); assert.ok(r.dit.includes(moi) && r.dit.includes(dispo.slice(1)), r.dit);
+    const r = await verifier(dispo, moi); assert.ok(r.dit.includes(moi) && r.dit.includes(dispo.slice(1)), r.dit); assert.match(r.dit, /Environ 63 Mo/);
     assert.ok(r.dit.includes(`href="https://github.com/guich25/workout/releases/download/${dispo}/workout.apk"`)); assert.doesNotMatch(r.dit, /ailleurs/);
     assert.equal(r.appels.length, 1); assert.equal(r.appels[0][0], 'https://api.github.com/repos/guich25/workout/releases/latest'); assert.ok(!JSON.stringify(r.appels[0][1]).includes('uthorization'));
   }

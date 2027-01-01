@@ -65,14 +65,14 @@ const Native={on:!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNa
   test(){return this.LN.schedule({notifications:[{id:99999902,title:'Rappel d’essai',body:'Les rappels fonctionnent sur ce téléphone.',channelId:'planning',isExactNotification:this.exact==='granted',extra:{},schedule:{at:new Date(Date.now()+10000),allowWhileIdle:true}}]})},
   share(text){return this.Share.share({title:'Récap de la semaine',text,dialogTitle:'Envoyer le récap'})},
   // Version publiée sur GitHub, demandée seulement quand on touche le bouton. L'adresse du fichier est construite ici, jamais lue dans la réponse.
-  async maj(){const lire=t=>/^\d+\.\d+\.\d+$/.test(t)?t.split('.').map(Number):null;let r,o;
+  async maj(){const lire=t=>/^\d+\.\d+\.\d+$/.test(t)?t.split('.').map(Number):null;let r,o,a;
     try{r=await fetch('https://api.github.com/repos/guich25/workout/releases/latest',{signal:AbortSignal.timeout(15000)})}catch(e){return{cas:'reseau'}}
     if(r.status===404)return{cas:'aucune'};
     try{o=r.ok&&await r.json()}catch(e){}
     const v=String(o&&o.tag_name).replace(/^v/,''),n=lire(v),m=lire(this.version);
-    if(!n||!m||!Array.isArray(o.assets)||!o.assets.some(a=>a&&a.name==='workout.apk'))return{cas:'illisible'};
+    if(!n||!m||!Array.isArray(o.assets)||!(a=o.assets.find(a=>a&&a.name==='workout.apk')))return{cas:'illisible'};
     const i=n.findIndex((x,k)=>x!==m[k]);
-    return i>=0&&n[i]>m[i]?{cas:'neuve',v,url:`https://github.com/guich25/workout/releases/download/v${v}/workout.apk`}:{cas:'ajour'}},
+    return i>=0&&n[i]>m[i]?{cas:'neuve',v,mo:Math.round(a.size/1e6),url:`https://github.com/guich25/workout/releases/download/v${v}/workout.apk`}:{cas:'ajour'}},
   awake(on){if(this.Screen)this.Screen.keepOn({on}).catch(()=>{})},
 };
 document.addEventListener('visibilitychange',()=>Native.dire());
