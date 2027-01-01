@@ -609,9 +609,9 @@ function geste(act,x,quand){if(!x.d||!/^\d{4}-\d\d-\d\d$/.test(x.d))return;const
   // Jour fini : rien à reporter. Renvoie vrai s'il restait une action à faire, pour prévenir.
   if(act==='later'&&ymd(t)>x.d)return(x.ids||[x.id]).some(id=>id==='pause'||plan(x.d).some(z=>z.id===id&&!z.done));
   if((x.ids||[]).includes('pause')){if(act==='done')Store.edit(x.d,D=>{(D.pause=D.pause||[]).push(quand)});return}
-  for(const id of x.ids||[x.id]){const s=plan(x.d).find(z=>z.id===id);if(!s||s.done)continue;
+  for(const id of x.ids||[x.id])try{const s=plan(x.d).find(z=>z.id===id);if(!s||s.done)continue;
     if(act==='later'){if(ymd(t)===x.d)Store.edit(x.d,D=>{(D.shift=D.shift||{})[id]=Math.min(1435,m+30)});continue}
-    if(act==='done'&&id!=='kg')cocher(x.d,s,quand)}}
+    if(act==='done'&&id!=='kg')cocher(x.d,s,quand)}catch(e){console.error('Action',id,e)}}
 const modeChanged=()=>{if(!sheet.open&&!Player.active&&!typing())render()};
 
 /* ---------- Rendu ---------- */

@@ -846,6 +846,16 @@ test('rappels : une action en erreur dans la file ne fait pas perdre les suivant
   assert.equal(traces.length, 1); assert.equal(traces[0][1], a.c.actions[1]); assert.equal(a.c.rendu, true);
 });
 
+test('rappels : une action en erreur dans une notification groupée ne fait pas perdre les autres', async () => {
+  const a = pret(), traces = [], quand = +new Date('2026-12-28T08:30:00');
+  const ids = a.json("plan(ymd()).filter(s => s.type !== 'work' && s.id !== 'kg' && !s.done).slice(0, 3).map(s => s.id)"); assert.equal(ids.length, 3);
+  a.c.console = { error: (...m) => traces.push(m) }; a.c.actions = [{ acte: 'done', extra: { d: '2026-12-28', ids }, quand }];
+  a.x("let premier = true; const edit = Store.edit; Store.edit = function (...l) { if (premier) { premier = false; throw Error('essai'); } return edit.apply(this, l); }; Native.R = { vider: async () => ({ actions }) }; App.modeChanged = () => {}");
+  await a.x('Native.vider()'); const D = a.json('Store.day(ymd()).done');
+  assert.deepEqual(ids.map(id => D[id]?.at), [undefined, quand, quand]);
+  assert.equal(traces.length, 1); assert.equal(traces[0][1], ids[0]); assert.equal(traces[0][2].message, 'essai');
+});
+
 // File d'une notification du 28 : boutons touchés à l'heure donnée, application visible ou non.
 const filer = () => { const a = pret(), dits = []; a.c.dits = dits; a.c.syncs = 0;
   a.x('App.toast = t => { dits.push(t); }; App.modeChanged = () => {}; Native.later = () => { syncs++; }; Native.R = { vider: async () => ({ actions: actions.splice(0) }) }');
