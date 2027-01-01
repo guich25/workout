@@ -35,6 +35,7 @@ const Photos={VUES:{face:'Face',profil:'Profil',dos:'Dos'},url:{},
   async ajouter(f,d,v){const i=await createImageBitmap(f,{imageOrientation:'from-image'}),k=Math.min(1,1280/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);
     const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.86));if(!b)throw Error('image');return this.op('readwrite',s=>s.add({d,v,b}))},
   async oter(id){if(this.url[id]){URL.revokeObjectURL(this.url[id]);delete this.url[id]}return this.op('readwrite',s=>s.delete(id))},
+  async vider(){await this.op('readwrite',s=>s.clear());for(const id in this.url)URL.revokeObjectURL(this.url[id]);this.url={}},
   src(p){return this.url[p.id]||(this.url[p.id]=URL.createObjectURL(p.b))},
 };
 

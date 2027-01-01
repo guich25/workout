@@ -5,6 +5,8 @@ const Sante={__proto__:reglage('workout-sante',{on:false,possible:false,accords:
   async activer(){const e=await Native.SanteP.demander();if(!e.accords.length){this.garder({...e,on:false});return false}
     this.garder({...e,on:true,depuis:this.etat.depuis||ymd(),echec:false});await this.lire();await this.ecrire();return true},
   arreter(){this.garder({on:false,echec:false})},
+  // Dernier échange, qui retire là-bas ce que l'application y a écrit ces sept derniers jours, puis l'appareil oublie tout. Sans la coupure, la prochaine lecture ramènerait des mesures. Rend false si Santé Connect a refusé.
+  async effacer(){await this.file;this.garder({echec:false});await this.ecrire();const{possible,accords,echec}=this.etat;this.oublier();this.garder({possible,accords});return!echec},
   async lire(){if(!Native.SanteP)return;const e=await Native.SanteP.etat().catch(()=>null);if(!e)return;this.garder({possible:!!e.possible,accords:e.accords||[]});if(!this.etat.on||!this.etat.accords.length)return;
     try{this.ranger(await Native.SanteP.lire({debut:+dt(addD(ymd(),-28)).setHours(0,0,0,0)}));this.garder({lu:Date.now(),echec:false})}catch(x){this.garder({echec:true})}},
   // Un enregistrement n'est repris qu'une fois : ce que tu effaces ici ne revient pas. Ta propre saisie passe toujours avant.

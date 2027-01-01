@@ -61,7 +61,7 @@ const Sortie=(()=>{
     if(a==='close'||a==='jeter')back();
     if(a==='pause'||a==='reprendre'){try{await Native.TrajetP[a]();await lire()}catch(e){App.toast('Android a refusé de reprendre le suivi. Vérifie l’autorisation de position.')}if(C&&!C.fin)draw()}
     if(a==='fin')finir();if(a==='garder')garder()});
-  return{partir,reprise,ouvrir,back,dessin,get on(){return!!C},get cours(){return cours},get etat(){return C}};
+  return{partir,reprise,ouvrir,jeter,back,dessin,get on(){return!!C},get cours(){return cours},get etat(){return C}};
 })();
 
 /* ---------- Respiration ---------- */

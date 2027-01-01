@@ -280,13 +280,42 @@ test('données illisibles : restaurer relance la sauvegarde, annuler la remet en
   a.annuler(); await a.echange(); assert.deepEqual(a.appels.fichier, []); assert.deepEqual(a.retraits(), []);
 });
 
-test('données illisibles : un nouveau fichier ou « Tout effacer » lève la pause, la copie mise de côté reste', async () => {
+test('données illisibles : un nouveau fichier ou « Tout effacer » lève la pause, seul l’effacement ôte la copie mise de côté', async () => {
   const { casse } = await relie();
   for (const k of ['sauve', 'reset2']) {
     const a = await telephone(casse); a.x(COCHE); await a.touche(k); assert.equal(a.x('Sauve.pause.etat.on'), false);
     if (k === 'sauve') { await a.echange(); assert.equal(a.appels.fichier.length, 1); assert.deepEqual(a.retraits(), []); }
-    assert.equal(a.disque['workout.v1.illisible'], '{"state":{"po');
+    assert.equal(a.disque['workout.v1.illisible'], k === 'sauve' ? '{"state":{"po' : undefined);
   }
+});
+
+// Base des photos simulée : `panne` fait échouer chaque opération, comme un stockage abîmé.
+const basePhotos = (l, panne) => ({ open() {
+  const q = {}, magasin = { getAll: () => ({ result: [...l] }), clear: () => { if (!panne) l.length = 0; return {}; } };
+  q.result = { transaction() { const t = { objectStore: () => magasin, error: new Error('panne') }; queueMicrotask(() => panne ? t.onabort() : t.oncomplete()); return t; } };
+  queueMicrotask(() => q.onsuccess()); return q;
+} });
+const TRACES = "Agenda.garder({ on: true, l: [{ a: 1, b: 2 }] }); Produit.garder({ code: '3017620422003', n: 'Pâte' }); Pas.garder({ on: true, depuis: '2026-12-01' }); Sante.garder({ vus: { z: Date.now() } }); Voix.web.garder({ id: 'fr-1' })";
+
+test('tout effacer : photos, agenda, produits, pas, Santé Connect et sortie GPS quittent l’appareil', async () => {
+  const { t } = await relie(), photos = [{ id: 1, d: '2026-12-01', v: 'face' }]; let sorties = 0;
+  t.x(TRACES); t.c.indexedDB = basePhotos(photos); t.x('Native').TrajetP = { oublier: async () => { sorties++; } };
+  await t.touche('reset'); const q = t.x("document.querySelector('#sheet').innerHTML"); assert.match(q, /photos/); assert.match(q, /que sur cet appareil/); assert.equal(photos.length, 1);
+  await t.echange(); await t.touche('reset2');
+  assert.deepEqual(photos, []); assert.equal(sorties, 1);
+  for (const k of ['agenda', 'produits', 'pas']) assert.equal(t.disque['workout-' + k], undefined, k);
+  assert.deepEqual(JSON.parse(t.disque['workout-sante']), { on: false, possible: true, accords: ['WRITE_WEIGHT', 'WRITE_HYDRATION', 'WRITE_EXERCISE'], vus: {}, ecrits: {} });
+  assert.equal(JSON.parse(t.disque['workout.voix']).id, 'fr-1');
+  // Comme avant : ce que l’application a écrit ces sept derniers jours est retiré de Santé Connect, une seule fois.
+  assert.equal(t.appels.sante.length, 1); assert.ok(t.retraits().includes('kg-2026-12-28')); await t.echange(); assert.deepEqual(t.appels.sante, []);
+  assert.match(t.x("document.querySelector('#toast').innerHTML"), /Données effacées/);
+});
+
+test('tout effacer : un échec est annoncé, le reste est effacé quand même', async () => {
+  const { t } = await relie(), photos = [{ id: 1 }]; t.x(TRACES); t.c.indexedDB = basePhotos(photos, true); t.x('Native').SanteP.ecrire = async () => { throw new Error('refus'); };
+  await t.touche('reset2'); assert.equal(photos.length, 1); assert.deepEqual(t.json('S().poids'), []); assert.equal(t.disque['workout-produits'], undefined);
+  const vue = t.x("document.querySelector('#sheet').innerHTML"); assert.match(vue, /photos n’ont pas pu être effacées/); assert.match(vue, /Santé Connect/);
+  assert.doesNotMatch(t.x("document.querySelector('#toast').innerHTML"), /Données effacées/); assert.deepEqual(t.json('Sante.etat.ecrits'), {});
 });
 
 test('ancienne copie illisible déjà réglée : la sauvegarde automatique continue', async () => {

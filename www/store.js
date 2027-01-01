@@ -9,7 +9,8 @@ const clone=o=>JSON.parse(JSON.stringify(o));
 // Réglage propre à cet appareil : ni synchronisé, ni sauvegardé.
 const reglage=(cle,d)=>({c:null,
   get etat(){if(!this.c){try{this.c=JSON.parse(localStorage.getItem(cle))}catch(e){}this.c={...d,...this.c}}return this.c},
-  garder(o){this.c={...this.etat,...o};try{localStorage.setItem(cle,JSON.stringify(this.c))}catch(e){}}});
+  garder(o){this.c={...this.etat,...o};try{localStorage.setItem(cle,JSON.stringify(this.c))}catch(e){}},
+  oublier(){this.c=null;try{localStorage.removeItem(cle)}catch(e){}}});
 const newState=()=>({u:0,startAt:Date.now(),start:ymd(),
   p:{sexe:P0.sexe||'h',age:P0.age||null,taille:P0.taille||null,poids:P0.poids||null,cible:P0.cible||null},
   t:{prot:1.8,eau:2500,crea:5,deficit:300,act:1.5},

@@ -477,8 +477,14 @@ const ACT={
   exact:()=>Native.askExact(),
   voix:voixSheet,voixk:async b=>{await Voix.choisir(b.dataset.k);await voixSheet();Voix.dire('Série 2 sur 3. Descends doucement, encore dix secondes.')},
   ntest:async()=>{await Native.test();toast('Rappel d’essai dans 10 secondes. Tu peux verrouiller le téléphone.')},
-  reset:()=>open(`<h2>Tout effacer ?</h2><p>Séances, pesées et réglages seront supprimés sur tous tes appareils. Un fichier de sauvegarde déjà enregistré ne sera pas effacé.</p><div class="act"><button class="go" data-a="reset2">Effacer définitivement</button><button class="gh" data-a="shut">Annuler</button></div>`),
-  reset2:()=>{if(Native.Fichier){Native.Fichier.oublier();Sauve.etat={}}Sauve.pause.garder({on:false});const n=newState();for(const d in Store.days)Store.edit(d,D=>{for(const k in D)delete D[k];D.done={}});Store.set(s=>{for(const k in s)delete s[k];Object.assign(s,n)},true);shut();render();toast('Données effacées.')},
+  reset:()=>open(`<h2>Tout effacer ?</h2><p>Séances, pesées et réglages seront supprimés sur tous tes appareils.</p><p>Tes photos, les produits scannés et la copie des créneaux d’agenda ne seront effacés que sur cet appareil.${Sortie.cours?' La sortie en cours sera arrêtée et perdue.':''}${Native.on?' L’agenda, les pas et Santé Connect ne seront plus reliés.':''}${Sante.etat.depuis?' Ce que l’application a écrit dans Santé Connect peut y rester.':''}</p><p>Un fichier de sauvegarde déjà enregistré ne sera pas effacé.</p><div class="act"><button class="go" data-a="reset2">Effacer définitivement</button><button class="gh" data-a="shut">Annuler</button></div>`),
+  reset2:async()=>{if(Native.Fichier){Native.Fichier.oublier();Sauve.etat={}}Sauve.pause.garder({on:false});const n=newState();for(const d in Store.days)Store.edit(d,D=>{for(const k in D)delete D[k];D.done={}});Store.set(s=>{for(const k in s)delete s[k];Object.assign(s,n)},true);
+    // Ce que l'appareil garde hors de l'état. La voix choisie reste.
+    Agenda.oublier();Pas.arreter();Pas.oublier();for(const k of[Produit.cle,KEY+'.illisible'])try{localStorage.removeItem(k)}catch(e){}PH={v:'face',a:null,b:null,l:[]};
+    shut();render();toast('Effacement en cours…');if(Native.TrajetP)await Sortie.jeter();
+    const rate=[];await Photos.vider().catch(()=>rate.push('Les photos n’ont pas pu être effacées, s’il y en a sur cet appareil. Ferme l’application, rouvre-la, puis recommence.'));
+    if(!await Sante.effacer())rate.push('Santé Connect n’a pas répondu : ce que l’application y a écrit y est resté. Tu peux le supprimer dans Santé Connect.');
+    render();if(rate.length)open(`<h2>Effacement incomplet</h2>${rate.map(t=>`<p>${t}</p>`).join('')}<p>Le reste est effacé.</p><div class="act"><button class="go" data-a="shut">Compris</button></div>`);else toast('Données effacées.')},
 };
 let aRest=null;
 function relire(t){const o=Sauve.lire(t);if(!o)return toast('Ce n’est pas une sauvegarde valide.');aRest=o;open(`<h2>Restaurer cette sauvegarde ?</h2><p>Elle contient ${Sauve.resume(o)}. Les données actuelles de cet appareil seront remplacées.</p><div class="act"><button class="go" data-a="restok">Restaurer</button><button class="gh" data-a="shut">Annuler</button></div>`)}
