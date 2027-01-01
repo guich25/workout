@@ -173,3 +173,26 @@ test('variante : nommée quand elle change l’exercice, celle du jour où il a 
   a.x("Store.set(s => { s.startAt = 0; s.prog.pullup = { lvl: 1, reps: 5, slow: 0 }; }); Store.edit(ymd(), D => { D.add = { x1: { time: 700, x: 'pullup' }, x2: { time: 800, x: 'pullup' } }; D.done.x1 = { at: 1, x: 'pullup', lvl: 0, sets: [5], side: 1 }; })");
   assert.deepEqual(a.json("plan(ymd()).filter(s => s.plus).map(s => s.t)"), ['Tractions négatives', 'Tractions en supination']);
 });
+
+test('progrès : « Ça marche » jamais quand une mesure va contre l’objectif', () => {
+  const a = pret(); a.x('Store.set(s => { s.p.cible = 76; s.poids = [{ d: ymd(), v: 82 }]; })');
+  const c = (f, t, tour = 0) => a.x(`Preuve.conclusion(${f}, ${t}, ${tour})`);
+  assert.match(c(10, -0.4), /^Ça marche/);
+  for (const [f, t] of [[null, -0.4], [10, null]]) assert.match(c(f, t), /^Bon début/);
+  for (const [f, t, tour] of [[10, -0.9], [10, 0], [10, 0.3], [-5, -0.4], [0, null], [2, -0.4], [10, -0.4, 5]]) assert.doesNotMatch(c(f, t, tour), /Ça marche|Bon début/);
+  assert.equal(c(null, null), 'Encore trop tôt pour juger');
+  a.x('Store.set(s => { s.p.cible = 82.3; })'); assert.match(c(10, 0), /^Ça marche/);
+  a.x(`Store.set(s => { s.p.cible = null; s.bilan = { but: 'gras' }; })`); assert.doesNotMatch(c(10, 0.7), /Ça marche/);
+  a.x(`Store.set(s => { s.bilan = { but: 'muscle' }; })`); assert.doesNotMatch(c(null, 0.7), /Ça marche|Bon début/);
+});
+
+test('progrès : aucun gain de force annoncé après le retour à une variante plus facile', () => {
+  const a = pret(), f = lvls => a.x(`(() => { Store.set(s => { s.days = {}; }); ${JSON.stringify(lvls)}.forEach(([lvl, n], i) => Store.edit(addD(ymd(), i - 9), D => { D.done.b0 = { at: 1, x: 'pushup', lvl, sets: [n], side: 1, feel: 'good', sec: 60 }; })); return Preuve.force(addD(ymd(), -28), ymd()).moy; })()`);
+  assert.ok(f([[1, 8], [1, 10], [1, 12]]) > 0);
+  assert.equal(f([[1, 8], [1, 10], [1, 12], [0, 7], [0, 6]]), null);
+});
+
+test('restauration : une séance sans liste est refusée', () => {
+  const a = pret(); a.x(`Store.set(s => { s.perso = [{ id: 'z', n: 'Ma séance' }]; })`);
+  assert.throws(() => a.x('App.essayer()'));
+});

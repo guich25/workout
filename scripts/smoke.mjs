@@ -80,7 +80,7 @@ adb('shell', 'input', 'keyevent', '4'); await sleep(1200); const deux = await et
 check('second retour ferme la séance', JSON.parse(deux).ouvert === false, deux);
 check('démonstration 3D', await js('FIG.d3'));
 check('démonstration réaliste', await until('images', () => js("Rendu.charge('rdl'), Rendu.pret('rdl')"), 20).catch(() => false), await js('String(Rendu.ok)'));
-await js(`document.querySelector('#nav [data-t=plan]').click()`); await sleep(500); await js(`document.querySelector('.lib').scrollIntoView()`); await sleep(6000); shot('7-banque');
+await js(`document.querySelector('#nav [data-t=plan]').click()`); await sleep(500); await js(`document.querySelector('[data-a=page][data-k=biblio]').click(); document.querySelector('[data-a=bg][data-k=jambes]').click(); document.querySelector('.lib').scrollIntoView()`); await sleep(6000); shot('7-banque');
 await js(`document.querySelector('.lib [data-x=goblet]').click()`); await sleep(3500); shot('8-exercice');
 await js(`Player.open(ymd(), 'essai', 'burpee')`); await sleep(11000); shot('9-burpees'); console.log('finesse 3D', await js('FIG.q')); await js('Player.back()'); await sleep(300); await js('Player.back()');
 await js('Native.test()'); adb('shell', 'input', 'keyevent', '3');
@@ -124,7 +124,7 @@ check('sauvegarde tenue à jour', /"w1"/.test(fichier), `${fichier.length} carac
 await js(`Store.set(s => { s.tests = [{ d: ymd(), pushup: 18, plank: 60, course: 2100 }]; s.defi = { k: 'pushup', but: 30, d: ymd() }; }); Store.edit(ymd(), D => { D.done.b1 = { at: Date.now() - 36e5, x: 'pushup', lvl: 1, sets: [10, 9], side: 1, feel: 'good' }; }); App.render(); document.querySelector('[data-t=prog]').click()`);
 await sleep(4000); shot('14-progres');
 check('prévision des pompes', await js('Previ.test("pushup").v[0] > 18'), await js('JSON.stringify(Previ.test("pushup").v)'));
-await js(`document.querySelector('.rec').scrollIntoView()`); await sleep(2500); shot('15-recuperation');
+await js(`document.querySelector('[data-a=page][data-k=recup]').click(); document.querySelector('.rec').scrollIntoView()`); await sleep(2500); shot('15-recuperation');
 await js(`document.querySelector('[data-t=plan]').click()`); await sleep(1500);
 await js(`{ const b = document.createElement('button'); b.dataset.a = 'exo'; b.dataset.x = 'goblet'; document.body.append(b); b.click(); b.remove(); document.querySelector('[data-a=faute]').click(); document.querySelector('.err').scrollIntoView(); }`); await sleep(7000); shot('16-erreur');
 await js(`document.querySelector('#sheet').close()`);
@@ -132,7 +132,7 @@ await js(`document.querySelector('#sheet').close()`);
 // Photos : gardées dans la base de l'appareil, puis ouverture de l'appareil photo.
 await js(`window.__ph = null; { const c = document.createElement('canvas'); c.width = 900; c.height = 1200; c.getContext('2d').fillRect(0, 0, 900, 1200); c.toBlob(b => Photos.ajouter(b, ymd(), 'face').then(() => Photos.liste()).then(l => { window.__ph = l.length; }, e => { window.__ph = String(e); })); }`);
 await sleep(3000); check('photo gardée sur le téléphone', (await js('window.__ph')) === 1, await js('window.__ph'));
-await js(`document.querySelector('[data-t=prog]').click()`); await sleep(2500);
+await js(`document.querySelector('[data-t=prog]').click(); document.querySelector('[data-a=page][data-k=corps]').click()`); await sleep(2500);
 await js(`document.querySelector('[data-a=phadd]').scrollIntoView({ block: 'center' })`);
 await js(`window.__cl = []; document.addEventListener('click', e => window.__cl.push(e.target.textContent.slice(0, 30)), true)`); adb('logcat', '-c');
 await sleep(1500); const vise = await viser('[data-a=phadd]'); await sleep(8000); shot('17-appareil-photo');
@@ -153,7 +153,7 @@ for (let i = 0; i < 16; i++) { await js(`document.querySelector('[data-c=next]')
 check('temps enregistré', (await js('S().chrono.length')) === 1, await js('JSON.stringify(S().chrono[0])')); await sleep(1500); shot('25-temps'); await js('Chrono.back()');
 await js(`Store.edit(ymd(), D => { D.type = 'tele'; D.ad = { bruit: 1, seul: 1 }; }); App.render()`);
 check('journée adaptée', await js(`plan(ymd()).filter(s => s.type === 'work').every(s => !EXO[s.x].bruit && !EXO[s.x].kb && !EXO[s.x].need)`), await js(`plan(ymd()).filter(s => s.type === 'work').map(s => s.t).join(', ')`));
-await js(`document.querySelector('[data-t=plan]').click(); document.querySelector('[data-a=fig][data-k=poirier]').click()`); await sleep(5000); shot('26-figure'); await js(`document.querySelector('#sheet').close(); Store.edit(ymd(), D => { delete D.ad; delete D.type; })`);
+await js(`document.querySelector('[data-t=plan]').click(); document.querySelector('[data-a=page][data-k=biblio]').click(); document.querySelector('[data-a=bib][data-k=fig]').click(); document.querySelector('[data-a=fig][data-k=poirier]').click()`); await sleep(5000); shot('26-figure'); await js(`document.querySelector('#sheet').close(); Store.edit(ymd(), D => { delete D.ad; delete D.type; })`);
 
 // Open Food Facts : un vrai produit, un numéro absent, puis le lecteur de codes-barres.
 const produit = await js(`Produit.chercher('3017624010701').then(o => JSON.stringify(o), e => 'erreur ' + (e.code || e.message))`);
