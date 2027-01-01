@@ -402,7 +402,7 @@ const ACT={
   slot:b=>slotSheet(b.dataset.d,b.dataset.id),shut,cal:calSheet,
   chk:b=>{check(b.dataset.d,b.dataset.id);if(sheet.open&&!(sheetCtx&&sheetCtx.maj)&&b.dataset.id!=='kg')shut();render()},
   start:b=>{const s=plan(b.dataset.d).find(z=>z.id===b.dataset.id);shut2();Player.open(b.dataset.d,s.id,s.x)},
-  later:b=>{const{d,id,m}=b.dataset,s=plan(d).find(z=>z.id===id),o=s.time;Store.edit(d,D=>{(D.shift=D.shift||{})[id]=Math.min(1435,Math.max(nowM(),s.time)+ +m)});render();toast(`${s.t} reporté.`,()=>Store.edit(d,D=>{D.shift[id]=o}))},
+  later:b=>{const{d,id,m}=b.dataset,s=plan(d).find(z=>z.id===id),o=(Store.day(d).shift||{})[id];Store.edit(d,D=>{(D.shift=D.shift||{})[id]=Math.min(1435,Math.max(nowM(),s.time)+ +m)});render();toast(`${s.t} reporté.`,()=>Store.edit(d,D=>{D.shift=D.shift||{};if(o==null)delete D.shift[id];else D.shift[id]=o}))},
   skip:b=>{const{d,id}=b.dataset;Store.edit(d,D=>{D.skip=D.skip||{};if(D.skip[id])delete D.skip[id];else D.skip[id]=1});shut();render()},
   type:b=>{const{d,k}=b.dataset;Store.edit(d,D=>{D.type=k});render()},
   sel:b=>{sel=b.dataset.d;month=sel.slice(0,7);render()},

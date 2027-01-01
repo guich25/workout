@@ -85,6 +85,30 @@ test('bloc en retard : replacé aujourd’hui, puis reporté', () => {
   assert.ok(a.x("Object.keys(Store.day(ymd()).rpt || {}).length") > 0);
 });
 
+// Touche « Dans 30 min » puis « Annuler » sur un bloc du jour.
+const reporterPuisAnnuler = (a, id) => {
+  const bloc = () => a.json(`plan(ymd()).find(s => s.id === '${id}')`), avant = bloc();
+  a.ecoute.click[0]({ target: { closest: () => ({ dataset: { a: 'later', id, d: a.x('ymd()'), m: '30' } }) } });
+  assert.equal(bloc().time, Math.max(a.x('nowM()'), avant.time) + 30);
+  a.c.document.querySelector('#toast').querySelector('button').onclick(); assert.deepEqual(bloc(), avant);
+};
+test('report annulé : le bloc placé automatiquement s’écarte encore d’une réunion', () => {
+  const a = pret('2026-12-28T08:00:00'), t = a.x("plan(ymd()).find(s => s.id === 'b2').time"); reporterPuisAnnuler(a, 'b2');
+  a.x(`Orga.reunion({ d: ymd(), a: ${t}, b: ${t} + 60 })`);
+  const b = a.json("plan(ymd()).find(s => s.id === 'b2')"), fin = b.time + a.x("duree(plan(ymd()).find(s => s.id === 'b2'))");
+  assert.ok(fin <= t || b.time >= t + 60, `${b.time}-${fin}`); assert.equal(b.cause, 'rdv'); assert.equal(b.prevu, t);
+});
+test('report annulé : l’heure fixée à la main revient', () => {
+  const a = pret('2026-12-28T08:00:00'); a.x("Store.edit(ymd(), D => { D.shift = { b2: 700 }; })"); reporterPuisAnnuler(a, 'b2');
+  assert.equal(a.x("Store.day(ymd()).shift.b2"), 700);
+});
+test('report annulé : un bloc déplacé pour retard ou réunion garde son heure d’origine et sa raison', () => {
+  const a = pret('2026-12-28T08:00:00'); a.avancer('2026-12-28T11:00:00'); a.x('App.render()');
+  assert.equal(a.x("plan(ymd()).find(s => s.id === 'b0').cause"), 'tard'); reporterPuisAnnuler(a, 'b0');
+  const r = pret('2026-12-28T08:00:00'), t = r.x("plan(ymd()).find(s => s.id === 'b2').time"); r.x(`Orga.reunion({ d: ymd(), a: ${t}, b: ${t} + 60 })`);
+  assert.equal(r.x("plan(ymd()).find(s => s.id === 'b2').cause"), 'rdv'); reporterPuisAnnuler(r, 'b2');
+});
+
 // Jour 1 : passe les blocs choisis. Jour 2 : premier affichage. `aVenir` : blocs ajoutés à partir d'une date.
 const passer = (a, filtre) => a.x(`for (const s of plan(ymd()).filter(s => s.type === 'work' && (${filtre}))) Store.edit(ymd(), D => { (D.skip = D.skip || {})[s.id] = 1; })`);
 const lendemain = filtre => { const a = pret('2026-12-28T07:00:00'); passer(a, filtre); a.avancer('2026-12-29T07:00:00'); a.x('Orga.passe()'); return a; };
