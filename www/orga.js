@@ -6,7 +6,7 @@ const Orga={
   // Sur un compte synchronisé, on attend ses données : écrire avant effacerait ce qui a été coché sur un autre appareil.
   pret:()=>!(window.claude&&claude.use)||Store.ready||Store.seul||Store.mode==='err',
   // Deux nuits notées « Mauvais » de suite : trois blocs au lieu de cinq.
-  dur:d=>S().auto!==false&&Store.day(d).som===0&&Store.day(addD(d,-1)).som===0,
+  dur:d=>reg(d).auto!==false&&Store.day(d).som===0&&Store.day(addD(d,-1)).som===0,
   // Heure libre la plus proche de t pour n minutes, entre lo et hi. null si la journée est pleine.
   place(B,pris,t,n,lo,hi){const e=this.ECART,ok=q=>!B.some(([a,b])=>q<b&&q+n>a)&&!pris.some(([a,b])=>q<b+e&&q+n>a-e);if(t>=lo&&t+n<=hi&&ok(t))return t;
     const c=Math.ceil(Math.max(t,lo)/5)*5;for(let k=0;k<=1440;k+=5){if(c+k+n<=hi&&ok(c+k))return c+k;if(c-k>=lo&&c-k+n<=hi&&ok(c-k))return c-k}return null},

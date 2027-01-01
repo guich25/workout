@@ -222,6 +222,79 @@ test('preuve du mois : la prévision notée ne bouge plus', () => {
   assert.deepEqual(a.json("S().prevu['2026-12'].poids"), v);
 });
 
+// Une semaine de télétravail entièrement faite, puis la page rouverte le lundi suivant.
+const semaineFaite = () => { const a = pret('2026-12-28T07:00:00');
+  for (let i = 0; i < 5; i++) { a.avancer(`${a.x(`addD('2026-12-28', ${i})`)}T20:00:00`); a.x("for (const s of plan(ymd())) if (s.type === 'work') saveWork(ymd(), s.id, s.x, [s.r.reps || 30], null, 60)"); }
+  a.avancer('2027-01-04T09:00:00'); return a; };
+const SEM = "Preuve.blocs(Array.from({ length: 7 }, (_, i) => addD('2026-12-28', i)))";
+// Tout ce qui se voit d'un jour : actions, heures, exercices, séries et score.
+const JOUR = d => `({ score: score(${d}), plan: plan(${d}).map(s => [s.id, s.time, s.x, s.s, !!s.done, !!s.pre]) })`;
+
+test('passé : changer le type des journées ne touche pas une semaine finie', () => {
+  const a = semaineFaite(), av = a.json(SEM); assert.ok(av.faits >= 25);
+  a.x("Store.set(s => { s.types = s.types.map(() => 'bureau'); })");
+  assert.deepEqual(a.json(SEM), av);
+  for (const n of [0, 1, 7]) assert.equal(a.x(`plan(addD(ymd(), ${n})).filter(s => s.type === 'work' && !s.rep).length`), 2);
+});
+
+test('passé : aucun réglage ne change les jours d’avant, tous valent dès aujourd’hui', () => {
+  const R = {
+    eau: 's.t.eau = 1000', creatine: 's.t.crea = 0', proteines: 's.t.prot = 1', poids: 's.p.poids = 60', horaires: 's.h.start = 600', types: "s.types = s.types.map(() => 'leger')",
+    materiel: 's.eq.calme = true; s.eq.bar = false', exclusion: "s.hors = ['rope', 'pushup', 'goblet']", zone: "s.fragile = ['genou']", auto: 's.auto = false',
+    figure: "s.fig = 'equerre'; s.figD = ymd()", defi: "s.defi = { k: 'pushup', but: 50, d: addD(ymd(), -7) }", lieu: "s.lieux = [{ n: 'Bureau', bureau: true, eq: { rope: false, bar: false, kb: false } }]",
+    exercice: "s.exos[0].off = true", ia: "s.sem = { ...s.sem, [mondayOf(ymd())]: { j: Array(7).fill(['mob']), ex: {} } }", parcours: "s.parc = [{ d: ymd(), k: 'doux', nb: 3 }]",
+  };
+  for (const [n, r] of Object.entries(R)) {
+    const a = pret('2026-12-28T07:00:00');
+    a.x("Exos.creer({ id: 'u1', n: 'Perso', base: 'goblet', start: 10, sets: 3, rest: 60 }); Store.set(s => { s.tests = [{ d: ymd(), pushup: 20 }]; s.types[2] = 'bureau'; s.sem = { [ymd()]: { j: [null, ['u1', 'rope'], null, null, null, null, null], ex: {} } }; })");
+    a.x("for (const i of [1, 2, 3]) Store.edit(addD(ymd(), i), D => { D.som = 0; })");
+    a.avancer('2027-01-01T07:00:00');
+    const P = "[1, 2, 3, 4].map(i => " + JOUR('addD(ymd(), -i)') + ')', T = `[0, 3, 5].map(i => ${JOUR('addD(ymd(), i)')})`, pa = a.json(P), auj = a.json(T);
+    a.x(`Store.set(s => { ${r}; })`);
+    assert.deepEqual(a.json(P), pa, n);
+    if (!['exercice', 'auto', 'defi'].includes(n)) assert.notDeepEqual(a.json(T), auj, `${n} : sans effet aujourd’hui`);
+  }
+});
+
+test('passé : plusieurs changements, page rouverte ou restée ouverte après minuit, chaque jour garde les siens', () => {
+  const a = pret('2026-12-28T07:00:00'), eau = (b, d) => b.x(`plan('${d}').filter(s => s.type === 'water').length`), regle = (b, v) => b.x(`Store.set(s => { s.t.eau = ${v}; })`);
+  a.avancer('2026-12-30T23:50:00'); regle(a, 1000); assert.equal(eau(a, '2026-12-30'), 2);
+  a.avancer('2026-12-31T00:10:00'); for (const v of [4000, 3000, 1500]) regle(a, v);
+  assert.equal(a.json('S().avant').length, 2);
+  const b = app('2027-01-05T09:00:00', { memoire: a.disque }); regle(b, 500);
+  assert.deepEqual(['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-04', '2027-01-05'].map(d => eau(b, d)), [5, 5, 2, 3, 3, 1]);
+});
+
+test('passé : après un changement, un jour se coche encore et un bloc manqué revient', () => {
+  const a = pret('2026-12-28T07:00:00'); a.avancer('2026-12-29T07:00:00'); const S0 = a.json("score('2026-12-28')");
+  a.x("Store.set(s => { s.types = s.types.map(() => 'repos'); s.types[1] = 'tele'; })");
+  a.x("saveWork('2026-12-28', 'b4', 'plank', [30], null, 60)"); assert.deepEqual(a.json("score('2026-12-28')"), { ...S0, n: 1, r: 1 / S0.of });
+  a.x("undo('2026-12-28', 'b4')"); assert.deepEqual(a.json("score('2026-12-28')"), S0);
+  a.x('Orga.passe()'); assert.equal(a.x("plan('2026-12-29').find(s => s.rep).rep"), '2026-12-28');
+});
+
+test('passé : semaine adaptée en cours de route, le récap part du programme actuel', () => {
+  const a = pret('2026-12-28T07:00:00'); a.avancer('2026-12-30T07:00:00'); const lundi = a.json("rx('pushup', '2026-12-28').sets");
+  a.x("Coach.apply('2026-12-28', { j: Array(7).fill(null), ex: { pushup: { series: 6 } } })");
+  assert.equal(a.x("rx('pushup', '2026-12-28').sets"), lundi); assert.equal(a.x("rx('pushup', ymd()).sets"), 6);
+  assert.equal(a.x("Coach.base('2026-12-28').exercices.pushup.series"), 6);
+});
+
+test('passé : gardé par la sauvegarde et le compte ; restaurer ne mélange pas deux passés', async () => {
+  const a = semaineFaite(), av = a.json(SEM); a.x("Store.set(s => { s.types = s.types.map(() => 'bureau'); })");
+  const b = app('2027-01-04T09:00:00'); b.x(PROFIL); b.x("Store.set(s => { s.start = '2026-12-01'; s.t.eau = 1000; })"); b.c.t = a.x('Sauve.texte()'); b.x('Sauve.restaurer(Sauve.lire(t))');
+  assert.deepEqual(b.json(SEM), av); assert.deepEqual(b.json('S().avant'), a.json('S().avant'));
+  const docs = { state: a.json('S()') }; for (const [d, v] of Object.entries(a.json('Store.days'))) docs['d-' + d] = v;
+  const z = compte(docs), e = app('2027-01-04T09:00:00', { claude: z.claude }); await new Promise(r => setImmediate(r)); z.recu();
+  assert.deepEqual(e.json(SEM), av);
+});
+
+test('passé : le bilan du mois compare l’eau à l’objectif de chaque jour', () => {
+  const a = pret('2026-12-28T07:00:00'); a.x("Store.edit(ymd(), D => { D.eau = [{ v: 2500, at: 1 }]; D.food = [{ g: 140 }]; })"); a.avancer('2026-12-29T07:00:00');
+  const M = "(m => [m.eau, m.prot])(Mois.calc('2026-12'))"; assert.deepEqual(a.json(M), [1, 1]);
+  a.x('Store.set(s => { s.t.eau = 4000; s.t.prot = 2.2; })'); assert.deepEqual(a.json(M), [1, 1]);
+});
+
 test('rappels : un numéro par action, tous à venir', () => {
   const a = pret(), l = a.json('Native.build()'); assert.ok(l.length > 20);
   assert.equal(new Set(l.map(n => n.id)).size, l.length); const t = +new Date('2026-12-28T09:00:00'); for (const n of l) assert.ok(n.at > t);

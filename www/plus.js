@@ -8,7 +8,7 @@ const GENE=Object.fromEntries(Object.entries({
   dos:'swing goblet rdl row press thruster halo superman twist legraise knee bicycle inch burpee march jsquat',
   genou:'rope swing goblet lunge bulg jsquat thruster wallsit burpee jack high climb inch squat fentes',
   cheville:'rope jack burpee jsquat high calf lunge bulg climb march inch squat fentes'}).map(([k,v])=>[k,v.split(' ')]));
-const gene=(d,x)=>[...(Store.day(d).mal||[]),...(S().fragile||[])].find(z=>GENE[z]&&GENE[z].includes(orig(x)));
+const gene=(d,x)=>[...(Store.day(d).mal||[]),...(reg(d).fragile||[])].find(z=>GENE[z]&&GENE[z].includes(orig(x)));
 // Remplace un exercice gênant par un autre du même groupe musculaire, sinon par un exercice au sol, sinon par la mobilité. Renvoie null, bloc retiré, quand elle est déjà au programme.
 function menage(d,x,pris=[]){if(!gene(d,x)&&Adapte.va(d,x))return x;const e=EXO[x],ok=y=>real(y,d)===y&&!EXO[y].avance&&!gene(d,y)&&Adapte.va(d,y)&&!pris.includes(y)&&!EXO[y].bruit;
   return Object.keys(EXO).filter(y=>e.mus&&EXO[y].mus===e.mus).find(ok)||['deadbug','bridge','plank','goblet'].find(ok)||(pris.includes('mob')||!Adapte.va(d,'mob')?null:'mob')}
@@ -62,7 +62,7 @@ const Sauve={etat:null,timer:0,pause:reglage('workout-pause',{on:false}),
   lire(t){let o;try{o=JSON.parse(t,(k,v)=>typeof v==='string'?v.replace(/</g,''):v)}catch(e){return null}const p=o&&o.state;return p&&p.p&&typeof p.p==='object'&&Array.isArray(p.poids)&&o.days&&typeof o.days==='object'?o:null},
   restaurer(o){const jour=/^\d{4}-\d\d-\d\d$/;
     for(const d of new Set([...Object.keys(Store.days),...Object.keys(o.days).filter(d=>jour.test(d))]))Store.edit(d,D=>{for(const k in D)delete D[k];Object.assign(D,o.days[d]||{});D.done=D.done||{}});
-    Store.set(s=>{for(const k in s)delete s[k];Object.assign(s,newState(),o.state)})},
+    Store.set(s=>{for(const k in s)delete s[k];Object.assign(s,newState(),o.state)},true)},
   resume(o){const n=Object.values(o.days).reduce((a,d)=>a+Object.values(d.done||{}).filter(v=>v&&v.x).length,0);const u=(k,m)=>`${k} ${m}${k>1?'s':''}`;return`${u(Object.keys(o.days).length,'jour')}, ${u(n,'bloc')} et ${u(o.state.poids.length,'pesée')}${o.quand&&!isNaN(new Date(o.quand))?`, enregistrés le ${new Date(o.quand).toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric'})}`:''}`},
   telecharger(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([this.texte()],{type:'application/json'}));a.download=this.nom();document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)},
   // Android : le fichier choisi une fois est tenu à jour tout seul.

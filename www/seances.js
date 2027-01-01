@@ -6,14 +6,14 @@ const LIEU0={bar:true,dipbars:true,armrest:true,kb:true,rope:true,banc:true};
 const PLACE=['rope','swing','inch','burpee','jack','high','climb'];
 const Lieu={
   // Lieu d'un jour : choisi pour ce jour, sinon celui réglé pour ce type de journée, sinon le premier.
-  liste(){const s=S();return[{n:'Maison',eq:s.eq},...(s.lieux||[])]},
-  du(d){const l=this.liste(),D=Store.day(d),k=D.lieu??(dayType(d)==='bureau'?l.findIndex(x=>x.bureau):-1);return l[k]?k:0},
-  eq(d){return{...LIEU0,...this.liste()[this.du(d)].eq}},
+  liste(d=ymd()){const s=reg(d);return[{n:'Maison',eq:s.eq},...(s.lieux||[])]},
+  du(d){const l=this.liste(d),D=Store.day(d),k=D.lieu??(dayType(d)==='bureau'?l.findIndex(x=>x.bureau):-1);return l[k]?k:0},
+  eq(d){return{...LIEU0,...this.liste(d)[this.du(d)].eq}},
 };
 const BANC=['declin','pistolc','pikeup','bulg'];
 // Un exercice est possible si le lieu a son matériel et s'il n'est pas exclu.
 const orig=x=>EXO[x].base||x;
-function possible(x,d=ymd()){const e=EXO[x],q=Lieu.eq(d);return!e.off&&!(S().hors||[]).includes(x)&&!(e.need&&q[e.need]===false)&&!(e.kb&&q.kb===false)&&!(x==='rope'&&q.rope===false)&&!(BANC.includes(orig(x))&&q.banc===false)&&!(e.bruit&&q.calme)&&!(PLACE.includes(orig(x))&&q.petit)}
+function possible(x,d=ymd()){const e=EXO[x],q=Lieu.eq(d),R=reg(d);return!(R.exos||[]).some(p=>p.id===x&&p.off)&&!(R.hors||[]).includes(x)&&!(e.need&&q[e.need]===false)&&!(e.kb&&q.kb===false)&&!(x==='rope'&&q.rope===false)&&!(BANC.includes(orig(x))&&q.banc===false)&&!(e.bruit&&q.calme)&&!(PLACE.includes(orig(x))&&q.petit)}
 // Remplaçant : la variante prévue, puis le même groupe et le même muscle, puis le même groupe, sinon la mobilité. Sans bruit de préférence.
 function real(x,d=ymd(),pris=[]){const vu=[];let y=x;while(y&&!vu.includes(y)){if(possible(y,d)&&!pris.includes(y))return y;vu.push(y);y=EXO[y].alt}
   const e=EXO[x],ok=z=>!EXO[z].avance&&EXO[z].kind!=='flow'&&possible(z,d)&&!pris.includes(z),K=Object.keys(EXO);
@@ -56,9 +56,9 @@ const Figure={
   fait:([x,l,n])=>allWork().some(w=>w.x===x&&w.lvl>=l&&w.feel!=='hard'&&(w.sets||[]).filter(v=>v>=n).length>=3),
   // Une étape réussie valide celles d'avant.
   etape(k){const l=FIGURES[k].l;for(let i=l.length-1;i>=0;i--)if(this.fait(l[i]))return i+1;return 0},
-  courante(){const k=S().fig;if(!k||!FIGURES[k])return null;const c=k+'/'+Store.v;if(this.c===c)return this.m;const i=this.etape(k),e=FIGURES[k].l[i];this.c=c;return this.m=e?{k,i,x:e[0],lvl:e[1],but:e[2]}:null},
+  courante(k=S().fig){if(!k||!FIGURES[k])return null;const c=k+'/'+Store.v;if(this.c===c)return this.m;const i=this.etape(k),e=FIGURES[k].l[i];this.c=c;return this.m=e?{k,i,x:e[0],lvl:e[1],but:e[2]}:null},
   // Trois jours par semaine, l'étape prend la place d'un bloc du même groupe.
-  poser(d,l){const c=this.courante();if(!c||d<(S().figD||'')||![0,2,4].includes(wd(d))||l.includes(c.x)||real(c.x,d)!==c.x)return l;
+  poser(d,l){const R=reg(d),c=this.courante(R.fig);if(!c||d<(R.figD||'')||![0,2,4].includes(wd(d))||l.includes(c.x)||real(c.x,d)!==c.x)return l;
     const i=l.findIndex(x=>EXO[x].g===FIGURES[c.k].g),r=[...l];if(i>=0)r[i]=c.x;else if(r.length>1)r[r.length-1]=c.x;else r.push(c.x);return r},
   texte([x,l,n]){const e=EXO[x];return`${e.n}${e.lvls.length>1&&e.lvls[l]!==e.n?`, ${e.lvls[l].replace(/ \(.*/,'').toLowerCase()}`:''} : 3 × ${n}${e.kind==='hold'?' s':''}${e.side?' par côté':''}`},
   // Choisir une figure règle le niveau de l'exercice de l'étape en cours.

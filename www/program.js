@@ -1,11 +1,28 @@
 // Règles du programme : planning du jour, prescription, progression, totaux.
 const S=()=>Store.state;
+// Réglages qui décident du contenu d'un jour. Quand l'un change, sa valeur d'avant est notée dans `avant` et reste celle des jours passés : { au: dernier jour concerné, s: { réglage: valeur } }.
+// Ceux qui ont plusieurs champs sont suivis champ par champ (« t.eau »). `parc` n'y est pas : il porte déjà ses dates.
+const DATES=['types','hors','lieux','fragile','fig','figD','auto','defi','exos'],CHAMPS=['p','t','h','eq','sem'];
+function noterAvant(a,s){const au=addD(ymd(),-1);if(au<a.start)return;
+  const o={},note=(k,x,y)=>{if(JSON.stringify(x)!==JSON.stringify(y))o[k]=x??null};
+  for(const k of DATES)note(k,a[k],s[k]);
+  for(const k of CHAMPS)for(const c in{...a[k],...s[k]})note(k+'.'+c,(a[k]||{})[c],(s[k]||{})[c]);
+  if(!Object.keys(o).length)return;
+  const l=s.avant=s.avant||[],z=l[l.length-1];
+  // Deuxième changement le même jour : la valeur de la veille est déjà notée, elle ne bouge plus.
+  if(z&&z.au>=au)z.s={...o,...z.s};else l.push({au,s:o})}
+// Réglages en vigueur un jour donné. Chaque enregistrement remplace l'état : le calcul est gardé jusque-là.
+let regEtat=null,regJours={};
+function reg(d){const s=S(),l=s.avant;if(!l||!l.length||l[l.length-1].au<d||d>=ymd())return s;
+  if(regEtat!==s){regEtat=s;regJours={}}if(regJours[d])return regJours[d];
+  const r={...s};for(let i=l.length-1;i>=0&&l[i].au>=d;i--)for(const k in l[i].s){const[a,c]=k.split('.');r[a]=c?{...r[a],[c]:l[i].s[k]}:l[i].s[k]}
+  return regJours[d]=r}
 const mondayOf=d=>addD(d,-wd(d));
 const weekNo=d=>Math.max(1,Math.round((dt(mondayOf(d))-dt(mondayOf(S().start)))/6048e5)+1);
 const phaseOf=w=>PHASES[Math.min(2,Math.ceil(w/4)-1)];
 const refKg=()=>{const a=S().poids;return a.length?a[a.length-1].v:S().p.poids};
 // Au-delà d'un IMC de 27, les protéines se calculent sur le poids de cet IMC, pour ne pas grimper avec la masse grasse. Seuil choisi par l'application.
-const protT=()=>{const{poids:k,taille:h}=S().p;return k?Math.round(Math.min(k,h?27*(h/100)**2:k)*S().t.prot/5)*5:null};
+const protT=(d=ymd())=>{const{p:{poids:k,taille:h},t}=reg(d);return k?Math.round(Math.min(k,h?27*(h/100)**2:k)*t.prot/5)*5:null};
 const bmr=()=>{const{sexe,age,taille}=S().p,k=refKg();return k&&age&&taille?10*k+6.25*taille-5*age+(sexe==='f'?-161:5):null};
 // Le déficit ne fait jamais passer la cible sous la dépense au repos. Limite choisie par l'application.
 const deficit=()=>{const b=bmr(),{deficit:v,act}=S().t;return b?Math.max(0,Math.min(v,Math.floor(b*(act-1)/10)*10)):v};
@@ -17,7 +34,9 @@ const prog=x=>S().prog[x]||{lvl:EXO[x].lvl0||0,reps:EXO[x].start||0,slow:0};
 const EXTRA=['goblet','pushup','pullup','row','dips'];
 // Programme adapté d'une semaine (voir coach.js). withOv évalue une proposition sans l'enregistrer.
 let TRY=null;
-const ovOf=d=>{const m=mondayOf(d);return TRY&&TRY.mon===m?TRY.ov:(S().sem||{})[m]||null};
+const ovOf=d=>{const m=mondayOf(d);return TRY&&TRY.mon===m?TRY.ov:(reg(d).sem||{})[m]||null};
+// Adaptation actuelle d'une semaine, même si ses premiers jours ont suivi une version d'avant.
+const semDe=mon=>(S().sem||{})[mon]||null;
 function withOv(mon,ov,fn){const o=TRY;TRY={mon,ov};try{return fn()}finally{TRY=o}}
 // Rythme du jour : la phase en propose deux, et chaque retour de l'exercice dans la semaine passe au suivant. Semaine allégée : contrôlé.
 function rythme(x,d,easy,w){const e=EXO[x];if(!e.ph||e.ecc==null||e.bruit||e.kind!=='reps'||e.ph.length>3)return null;if(easy)return'controle';
@@ -53,7 +72,7 @@ const kcalText=v=>{if(!v)return'';const a=Math.round(v[0]),b=Math.round(v[v.leng
 const rxText=r=>r.on?`${r.sets} × ${r.on} s, ${r.off} s de repos`:r.e.kind==='flow'?`${r.sets} mouvements`:r.e.kind==='hold'?`${r.sets} × ${r.reps} s${r.side>1?' par côté':''}`:`${r.sets} × ${r.reps}${r.side>1?' par côté':''}`;
 const tempoText=r=>(r.ry?r.ry.n.toLowerCase()+' : ':'')+r.ph.map(p=>`${p[0].toLowerCase()} ${num(p[1])} s`).join(', ');
 
-const dayType=d=>Store.day(d).type||S().types[wd(d)];
+const dayType=d=>Store.day(d).type||reg(d).types[wd(d)];
 // Liste des blocs d'un jour : proposition validée si elle existe, sinon semaine type.
 function blocs(d){
   const k=wd(d),ty=dayType(d),V=ovOf(d),l=V&&V.j&&V.j[k],P=Parcours.semaine(d),w=P[ty==='tele'?(k<5?k:(k-5)*2):k<5?k:0],reps=a=>a.filter(x=>EXO[x].kind==='reps').slice(0,2);
@@ -64,7 +83,7 @@ function blocs(d){
   r=l||ty!=='tele'?r.slice(0,5):Bilan.reduire(r,Parcours.nb(d));const ok=r.filter(x=>possible(x,d)),out=[];for(const x of r){const y=ok.includes(x)?x:real(x,d,[...ok,...out]);if(!out.includes(y))out.push(y)}return out}
 function load(mon,ov){const f=()=>{const o={};for(const k in MUS)o[k]=0;for(let i=0;i<7;i++){const d=addD(mon,i);for(const x of blocs(d))if(EXO[x].mus)o[EXO[x].mus]+=rx(x,d).sets}return o};return ov?withOv(mon,ov,f):f()}
 function plan(d){
-  const D=Store.day(d),bl=blocs(d),ty=dayType(d),{start:a,lunch:l,end:z}=S().h,out=[],t=S().t;
+  const D=Store.day(d),bl=blocs(d),ty=dayType(d),{h:{start:a,lunch:l,end:z},t}=reg(d),out=[];
   const T=(D.org||{}).t||{},add=(id,time,type,o)=>{const m=D.shift&&D.shift[id],g=m==null?T[id]:null;out.push({id,time:m??g??time,type,fixe:m!=null||g!=null,...(g!=null&&!D.done[id]?{prevu:time,cause:'tard'}:{}),...o})};
   const pris=bl.slice(),wk=(i,time,x)=>{const sw=D.swap&&D.swap['b'+i],y=sw?real(sw,d):menage(d,Adapte.autre(d,x),pris);if(!y&&!D.done['b'+i])return;if(y!==x)pris.push(y);add('b'+i,time,'work',{x:y||x,...(y!==x&&!sw?{gene:gene(d,x)||'ad',de:x}:{})})};
   const garde=D.court||Orga.dur(d)?essentiels(d,bl.map((x,i)=>({x,i})),D.court?2:3).map(b=>b.i):bl.map((_,i)=>i),chaque=f=>bl.forEach((x,i)=>{if(garde.includes(i))wk(i,f(i),x)});
@@ -72,7 +91,7 @@ function plan(d){
   if(t.crea)add('crea',a-30,'crea',{t:'Créatine',s:`${num(t.crea)} g dans un verre d’eau`});
   const wt=[a-30,a+105,l-15,l+150,z-30,z+100,l+60,a+45],n=Math.min(8,Math.round(t.eau/500));
   wt.slice(0,n).sort((x,y)=>x-y).forEach((m,i)=>add('w'+i,m,'water',{t:'Boire 500 ml',s:`Bouteille ${i+1} sur ${n}`}));
-  const g=protT(),ft=[['Petit-déjeuner',a-20,.2],['Déjeuner',l,.3],['Collation',l+210,.2],['Dîner',z+90,.3]];
+  const g=protT(d),ft=[['Petit-déjeuner',a-20,.2],['Déjeuner',l,.3],['Collation',l+210,.2],['Dîner',z+90,.3]];
   ft.forEach(([t,m,q],i)=>add('f'+i,m,'food',{t,g:g?Math.round(g*q):0,s:g?`Vise ${Math.round(g*q)} g de protéines`:'Une source de protéines'}));
   if(ty==='tele'){chaque(i=>[a,a+75,a+150,l+120,z-60][i]);if(!D.court||D.done.desk)add('desk',l+45,'habit',{t:'Bureau debout, 45 min',s:'Alterne assis et debout l’après-midi',k:'desk'})}
   if(ty==='bureau')chaque(i=>i?z+60:a-75);

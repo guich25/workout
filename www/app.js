@@ -118,7 +118,7 @@ let prop=null;
 function aiDiff(mon,r,done){
   const A=k=>blocs(addD(mon,k)),B=k=>withOv(mon,r.ov,()=>blocs(addD(mon,k))),nm=x=>EXO[x].n,used=new Set();let base;
   // Pour une semaine déjà adaptée, « avant » est le programme de base.
-  const before=f=>withOv(mon,done?null:ovOf(mon),f);base=JOURS.map((_,k)=>before(()=>A(k)));const next=JOURS.map((_,k)=>B(k));next.flat().concat(base.flat()).forEach(x=>used.add(x));
+  const before=f=>withOv(mon,done?null:semDe(mon),f);base=JOURS.map((_,k)=>before(()=>A(k)));const next=JOURS.map((_,k)=>B(k));next.flat().concat(base.flat()).forEach(x=>used.add(x));
   const days=JOURS.map((j,k)=>{const same=base[k].join()===next[k].join(),gone=base[k].filter(x=>!next[k].includes(x));return`<li class="${same?'same':''}"><b>${cap(j)}</b><span>${next[k].map(x=>base[k].includes(x)?nm(x):`<ins>${nm(x)}</ins>`).join(', ')||'Aucun bloc'}${gone.length?`<br><del>${gone.map(nm).join(', ')}</del>`:''}</span></li>`}).join('');
   const ex=[...used].filter(x=>Coach.lim(x)&&next.flat().includes(x)).map(x=>{const f=q=>q.on?`${q.on} s / ${q.off} s`:`${rxText(q)}, repos ${q.rest} s${q.ry?`, rythme ${q.ry.n.toLowerCase()}`:''}`,g=q=>EXO[x].lvls.length>1&&!q.on?`${q.name}, `:'',a=before(()=>rx(x,mon)),b=withOv(mon,r.ov,()=>rx(x,mon)),ta=g(a)+f(a),tb=g(b)+f(b);return[ta===tb,`<li class="${ta===tb?'same':''}"><b>${nm(x)}</b><span>${ta===tb?tb:`<del>${ta}</del><br><ins>${tb}</ins>`}</span></li>`]}).sort((a,b)=>a[0]-b[0]).map(z=>z[1]).join('');
   const LA=before(()=>load(mon)),LB=load(mon,r.ov);
@@ -478,7 +478,7 @@ const ACT={
   voix:voixSheet,voixk:async b=>{await Voix.choisir(b.dataset.k);await voixSheet();Voix.dire('Série 2 sur 3. Descends doucement, encore dix secondes.')},
   ntest:async()=>{await Native.test();toast('Rappel d’essai dans 10 secondes. Tu peux verrouiller le téléphone.')},
   reset:()=>open(`<h2>Tout effacer ?</h2><p>Séances, pesées et réglages seront supprimés sur tous tes appareils. Un fichier de sauvegarde déjà enregistré ne sera pas effacé.</p><div class="act"><button class="go" data-a="reset2">Effacer définitivement</button><button class="gh" data-a="shut">Annuler</button></div>`),
-  reset2:()=>{if(Native.Fichier){Native.Fichier.oublier();Sauve.etat={}}Sauve.pause.garder({on:false});const n=newState();for(const d in Store.days)Store.edit(d,D=>{for(const k in D)delete D[k];D.done={}});Store.set(s=>{for(const k in s)delete s[k];Object.assign(s,n)});shut();render();toast('Données effacées.')},
+  reset2:()=>{if(Native.Fichier){Native.Fichier.oublier();Sauve.etat={}}Sauve.pause.garder({on:false});const n=newState();for(const d in Store.days)Store.edit(d,D=>{for(const k in D)delete D[k];D.done={}});Store.set(s=>{for(const k in s)delete s[k];Object.assign(s,n)},true);shut();render();toast('Données effacées.')},
 };
 let aRest=null;
 function relire(t){const o=Sauve.lire(t);if(!o)return toast('Ce n’est pas une sauvegarde valide.');aRest=o;open(`<h2>Restaurer cette sauvegarde ?</h2><p>Elle contient ${Sauve.resume(o)}. Les données actuelles de cet appareil seront remplacées.</p><div class="act"><button class="go" data-a="restok">Restaurer</button><button class="gh" data-a="shut">Annuler</button></div>`)}

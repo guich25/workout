@@ -10,7 +10,7 @@ const Coach={
   // Exercices dont le tempo peut changer : une descente freinée, sans saut.
   rythme:x=>EXO[x].kind==='reps'&&EXO[x].ecc!=null&&!EXO[x].bruit&&EXO[x].ph.length<4,
   // Programme prévu pour une semaine, au format attendu en réponse.
-  base(mon){const jours={},ex={};for(let i=0;i<7;i++){const d=addD(mon,i);jours[JOURS[i]]=blocs(d);for(const x of jours[JOURS[i]])if(!ex[x]&&this.lim(x)){const r=rx(x,d);ex[x]=r.on?{niveau:r.lvl}:{niveau:r.lvl,series:r.sets,repetitions:r.reps,repos:r.rest,...(r.cle?{rythme:'auto'}:{})}}}
+  base(mon){const jours={},ex={};for(let i=0;i<7;i++){const d=addD(mon,i);jours[JOURS[i]]=blocs(d);for(const x of jours[JOURS[i]])if(!ex[x]&&this.lim(x)){const r=withOv(mon,semDe(mon),()=>rx(x,d));ex[x]=r.on?{niveau:r.lvl}:{niveau:r.lvl,series:r.sets,repetitions:r.reps,repos:r.rest,...(r.cle?{rythme:'auto'}:{})}}}
     return{format:this.FORMAT,semaine:mon,bilan:'deux ou trois phrases sur ma semaine',jours,exercices:ex,conseils:['un conseil court']}},
   recap(src,mon,o={}){
     const s=S(),L=[],n1=v=>num(Math.round(v*10)/10),days=Array.from({length:7},(_,i)=>addD(src,i)).filter(d=>d>=s.start&&d<=ymd()),D=d=>fr(d,{weekday:'long',day:'numeric',month:'long'});
@@ -79,10 +79,10 @@ const Coach={
     if(err.length)return{err};
     // Les jours déjà passés, et aujourd'hui s'il est entamé, gardent leur programme.
     const keep=i=>{const d=addD(mon,i);return d<ymd()||d===ymd()&&Object.values(Store.day(d).done||{}).some(v=>v.x)};
-    const ov={at:Date.now(),j:j.map((l,i)=>keep(i)?null:l),ex},A=load(mon),B=load(mon,ov);
+    const ov={at:Date.now(),j:j.map((l,i)=>keep(i)?null:l),ex},avant=f=>withOv(mon,semDe(mon),f),A=avant(()=>load(mon)),B=load(mon,ov);
     for(const k in MUS)if(B[k]>A[k]*1.3&&B[k]-A[k]>=3)warn.push(`${MUS[k]} : ${A[k]} séries prévues, ${B[k]} proposées. La hausse est forte.`);
     for(const k of['pec','dos','jam'])if(A[k]&&!B[k])warn.push(`${MUS[k]} : plus aucune série cette semaine-là.`);
-    for(const x in ex){const a=rx(x,mon),b=withOv(mon,ov,()=>rx(x,mon));if(a.reps&&a.lvl===b.lvl&&b.reps*b.sets>a.reps*a.sets*1.5)warn.push(`${EXO[x].n} : ${rxText(a)} devient ${rxText(b)}. C’est un grand saut.`);if(b.lvl>a.lvl+1)warn.push(`${EXO[x].n} : la proposition saute un niveau de difficulté.`)}
+    for(const x in ex){const a=avant(()=>rx(x,mon)),b=withOv(mon,ov,()=>rx(x,mon));if(a.reps&&a.lvl===b.lvl&&b.reps*b.sets>a.reps*a.sets*1.5)warn.push(`${EXO[x].n} : ${rxText(a)} devient ${rxText(b)}. C’est un grand saut.`);if(b.lvl>a.lvl+1)warn.push(`${EXO[x].n} : la proposition saute un niveau de difficulté.`)}
     const txt=(v,n)=>typeof v==='string'?v.slice(0,n):'';
     return{ov:{...ov,bilan:txt(o.bilan,900),conseils:(Array.isArray(o.conseils)?o.conseils:[]).map(c=>txt(c,300)).filter(Boolean).slice(0,6)},warn,A,B}},
   apply(mon,ov){Store.set(s=>{s.sem={...s.sem,[mon]:ov}})},

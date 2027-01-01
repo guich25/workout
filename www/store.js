@@ -23,7 +23,8 @@ const Store={
   local(){this.v=(this.v||0)+1;Exos.poser();try{localStorage.setItem(KEY,JSON.stringify({state:this.state,days:this.days,synced:this.synced}));this.plein=false}catch(e){this.plein=true}},
   day(d){return this.days[d]||{u:0,done:{}}},
   edit(d,fn){const x=clone(this.day(d));x.done=x.done||{};fn(x);x.u=Date.now();this.days[d]=x;this.mark('d-'+d)},
-  set(fn){const x=clone(this.state);fn(x);x.u=Date.now();this.state=x;this.mark('state')},
+  // neuf : l'état entier est remplacé, avec son propre passé.
+  set(fn,neuf){const x=clone(this.state);fn(x);if(!neuf)noterAvant(this.state,x);x.u=Date.now();this.state=x;this.mark('state')},
   mark(k){this.local();Native.later();Sauve.bientot();this.dirty.add(k);clearTimeout(this.timer);this.timer=setTimeout(()=>this.pump(),700)},
   body(k){return k==='state'?this.state:this.days[k.slice(2)]},
   async pump(){
