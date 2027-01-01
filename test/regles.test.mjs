@@ -318,6 +318,14 @@ test('tout effacer : un échec est annoncé, le reste est effacé quand même', 
   assert.doesNotMatch(t.x("document.querySelector('#toast').innerHTML"), /Données effacées/); assert.deepEqual(t.json('Sante.etat.ecrits'), {});
 });
 
+test('« Tout effacer » pendant une copie : le fichier reste oublié quand la copie se termine', async () => {
+  const { t } = await relie(), F = t.x('Native.Fichier'); let fini, oublie;
+  F.ecrire = () => new Promise(r => { fini = r; }); F.oublier = () => new Promise(r => { oublie = r; });
+  const copie = t.x('Sauve.auto()'); await t.touche('reset2');
+  fini({ choisi: true, nom: 'ancien.json', quand: 2 }); await copie; oublie(); await new Promise(r => setImmediate(r));
+  assert.ok(!t.x('Sauve.etat.choisi'));
+});
+
 test('ancienne copie illisible déjà réglée : la sauvegarde automatique continue', async () => {
   const { t } = await relie(), a = await telephone({ ...t.disque, 'workout.v1.illisible': '{"state":{"po' });
   a.x(COCHE); await a.echange(); assert.equal(a.appels.fichier.length, 1);

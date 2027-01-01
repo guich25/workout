@@ -17,10 +17,16 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /** Sauvegarde dans un fichier choisi une fois (téléphone ou espace en ligne), puis tenu à jour sans rien demander. */
 @CapacitorPlugin(name = "Fichier")
 public class FichierPlugin extends Plugin {
+
+    // Une écriture à la fois, hors du fil principal : un espace en ligne peut être lent.
+    // Commun à tous les écrans et jamais arrêté : une écriture en attente survit à la fermeture, et un écran rouvert passe après elle.
+    private static final ExecutorService FILE = Executors.newSingleThreadExecutor();
 
     private SharedPreferences prefs() {
         return getContext().getSharedPreferences("sauvegarde", Context.MODE_PRIVATE);
@@ -48,30 +54,30 @@ public class FichierPlugin extends Plugin {
         } catch (SecurityException e) {
             // Certains espaces en ligne n'acceptent qu'une écriture : la première copie reste valable.
         }
-        ecrire(call, u);
+        FILE.execute(() -> ecrire(call, u));
     }
 
     @PluginMethod
     public void ecrire(PluginCall call) {
-        String u = prefs().getString("uri", null);
-        if (u == null) call.reject("Aucun fichier choisi", "AUCUN");
-        else ecrire(call, Uri.parse(u));
+        // Fichier lu à son tour : un autre a pu être choisi pendant l'attente.
+        FILE.execute(() -> {
+            String u = prefs().getString("uri", null);
+            if (u == null) call.reject("Aucun fichier choisi", "AUCUN");
+            else ecrire(call, Uri.parse(u));
+        });
     }
 
     private void ecrire(PluginCall call, Uri u) {
-        // Hors du fil principal : un espace en ligne peut être lent.
-        new Thread(() -> {
-            try (OutputStream o = getContext().getContentResolver().openOutputStream(u, "wt")) {
-                if (o == null) throw new IOException("Fichier inaccessible");
-                o.write(call.getString("texte", "").getBytes(StandardCharsets.UTF_8));
-            } catch (IOException | RuntimeException e) {
-                prefs().edit().putBoolean("echec", true).apply();
-                call.reject("Écriture impossible", "ECHEC", new Exception(e));
-                return;
-            }
-            prefs().edit().putString("uri", u.toString()).putString("nom", nom(u)).putLong("quand", System.currentTimeMillis()).putBoolean("echec", false).apply();
-            call.resolve(etat());
-        }).start();
+        try (OutputStream o = getContext().getContentResolver().openOutputStream(u, "wt")) {
+            if (o == null) throw new IOException("Fichier inaccessible");
+            o.write(call.getString("texte", "").getBytes(StandardCharsets.UTF_8));
+        } catch (IOException | RuntimeException e) {
+            prefs().edit().putBoolean("echec", true).apply();
+            call.reject("Écriture impossible", "ECHEC", new Exception(e));
+            return;
+        }
+        prefs().edit().putString("uri", u.toString()).putString("nom", nom(u)).putLong("quand", System.currentTimeMillis()).putBoolean("echec", false).apply();
+        call.resolve(etat());
     }
 
     private String nom(Uri u) {
@@ -100,6 +106,10 @@ public class FichierPlugin extends Plugin {
     @PluginMethod
     public void oublier(PluginCall call) {
         prefs().edit().clear().apply();
-        call.resolve();
+        // À refaire après les écritures déjà demandées : elles retiennent leur fichier en finissant.
+        FILE.execute(() -> {
+            prefs().edit().clear().apply();
+            call.resolve();
+        });
     }
 }
