@@ -46,10 +46,15 @@ const Coach={
   pretty(o){return JSON.stringify(o,null,1).replace(/\[\s+([^\[\]{}]*?)\s+\]/g,(_,a)=>'['+a.replace(/\s*\n\s*/g,' ')+']').replace(/\{\s+("niveau"[^{}]*?)\s+\}/g,(_,a)=>'{'+a.replace(/\s*\n\s*/g,' ')+'}')},
   extract(t){
     // Garde le dernier objet JSON complet qui porte notre format, quel que soit le texte autour.
-    t=String(t).replace(/[\u201c\u201d\u00ab\u00bb]/g,'"').replace(/\u00a0/g,' ');let found=null;
-    for(let i=0;i<t.length;i++){if(t[i]!=='{')continue;let n=0,q=false;
-      for(let j=i;j<t.length;j++){const c=t[j];if(q){if(c==='\\')j++;else if(c==='"')q=false}else if(c==='"')q=true;else if(c==='{')n++;else if(c==='}'&&!--n){try{const o=JSON.parse(t.slice(i,j+1).replace(/,(\s*[}\]])/g,'$1'));if(o&&(o.jours||o.format)){found=o;i=j}}catch(e){}break}}}
+    // À chaque accolade, le texte d'origine d'abord : ses guillemets “ ” et « » peuvent être du contenu. Sinon ils remplacent les guillemets droits. Un caractère pour un : les positions restent les mêmes.
+    t=String(t);const essais=[t,t.replace(/[\u201c\u201d]/g,'"'),t.replace(/[\u201c\u201d\u00ab\u00bb]/g,'"')];let found=null;
+    for(let i=0;i<t.length;i++){if(t[i]!=='{')continue;
+      for(const e of essais){const j=this.fin(e,i);if(j<0)continue;
+        // Hors des textes seulement : virgule en trop retirée, espace insécable remplacée.
+        try{const o=JSON.parse(e.slice(i,j+1).replace(/"(?:\\.|[^"\\])*"|,(?=\s*[}\]])|[\u00a0\u202f]/g,m=>m[0]==='"'?m:m===','?'':' '));if(o&&(o.jours||o.format)){found=o;i=j;break}}catch(_){}}}
     return found},
+  // Position de l'accolade qui ferme celle de i, sans compter celles des textes, ou -1.
+  fin(t,i){let n=0,q=false;for(let j=i;j<t.length;j++){const c=t[j];if(q){if(c==='\\')j++;else if(c==='"')q=false}else if(c==='"')q=true;else if(c==='{')n++;else if(c==='}'&&!--n)return j}return -1},
   // Renvoie {err:[…]} ou {ov, warn, bilan, conseils}. Rien n'est enregistré ici.
   read(text,mon){
     const o=this.extract(text),err=[],warn=[];

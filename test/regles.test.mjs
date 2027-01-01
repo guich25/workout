@@ -105,6 +105,19 @@ test('réponse d’une IA : le programme prévu passe, le reste est refusé', ()
   o = base(); o.jours.lundi = ['constructor']; assert.ok(lire(o).err);
 });
 
+test('réponse d’une IA : guillemets, accolades et espaces insécables dans les textes ou autour', () => {
+  const a = pret(), lire = t => { a.c.t = t; return a.json("Coach.read(t, '2027-01-04')"); }, base = a.json("Coach.base('2027-01-04')"), json = bilan => JSON.stringify({ ...base, bilan }, null, 1);
+  const garde = (t, bilan) => { const r = lire(t); assert.ok(!r.err, String(r.err)); assert.equal(r.ov.bilan, bilan); }, courbes = t => t.replace(/"([^"]*)"/g, '“$1”');
+  for (const b of ['Semaine « solide », dos “en forme”.', 'Garde {ceci}, pas } ni {. Liste [a ,] puis « b ».', 'Il a dit "bravo" \\ et « encore ».', 'Dors\u00a07\u202fh.']) {
+    garde(json(b), b); garde('Mes choix {résumés} : « moins », “mieux”.\n```json\n' + json(b) + '\n```\nÀ {bientôt} !', b);
+    garde(json(b).replace(/\n /g, '\n\u00a0'), b); garde(json(b).replace(/\n}$/, ',\n}'), b);
+  }
+  garde(courbes(json('Rien à dire.')), 'Rien à dire.'); garde(courbes(json('Semaine « solide ».')).replace(/\n /g, '\n\u202f'), 'Semaine « solide ».');
+  garde(json('Rien à dire.').replace(/"([^"]*)"/g, '«$1»'), 'Rien à dire.');
+  garde(json('Ancienne.') + '\nCorrigé :\n' + courbes(json('Nouvelle.')), 'Nouvelle.');
+  assert.ok(lire(json('Coupée « ici ».').slice(0, -2)).err);
+});
+
 test('bilan de départ : aucun profil sans programme ni exercice impossible', () => {
   const a = pret();
   for (const kb of [0, 1]) for (const bar of [0, 1]) for (const calme of [0, 1]) for (const zone of ['', 'dos', 'genou', 'epaule', 'poignet']) for (const nb of [2, 5]) {
