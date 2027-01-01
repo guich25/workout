@@ -28,7 +28,7 @@ const Orga={
     for(const s of L.sort((a,b)=>!EXO[a.x].mus-!EXO[b.x].mus||a.time-b.time)){const k=o.n[s.id]||0,t=k<2?this.place(B,pris,lo,duree(s),lo,hi):null;
       if(t==null||t>=fin&&soir>=this.SOIR){non.push({d,id:s.id,x:s.x,rep:s.rep});continue}
       o.t[s.id]=t;o.n[s.id]=k+1;pris.push([t,t+duree(s)]);if(t>=fin)soir++}
-    Store.edit(d,D=>{D.org=o;for(const s of L)if(D.shift)delete D.shift[s.id]});this.reporter(non,addD(d,1),9)},
+    Store.edit(d,D=>{D.org=o;for(const{id}of L)if(D.shift&&D.shift[id]!=null){(o.main=o.main||{})[id]=D.shift[id];delete D.shift[id]}});this.reporter(non,addD(d,1),9)},
   // Reporte sur les jours suivants : un bloc de plus par jour au maximum, et jamais deux fois le même muscle dans la journée.
   reporter(l,de,max){if(!l.length)return;const fait=Eclair.dernier(),mus=new Set(),ou={};let n=0;
     for(const s of l.sort((a,b)=>(fait[EXO[a.x].mus]||0)-(fait[EXO[b.x].mus]||0))){const m=EXO[s.x].mus;ou[s.d+s.id]=0;if(!m||s.rep||mus.has(m)||n>=max)continue;
@@ -36,9 +36,9 @@ const Orga={
         if(ty!=='tele'&&ty!=='leger'||!this.actif(j)||W.length>MAXB[ty]||W.some(z=>z.rep||EXO[z.x].mus===m))continue;
         Store.edit(j,D=>{D.rep=[...(D.rep||[]),{x:s.x,d:s.d,id:s.id}]});ou[s.d+s.id]=j;mus.add(m);n++;break}}
     for(const s of l)Store.edit(s.d,D=>{(D.rpt=D.rpt||{})[s.id]=ou[s.d+s.id]||1})},
-  // Remet la journée d'origine et n'y touche plus.
+  // Remet la journée d'origine, heures fixées à la main comprises, et n'y touche plus. Une heure fixée après le déplacement l'emporte.
   annuler(d){const D0=Store.day(d);for(const id in D0.rpt||{})if(D0.rpt[id]!==1)Store.edit(D0.rpt[id],D=>{D.rep=(D.rep||[]).filter(q=>q.d!==d||q.id!==id)});
-    Store.edit(d,D=>{delete D.org;delete D.rep;delete D.rpt;D.orgNon=1})},
+    Store.edit(d,D=>{D.shift={...(D.org||{}).main,...D.shift};delete D.org;delete D.rep;delete D.rpt;D.orgNon=1})},
   reunion(o){Store.set(s=>{s.reu=[...(s.reu||[]).filter(r=>!r.d||r.d>=ymd()),o]})},
   // Ce qui a changé un jour donné, en phrases courtes.
   changements(d,p=plan(d)){const o=[],q=s=>fr(s,{weekday:'long'});if(this.dur(d)&&dayType(d)==='tele')o.push('Deux mauvaises nuits de suite : trois blocs au plus.');

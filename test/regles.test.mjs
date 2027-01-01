@@ -316,6 +316,28 @@ test('bloc en retard : replacé aujourd’hui, puis reporté', () => {
   assert.ok(a.x("Object.keys(Store.day(ymd()).rpt || {}).length") > 0);
 });
 
+// Jour commencé à 8 h ; `heure` : heure fixée à la main pour b0, puis premier passage en retard à 11 h 30.
+const retardB0 = heure => {
+  const a = pret('2026-12-28T08:00:00'), fixer = m => a.x(`Store.edit(ymd(), D => { (D.shift = D.shift || {}).b0 = ${m}; })`), b0 = () => a.json("plan(ymd()).find(s => s.id === 'b0')"), origine = b0().time;
+  const passer = h => { const avant = b0().time; a.avancer('2026-12-28T' + h); a.x('Orga.passe()'); return b0().time !== avant; };
+  if (heure) fixer(heure); assert.ok(passer('11:30:00')); assert.equal(b0().cause, 'tard');
+  return { a, b0, fixer, passer, origine, annuler: () => a.ecoute.click[0]({ target: { closest: () => ({ dataset: { a: 'orgnon' } }) } }) };
+};
+test('planning d’origine : l’heure fixée à la main revient, même après deux déplacements ou un report', () => {
+  const un = retardB0(600); un.annuler(); assert.equal(un.b0().time, 600);
+  const deux = retardB0(600); assert.ok(deux.passer('14:30:00')); deux.annuler(); assert.equal(deux.b0().time, 600);
+  const trois = retardB0(600); trois.passer('22:30:00'); assert.ok(trois.b0().rpt); trois.annuler(); assert.equal(trois.b0().time, 600); assert.ok(!trois.b0().rpt);
+});
+test('planning d’origine : la dernière heure fixée à la main l’emporte', () => {
+  const a = retardB0(600); a.fixer(800); a.annuler(); assert.equal(a.b0().time, 800);
+  const b = retardB0(600); b.fixer(800); assert.ok(b.passer('15:00:00')); b.annuler(); assert.equal(b.b0().time, 800);
+});
+test('planning d’origine : sans heure fixée, ou jour déplacé par une ancienne version, l’heure prévue par l’application', () => {
+  const a = retardB0(); a.annuler(); assert.equal(a.b0().time, a.origine);
+  const b = retardB0(600); b.a.x('Store.edit(ymd(), D => { D.org = { t: D.org.t, n: D.org.n }; })'); b.annuler(); assert.equal(b.b0().time, b.origine);
+  const c = retardB0(); c.a.x('Store.edit(ymd(), D => { D.org = { t: D.org.t, n: D.org.n }; })'); c.fixer(800); assert.ok(c.passer('15:00:00')); c.annuler(); assert.equal(c.b0().time, 800);
+});
+
 // Touche « Dans 30 min » puis « Annuler » sur un bloc du jour.
 const reporterPuisAnnuler = (a, id) => {
   const bloc = () => a.json(`plan(ymd()).find(s => s.id === '${id}')`), avant = bloc();
