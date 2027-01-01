@@ -77,7 +77,7 @@ const Mois={
 // Un exercice personnel reprend le geste d'un exercice de la banque : même démonstration, mêmes muscles, même rythme.
 const Exos={
   poser(){for(const p of S().exos||[]){const b=EXO[p.base];if(!b)continue;const n=esc0(p.n),c=esc0(p.note||'');
-      EXO[p.id]={...b,n,base:p.base,perso:1,avance:1,off:p.off,alt:p.base,sets:p.sets,lo:p.lo,hi:p.hi,start:p.start,rest:p.rest,lvls:[n],lvl0:0,poses:undefined,pose:(b.poses||[])[b.lvl0||0]||b.pose,cue:c?[c,...b.cue]:b.cue}}},
+      EXO[p.id]={...b,n,base:p.base,perso:1,avance:1,off:p.off,alt:p.base,sets:p.sets,lo:p.lo,hi:p.hi,start:p.start,rest:p.rest,lvls:[n],lvl0:0,poses:undefined,mains:undefined,pose:(b.poses||[])[b.lvl0||0]||b.pose,cue:c?[c,...b.cue]:b.cue}}},
   creer(o){const id=o.id||'u'+Date.now().toString(36),h=EXO[o.base].kind==='hold',p={...o,id,lo:Math.max(h?5:1,Math.round(o.start*.6)),hi:Math.round(o.start*(h?2:1.8))};
     Store.set(s=>{const l=s.exos=s.exos||[],i=l.findIndex(x=>x.id===id);if(i>=0)l[i]=p;else l.push(p);delete s.prog[id]});return id},
   retirer(id,off){Store.set(s=>{s.exos.find(x=>x.id===id).off=off})},

@@ -30,6 +30,8 @@ const EXO = {
     ph:[['Pousse',1,0,1],['Tiens',.5,1,1],['Descends',2,1,0]],
     cue:['Serre les fessiers, côtes rentrées','Pousse vers le plafond, bras près de l’oreille','Contrôle la descente jusqu’à l’épaule'],err:'Cambrer le bas du dos pour finir le mouvement.'},
   pullup:{n:'Tractions',mus:'dos',kind:'reps',pose:'pullup',need:'bar',alt:'row',sets:4,lo:3,hi:12,start:3,rest:90,ecc:1,poses:['pullup','pullupS','pullup'],lvls:['Tractions négatives (monte avec un appui)','Tractions en supination','Tractions en pronation'],
+    // position des mains, selon la démonstration de la variante
+    mains:{pullup:'Mains un peu plus écartées que les épaules, paumes vers l’extérieur, face à l’avant',pullupS:'Mains à largeur d’épaules, paumes vers l’intérieur, face à toi'},
     ph:[['Tire',1,0,1],['Descends',3,1,0]],
     cue:['Abaisse les épaules avant de tirer','Amène la poitrine vers la barre','Descends lentement, bras presque tendus'],err:'Se balancer pour passer le menton.'},
   row:{n:'Rowing kettlebell',mus:'dos',kind:'reps',pose:'row',kb:1,sets:3,lo:8,hi:20,start:10,rest:75,side:1,ecc:2,lvls:['Rowing à un bras'],

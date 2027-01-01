@@ -20,7 +20,7 @@ const Player=(()=>{
     const at=x=>p==='hipflex'?1-Math.exp(-Math.max(0,x)/1.6):.5-.5*Math.cos(x/(o.flow>1?o.flow:o.flow||e.kind==='flow'?5:p==='march'?2:3.5)*2*Math.PI);
     return{t:at(s),tl:at(s-RETARD),rep:0,ph:'',s,br:onde(1.7,s),fx:.88+.12*Math.sin(s*2.2)}}
   function steps(r,ch=[]){
-    const o=[...ch.map(f=>({k:'hold',flow:f[4]||5,ch:1,dur:f[2],l:f[0],tip:f[3],pose:f[1]})),{k:'prep',dur:8,l:'Prépare-toi',pose:r.pose}],e=r.e;
+    const o=[...ch.map(f=>({k:'hold',flow:f[4]||5,ch:1,dur:f[2],l:f[0],tip:f[3],pose:f[1]})),{k:'prep',dur:r.e.mains?12:8,l:'Prépare-toi',pose:r.pose}],e=r.e;
     if(e.kind==='flow'){e.flow.forEach((f,i)=>{if(i)o.push({k:'rest',dur:5,l:'Change de position',short:1,pose:f[1]});o.push({k:'hold',flow:f[4]||5,dur:f[2],l:f[0],tip:f[3],pose:f[1],set:i})});return o}
     for(let i=0;i<r.sets;i++){
       if(i)o.push({k:'rest',dur:r.on?r.off:r.rest,l:'Repos',pose:r.pose,adj:!r.on&&e.kind!=='hold',short:r.on?1:0});
@@ -43,9 +43,10 @@ const Player=(()=>{
   // Comptage par les capteurs : il propose un chiffre, sans jamais remplacer celui de la séance.
   async function capte(on){const q=P,ok=on&&await Capteur.ouvrir(P.x);if(P!==q||P.end){Capteur.fermer();return false}P.cap=ok;if(ok&&cur().k==='prep')cur().dur=P.el+15;if(!on)Capteur.fermer();P.poche=P.cap&&Capteur.sorte!=='sol';if(P.cap&&cur().set!=null)Capteur.debut();draw();return P.cap}
   const lu=i=>P.vu&&P.vu[i]?Capteur.texte(P.x,P.vu[i].n,P.vu[i].c):'';
+  const mains=r=>r.e.mains?r.e.mains[r.pose]+'. ':'';
   // Coach vocal : ce qui change à chaque étape
   function annonce(){const s=cur(),r=P.r,e=r.e,rest=P.st.slice(P.i+1).find(q=>q.set!=null),n=q=>`${r.on?'Tour':'Série'} ${q.set+1} sur ${r.sets}`,cote=q=>q.sd?`, ${q.sd}`:'';
-    if(s.k==='prep')Voix.dire(`${e.n}. ${r.on?`${r.sets} tours de ${r.on} secondes`:e.kind==='flow'?`${r.sets} mouvements`:`${r.sets} série${r.sets>1?'s':''} de ${r.reps} ${e.kind==='hold'?'secondes':'répétitions'}${r.side>1?' par côté':''}`}. ${r.ry?`Rythme ${r.ry.n.toLowerCase()}. `:''}${e.cue[0]}.`);
+    if(s.k==='prep')Voix.dire(`${e.n}. ${mains(r)}${r.on?`${r.sets} tours de ${r.on} secondes`:e.kind==='flow'?`${r.sets} mouvements`:`${r.sets} série${r.sets>1?'s':''} de ${r.reps} ${e.kind==='hold'?'secondes':'répétitions'}${r.side>1?' par côté':''}`}. ${r.ry?`Rythme ${r.ry.n.toLowerCase()}. `:''}${e.cue[0]}.`);
     else if(s.k==='rest')Voix.dire((q=>q&&lu(q.set)&&!s.short?`J’ai compté ${lu(q.set)}. `:'')(P.st[P.i-1])+(s.short&&!r.on?`${s.l}.`:r.on?'Repos.':`Repos, ${Math.round(s.dur)} secondes.`));
     else if(s.k==='hold')Voix.dire(s.flow?`${s.l}. ${s.tip||''}`:r.on?`${s.l} !`:`${n(s)}${cote(s)}. ${s.l}.`)}
   const parole=(k,t,suite)=>{if(P.dit!==k){P.dit=k;if(P.run)Voix.dire(t,suite)}};
@@ -58,7 +59,7 @@ const Player=(()=>{
     const s=cur(),r=P.r,nx=P.st.slice(P.i+1).find(q=>q.set!=null),work=s.k==='work'||s.k==='hold',prevSet=P.st.slice(0,P.i).reverse().find(q=>q.set!=null),repos=s.k==='rest'&&!s.short,gauche=s.sd&&s.sd.includes('gauche'),nom=variante(r.e,r.lvl).n,
       serie=`${r.e.kind==='flow'?'Mouvement':r.on?'Tour':'Série'} ${Math.min(r.sets,(work?s.set:nx?nx.set:r.sets-1)+1)} sur ${r.sets}`,
       capteur=P.cap?`<p class="capt" id="capt">${prevSet&&!work&&lu(prevSet.set)?`Capteur : ${lu(prevSet.set)}`:''}${s.adj&&prevSet&&P.vu[prevSet.set]&&P.vu[prevSet.set].n!==P.log[prevSet.set]?' <button data-p="capok">Utiliser</button>':''}</p>`:'',
-      tip=s.k==='work'?'':s.k==='prep'&&P.cap?Capteur.POSE[Capteur.sorte]:s.k==='prep'?(r.name===r.e.n?'':r.name+'. ')+(r.ry?`Rythme : ${r.ry.n.toLowerCase()}. `:'')+r.e.cue[0]+'.':s.tip||(s.short?'':s.jump&&r.e.bpm?`Cadence ${Math.round(r.e.bpm*r.cadence(s.set)/2)*2} sauts par minute, suis le bip.`:r.e.cue[(s.set||0)%r.e.cue.length]+'.'),
+      tip=s.k==='work'?'':s.k==='prep'&&P.cap?Capteur.POSE[Capteur.sorte]:s.k==='prep'?mains(r)+(r.name===r.e.n?'':r.name+'. ')+(r.ry?`Rythme : ${r.ry.n.toLowerCase()}. `:'')+r.e.cue[0]+'.':s.tip||(s.short?'':s.jump&&r.e.bpm?`Cadence ${Math.round(r.e.bpm*r.cadence(s.set)/2)*2} sauts par minute, suis le bip.`:r.e.cue[(s.set||0)%r.e.cue.length]+'.'),
       // « fini » compte la série entière, « next » seulement ce qui a été tenu
       suite=s.k==='work'?['fini',gauche?'Côté terminé':'Série terminée']:s.ch?['next','Geste suivant']:s.k==='hold'?['next',s.flow?'Mouvement terminé':r.on?'Tour terminé':gauche?'Côté terminé':'Série terminée']:['next',s.k==='prep'?'Commencer':'Reprendre'];
     el.className=`sn pl-${s.k==='hold'?'work':s.k}${repos?' lg':''}${P.run?'':' pz'}`;

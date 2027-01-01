@@ -420,6 +420,32 @@ test('le premier du mois s’écrit « 1er »', () => {
   const a = pret(), f = d => a.x(`fr('${d}', { day: 'numeric', month: 'long' })`); assert.equal(f('2027-01-01'), '1er janvier'); assert.equal(f('2027-01-11'), '11 janvier'); assert.equal(a.x("fr('2027-01-01', { month: 'long', year: 'numeric' })"), 'janvier 2027');
 });
 
+// Placement des mains attendu pour chaque variante des tractions, dans l'ordre des niveaux.
+const LARGE = /Mains un peu plus écartées que les épaules, paumes vers l’extérieur, face à l’avant[.<]/, MAINS = [LARGE, /Mains à largeur d’épaules, paumes vers l’intérieur, face à toi[.<]/, LARGE];
+test('tractions : la position des mains est lue et dite avant la première série, selon la variante', () => {
+  for (const [lvl, attendu] of MAINS.entries()) {
+    const a = pret(), el = a.c.document.getElementById('player'); a.x(`globalThis.dits = []; Voix.dire = t => { dits.push(t); }; Store.set(s => { s.chauf = true; s.prog.pullup = { lvl: ${lvl}, reps: 5, slow: 0 }; }); Player.open(ymd(), 'essai', 'pullup')`);
+    el.ecoute.click({ target: { closest: q => q === '[data-p]' ? { dataset: { p: 'sansch' }, setAttribute() {} } : null } });
+    assert.match(el.innerHTML, attendu); assert.match(el.innerHTML, /Abaisse les épaules/);
+    const dit = a.json('dits').at(-1); assert.match(dit, attendu); assert.ok(dit.search(attendu) < dit.indexOf('série'), 'les mains passent avant le nombre de séries');
+  }
+});
+
+test('tractions : la fiche donne la position des mains de la variante actuelle, les autres exercices ne changent pas', () => {
+  const a = pret(), fiche = x => a.x(`App.exo('${x}'); document.querySelector('#sheet').innerHTML`);
+  a.x("for (const p of ['pullup', 'pullupS', 'hang', 'row']) delete P3[p]"); // le corps 3D n'est pas chargé ici : la fiche se dessine sans ses muscles
+  for (const [lvl, attendu] of MAINS.entries()) { a.x(`Store.set(s => { s.prog.pullup = { lvl: ${lvl}, reps: 5, slow: 0 }; })`); assert.match(fiche('pullup'), attendu); }
+  for (const x of ['hang', 'row']) assert.doesNotMatch(fiche(x), /paumes vers|undefined/);
+  // Un exercice personnel peut demander une autre prise : on ne lui invente pas la sienne.
+  a.x("globalThis.perso = Exos.creer({ n: 'Tractions prise serrée', base: 'pullup', sets: 3, start: 5, rest: 90 }); Exos.poser()"); assert.doesNotMatch(fiche(a.x('perso')), /paumes vers|undefined/); assert.match(fiche(a.x('perso')), /prise serrée/);
+});
+
+// La démonstration et le texte doivent rester d'accord : x devant, paume (an) vers l'avant ou vers soi, a[2] écart du poignet au milieu du corps.
+test('tractions : le texte suit la démonstration', () => {
+  const a = pret(), P = a.json('[P3.pullup, P3.pullupS].flatMap(p => [p.A, p.B]).map(f => [f.an[0], f.a[2]])');
+  assert.deepEqual(P.map(p => p[0]), [1, 1, -1, -1]); assert.ok(P[0][1] > P[2][1]);
+});
+
 test('voix du coach : la française naturelle d’abord, et le choix est gardé', async () => {
   const a = pret(); let dit; const v = (name, lang) => ({ name, lang, voiceURI: name });
   a.c.speechSynthesis = { getVoices: () => [v('English', 'en-US'), v('Québec', 'fr-CA'), v('Basique', 'fr-FR'), v('Denise Natural', 'fr-FR')], cancel() {}, speak: u => { dit = u.voice?.name; } };
