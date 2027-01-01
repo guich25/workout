@@ -374,6 +374,15 @@ test('notification de la veille touchée après minuit : rangée à l’heure pr
   a.x(`App.geste('done', { d: '${HIER}', ids: ['b4', 'f3'] }, Date.now())`); assert.deepEqual(a.json(`['b4', 'f3'].map(i => Store.day('${HIER}').done[i].at)`), at);
 });
 
+test('cocher à l’écran ou depuis une notification, à la même heure : mêmes données, aujourd’hui et pour la veille', () => {
+  for (const heure of ['2026-12-28T20:12:00', '2026-12-29T07:30:00']) for (const id of ['b0', 'f1', 'w1']) {
+    const [ecran, notif] = [a => a.ecoute.click[0]({ target: { closest: () => ({ dataset: { a: 'chk', d: HIER, id } }) } }), a => a.x(`App.geste('done', { d: '${HIER}', ids: ['${id}'] }, Date.now())`)].map(coche => {
+      const a = pret('2026-12-28T07:00:00'); a.x(`Store.edit('${HIER}', D => { D.skip = { ${id}: 1 }; })`); apres(a, heure); coche(a); return a.json(`({ jour: Store.day('${HIER}'), prog: S().prog })`);
+    });
+    assert.ok(ecran.jour.done[id].at, `${heure} ${id}`); assert.ok(!ecran.jour.skip[id]); assert.deepEqual(notif, ecran, `${heure} ${id}`);
+  }
+});
+
 test('Santé Connect : deux bouteilles à la même heure restent deux enregistrements', () => {
   const a = pret('2026-12-28T07:00:00'); a.x(`Store.edit('${HIER}', D => { D.shift = { w0: 600, w1: 600, w2: 600 }; })`); apres(a);
   a.x(`App.geste('done', { d: '${HIER}', ids: ['w0', 'w1', 'w2'] }, Date.now()); Sante.garder({ on: true, possible: true, depuis: '2026-12-01', accords: ['WRITE_HYDRATION'] })`);

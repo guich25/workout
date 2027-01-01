@@ -396,13 +396,15 @@ function calSheet(){const T=S().tests||[],prec=k=>Previ.tests(k).pop();open(`<h2
 
 /* ---------- Actions ---------- */
 const val=(s,a,b)=>{const v=parseFloat(String(s).replace(',','.'));return isFinite(v)&&v>=a&&v<=b?v:null};
+// Seule règle qui enregistre une action comme faite, depuis l'écran ou une notification. quand : l'heure du geste.
+function cocher(d,s,quand=Date.now()){const at=dateDe(d,s.id,quand);
+  if(s.type==='work'){const r=s.r;saveWork(d,s.id,s.x,Array(r.sets).fill(r.on||r.reps||0),null,r.sec,at)}
+  else Store.edit(d,D=>{D.done[s.id]=s.type==='food'?{at,g:s.g}:{at};if(D.skip)delete D.skip[s.id]})}
 function check(d,id){
   const s=plan(d).find(z=>z.id===id);if(!s||d>today)return;
   if(s.done){const old=clone(s.done);undo(d,id);toast('Décoché.',()=>{Store.edit(d,D=>{D.done[id]=old});if(old.feel)Store.set(z=>{z.prog[old.x]=old.nx})});return}
   if(id==='kg')return slotSheet(d,id);
-  if(s.type==='work'){const r=s.r;saveWork(d,id,s.x,Array(r.sets).fill(r.on||r.reps||0),null,r.sec)}
-  else Store.edit(d,D=>{const at=dateDe(d,id);D.done[id]=s.type==='food'?{at,g:s.g}:{at};if(D.skip)delete D.skip[id]});
-  toast(`${s.t} : coché.`,()=>undo(d,id))}
+  cocher(d,s);toast(`${s.t} : coché.`,()=>undo(d,id))}
 function weigh(d,v){Store.set(s=>{s.poids=s.poids.filter(z=>z.d!==d);s.poids.push({d,v});s.poids.sort((a,b)=>a.d<b.d?-1:1)});Store.edit(d,D=>{D.done.kg={at:dateDe(d,'kg')}});toast(`${kg(v)} kg enregistrés.`)}
 const ACT={
   tab:b=>{aller(b.dataset.t);history.replaceState(null,'','#'+tab);render();view.scrollTo?.(0,0);scrollTo(0,0)},
@@ -557,9 +559,7 @@ function geste(act,x,quand){if(!x.d||!/^\d{4}-\d\d-\d\d$/.test(x.d))return;const
   if((x.ids||[]).includes('pause')){if(act==='done')Store.edit(x.d,D=>{(D.pause=D.pause||[]).push(quand)});return}
   for(const id of x.ids||[x.id]){const s=plan(x.d).find(z=>z.id===id);if(!s||s.done)continue;
     if(act==='later'){if(ymd(t)===x.d)Store.edit(x.d,D=>{(D.shift=D.shift||{})[id]=Math.min(1435,m+30)});continue}
-    if(act!=='done'||id==='kg')continue;const at=dateDe(x.d,id,quand);
-    if(s.type==='work'){const r=s.r;saveWork(x.d,id,s.x,Array(r.sets).fill(r.on||r.reps||0),null,r.sec,at)}
-    else Store.edit(x.d,D=>{D.done[id]=s.type==='food'?{at,g:s.g}:{at};if(D.skip)delete D.skip[id]})}}
+    if(act==='done'&&id!=='kg')cocher(x.d,s,quand)}}
 const modeChanged=()=>{if(!sheet.open&&!Player.active&&!typing())render()};
 
 /* ---------- Rendu ---------- */
