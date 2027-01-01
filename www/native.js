@@ -44,7 +44,10 @@ const Native={on:!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNa
     Sauve.etat=await this.Fichier.etat();if(Sauve.etat.choisi&&Sauve.pause.etat.on)Store.alerte='La copie automatique est en pause. Restaure ta sauvegarde, ou choisis un nouveau fichier, dans Réglages, « Mes données ».';
     await this.refresh()},
   // Reprend les actions cochées ou reportées depuis une notification pendant que l'application était fermée.
-  async vider(){try{const{actions}=await this.R.vider();for(const a of actions)try{App.geste(a.acte,a.extra||{},a.quand)}catch(e){console.error('File',a,e)}if(actions.length)App.modeChanged()}catch(e){console.error('File',e)}},
+  async vider(){try{const{actions}=await this.R.vider();for(const a of actions)try{this.tard[App.geste(a.acte,a.extra||{},a.quand)?'add':'delete'](JSON.stringify(a.extra))}catch(e){console.error('File',a,e)}if(actions.length)App.modeChanged();this.dire()}catch(e){console.error('File',e)}},
+  // Reports touchés après minuit : un seul message, quand l'écran est visible. Android a déjà reprogrammé ces rappels : later() les retire.
+  tard:new Set(),
+  dire(){if(!this.tard.size||document.hidden)return;this.tard.clear();App.toast('« Dans 30 min » touché après minuit : la journée était finie, rien n’a été reporté.');this.later()},
   async refresh(){if(!this.LN)return;this.perm=(await this.LN.checkPermissions()).display;this.exact=(await this.LN.checkExactNotificationSetting()).exact_alarm;this.widget=await this.R.widget({}).catch(()=>null);await Agenda.lire();App.modeChanged();await this.sync();
     // Les rappels passent d'abord : ces lectures dépendent d'autres services, parfois lents.
     Promise.allSettled([Pas.lire(),Sante.lire()]).then(()=>App.modeChanged())},
@@ -62,3 +65,4 @@ const Native={on:!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNa
   share(text){return this.Share.share({title:'Récap de la semaine',text,dialogTitle:'Envoyer le récap'})},
   awake(on){if(this.Screen)this.Screen.keepOn({on}).catch(()=>{})},
 };
+document.addEventListener('visibilitychange',()=>Native.dire());

@@ -474,6 +474,31 @@ test('rappels : une action en erreur dans la file ne fait pas perdre les suivant
   assert.equal(traces.length, 1); assert.equal(traces[0][1], a.c.actions[1]); assert.equal(a.c.rendu, true);
 });
 
+// File d'une notification du 28 : boutons touchés à l'heure donnée, application visible ou non.
+const filer = () => { const a = pret(), dits = []; a.c.dits = dits; a.c.syncs = 0;
+  a.x('App.toast = t => { dits.push(t); }; App.modeChanged = () => {}; Native.later = () => { syncs++; }; Native.R = { vider: async () => ({ actions: actions.splice(0) }) }');
+  const ids = a.json("plan(ymd()).filter(s => s.type !== 'work' && s.id !== 'kg' && !s.done).map(s => s.id)");
+  return { a, dits, ids, vider: (...l) => { a.c.actions = l.map(([acte, id, h]) => ({ acte, extra: { d: '2026-12-28', ids: [id] }, quand: +new Date(h) })); return a.x('Native.vider()'); } }; };
+
+test('rappels : « Dans 30 min » touché après minuit ne reporte rien et le dit une seule fois', async () => {
+  const { a, dits, ids, vider } = filer(); a.avancer('2026-12-29T00:10');
+  await vider(['later', ids[0], '2026-12-29T00:08'], ['later', ids[1], '2026-12-29T00:09'], ['later', 'pause', '2026-12-29T00:09']);
+  assert.equal(dits.length, 1); assert.match(dits[0], /journée était finie.*rien n’a été reporté/); assert.equal(a.c.syncs, 1); // le rappel reprogrammé par Android est retiré
+  assert.equal(a.x("Store.day('2026-12-28').shift"), undefined); await vider(); assert.equal(dits.length, 1);
+});
+
+test('rappels : le message du report après minuit attend que l’application soit visible', async () => {
+  const { a, dits, ids, vider } = filer(); a.avancer('2026-12-29T00:10'); a.x('document.hidden = true');
+  await vider(['later', ids[0], '2026-12-29T00:08']); assert.equal(dits.length, 0);
+  a.x('document.hidden = false'); a.ecoute.visibilitychange.forEach(f => f()); assert.equal(dits.length, 1);
+});
+
+test('rappels : pas de message si l’action est cochée ensuite, ni pour un report dans la journée', async () => {
+  const { a, dits, ids, vider } = filer(); a.avancer('2026-12-29T08:00');
+  await vider(['later', ids[0], '2026-12-29T00:08'], ['done', ids[0], '2026-12-29T00:38']); assert.equal(dits.length, 0);
+  await vider(['later', ids[1], '2026-12-28T20:00']); assert.equal(dits.length, 0); assert.equal(a.json("Store.day('2026-12-28').shift")[ids[1]], 1230);
+});
+
 // Quatre semaines stables à 75 kg, puis un cycle de 7 jours qui fait tomber la balance.
 const cycle = () => { const a = app('2027-02-10T12:00'); a.x(PROFIL);
   a.x("Store.set(s => { s.start = '2027-01-04'; s.poids = []; s.tour = [{ d: '2027-02-01', v: 88 }]; for (let i = 0; i < 30; i++) { const d = addD('2027-01-08', i); s.poids.push({ d, v: d <= '2027-02-01' ? 75 : 75 - Math.min(2, .5 * (dt(d) - dt('2027-02-01')) / 864e5) }); } s.tour.push({ d: '2027-02-08', v: 86 }); s.ceto = { max: 40, l: [{ d: '2027-02-01', fin: '2027-02-07', max: 40 }] }; })");

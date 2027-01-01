@@ -536,6 +536,8 @@ function notif(act,x){
   shut2();render();const s=plan(x.d).find(z=>z.id===x.id);if(!s)return;if(act==='go'&&s.type==='work'&&!s.done)Player.open(x.d,s.id,s.x);else slotSheet(x.d,x.id)}
 // Action faite sans ouvrir l'application, depuis une notification : même effet que dans l'écran, à l'heure où elle a été faite.
 function geste(act,x,quand){if(!x.d||!/^\d{4}-\d\d-\d\d$/.test(x.d))return;const t=new Date(quand),m=t.getHours()*60+t.getMinutes();
+  // Jour fini : rien à reporter. Renvoie vrai s'il restait une action à faire, pour prévenir.
+  if(act==='later'&&ymd(t)>x.d)return(x.ids||[x.id]).some(id=>id==='pause'||plan(x.d).some(z=>z.id===id&&!z.done));
   if((x.ids||[]).includes('pause')){if(act==='done')Store.edit(x.d,D=>{(D.pause=D.pause||[]).push(quand)});return}
   for(const id of x.ids||[x.id]){const s=plan(x.d).find(z=>z.id===id);if(!s||s.done)continue;
     if(act==='later'){if(ymd(t)===x.d)Store.edit(x.d,D=>{(D.shift=D.shift||{})[id]=Math.min(1435,m+30)});continue}
