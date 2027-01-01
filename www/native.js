@@ -45,7 +45,7 @@ const Native={on:!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNa
     this.version=(await A.getInfo().catch(()=>({}))).version;
     await this.refresh()},
   // Reprend les actions cochées ou reportées depuis une notification pendant que l'application était fermée.
-  async vider(){try{const{actions}=await this.R.vider();for(const a of actions)try{this.tard[App.geste(a.acte,a.extra||{},a.quand)?'add':'delete'](JSON.stringify(a.extra))}catch(e){console.error('File',a,e)}if(actions.length)App.modeChanged();this.dire()}catch(e){console.error('File',e)}},
+  async vider(){try{const{actions}=await this.R.vider();for(const a of actions)try{this.tard[App.geste(a.acte,a.extra||{},a.quand,a.at)?'add':'delete'](JSON.stringify(a.extra))}catch(e){console.error('File',a,e)}if(actions.length)App.modeChanged();this.dire()}catch(e){console.error('File',e)}},
   // Reports touchés après minuit : un seul message, quand l'écran est visible. Android a déjà reprogrammé ces rappels : later() les retire.
   tard:new Set(),
   dire(){if(!this.tard.size||document.hidden)return;this.tard.clear();App.toast('« Dans 30 min » touché après minuit : la journée était finie, rien n’a été reporté.');this.later()},

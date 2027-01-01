@@ -267,13 +267,13 @@ console.log('widget', await js('Native.R.widget({ ajouter: true }).then(r => JSO
 console.log('ajout', await until('bouton Ajouter', () => toucher(/^(add automatically|add to home screen|ajouter( automatiquement| à l.écran d.accueil)?)$/i), 8).catch(() => false));
 await sleep(4000); const poses = await js('Native.R.widget({}).then(r => r.nombre)').catch(() => 0);
 check('widget posé', poses === 1, String(poses));
-await js(`Native.sync = async () => {}; Native.R.programmer({ liste: [], jour: [{ id: 4343, titre: 'Boire un essai', corps: 'Bouteille 1', actes: ['done', 'later'], extra: { d: addD(ymd(), 1), id: 'w2', ids: ['w2'] }, at: Date.now() + 6e5 }, { id: 4344, titre: 'Action suivante', corps: 'Essai', actes: ['go', 'later'], extra: { d: addD(ymd(), 1), id: 'b0', ids: ['b0'] }, at: Date.now() + 9e5 }] })`);
+await js(`Native.sync = async () => {}; Native.R.programmer({ liste: [], jour: [{ id: 4343, titre: 'Boire un essai', corps: 'Bouteille 1', actes: ['done', 'later'], extra: { d: addD(ymd(), 1), id: 'w2', ids: ['w2'] }, at: Date.now() + 6e5 }, { id: 4344, titre: 'Action suivante', corps: 'Essai', actes: ['go', 'later'], extra: { d: addD(ymd(), 1), id: 'w3', ids: ['w3'] }, at: dt(addD(ymd(), 1)).setHours(9, 0, 0, 0) }] })`);
 adb('shell', 'input', 'keyevent', '3'); await sleep(3000);
 for (let i = 0; i < 3 && !/Boire un essai/.test(ecran()); i++) { adb('shell', 'input', 'swipe', '900', '1200', '150', '1200', '250'); await sleep(1500); }
 shot('21-widget'); check('widget affiché', /Boire un essai/.test(ecran()));
 console.log('coché', toucher(/est fait/i)); await sleep(2500); shot('22-widget-apres');
-check('widget passé à la suite', /Action suivante/.test(ecran())); check('application restée derrière', !devant());
-start(); await sleep(3500); check('action du widget reprise', await js(`!!Store.day(addD(ymd(), 1)).done.w2`));
+check('widget passé à la suite', /Action suivante/.test(ecran())); console.log('reporté', toucher(/30 min/i)); await sleep(2500); check('action de demain reportée de 9 h à 9 h 30 sur le widget', /Demain à 09:30/.test(ecran())); check('application restée derrière', !devant());
+start(); await sleep(3500); check('action du widget reprise', await js(`!!Store.day(addD(ymd(), 1)).done.w2`)); check('report du widget repris à la même heure', await js(`(Store.day(addD(ymd(), 1)).shift || {}).w3 === 570`), await js(`JSON.stringify(Store.day(addD(ymd(), 1)).shift)`));
 adb('shell', 'am', 'force-stop', PKG); start(); await attach(); await until('rappels programmés', () => js('Native.count > 20 && !Native.busy'), 20).catch(e => check(e.message, false));
 
 // Mise à jour de l'application : les rappels sont reprogrammés sans l'ouvrir.

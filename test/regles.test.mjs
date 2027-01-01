@@ -1010,6 +1010,26 @@ test('rappels : pas de message si l’action est cochée ensuite, ni pour un rep
   await vider(['later', ids[1], '2026-12-28T20:00']); assert.equal(dits.length, 0); assert.equal(a.json("Store.day('2026-12-28').shift")[ids[1]], 1230);
 });
 
+// Action w2 prévue à cette heure, puis « Dans 30 min » touché ; at : heure du rappel programmé par Android, absente des gestes notés par une version antérieure.
+const widget = (d, prevue) => { const a = pret('2026-12-28T12:00:00'); a.x(`Store.edit('${d}', D => { D.shift = { w2: toMin('${prevue}') }; }); Native.R = { vider: async () => ({ actions: actions.splice(0) }) }; App.modeChanged = () => {}`);
+  return async (...l) => { a.c.actions = l.map(([quand, at]) => ({ acte: 'later', extra: { d, ids: ['w2'] }, quand: +new Date(quand), ...(at && { at: +new Date(at) }) })); await a.x('Native.vider()'); return a.x(`hm(plan('${d}').find(s => s.id === 'w2').time)`); }; };
+
+test('widget : « Dans 30 min » part de l’heure prévue si elle est à venir, sinon de l’heure du geste', async () => {
+  const H = a => `2026-12-28T${a}`, D = a => `2026-12-29T${a}`, h = (x, y) => app().x(`hm(${x * 60 + y})`);
+  for (const avecAt of [true, false]) { const g = (quand, at) => [quand, avecAt && at];
+    assert.equal(await widget('2026-12-29', '09:00')(g(H('21:00'), D('09:30'))), h(9, 30));
+    assert.equal(await widget('2026-12-28', '10:15')(g(H('07:00'), H('10:45'))), h(10, 45));
+    assert.equal(await widget('2026-12-28', '10:15')(g(H('10:20'), H('10:50'))), h(10, 50));
+    assert.equal(await widget('2026-12-29', '23:40')(g(H('21:00'), D('23:55'))), h(23, 55)); // jamais sur le jour suivant
+    assert.equal(await widget('2026-12-28', '23:40')(g(H('23:57'), D('00:27'))), h(23, 55)); }
+});
+
+test('widget : l’heure enregistrée est celle du rappel Android, même si le bouton est touché deux fois', async () => {
+  const H = a => `2026-12-28T${a}`, h = (x, y) => app().x(`hm(${x * 60 + y})`);
+  assert.equal(await widget('2026-12-28', '10:15')([H('07:00:00'), H('10:45')], [H('07:00:01'), H('10:45')]), h(10, 45)); // avant que le widget se redessine
+  assert.equal(await widget('2026-12-28', '10:15')([H('07:00'), H('10:45')], [H('07:05'), H('11:15')]), h(11, 15)); // second report voulu
+});
+
 // Réponse de GitHub simulée ; `appels` compte les vérifications. Sans numéro de version, c'est la réponse elle-même qui est donnée.
 const verifier = async (reponse, installee = '0.16.0') => {
   const a = pret(), appels = []; a.c.AbortSignal = AbortSignal; a.x(`Native.on = true; Native.version = '${installee}'`);

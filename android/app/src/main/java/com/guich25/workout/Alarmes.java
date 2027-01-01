@@ -10,6 +10,9 @@ import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
+import java.time.Instant;
+import java.time.LocalTime;
+import java.time.ZoneId;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -88,33 +91,45 @@ final class Alarmes {
         prefs(c).edit().putString("jour", l.toString()).commit();
     }
 
+    /**
+     * Heure d'une action reportée : 30 minutes après l'heure prévue si elle est à venir, sinon après le geste.
+     * Elle reste dans sa journée, à 23 h 55 au plus tard, sauf si cette heure est déjà passée.
+     */
+    static long report(long now, long at, ZoneId zone) {
+        long base = Math.max(now, at), plus = base + DEMI_HEURE;
+        long fin = Instant.ofEpochMilli(base).atZone(zone).with(LocalTime.of(23, 55)).toInstant().toEpochMilli();
+        return fin > now ? Math.min(plus, fin) : plus;
+    }
+
     /** Met l'action en file pour la page web et range la notification. */
     static synchronized void noter(Context c, JSONObject r, String acte) throws JSONException {
-        long now = System.currentTimeMillis();
+        long now = System.currentTimeMillis(), at = report(now, r.optLong("at"), ZoneId.systemDefault());
         int id = r.getInt("id");
         JSONArray file = lire(c, "file");
-        file.put(new JSONObject().put("acte", acte).put("quand", now).put("extra", r.optJSONObject("extra")));
+        JSONObject geste = new JSONObject().put("acte", acte).put("quand", now).put("extra", r.optJSONObject("extra"));
+        if (acte.equals("later")) geste.put("at", at);
+        file.put(geste);
         JSONArray l = lire(c, "liste"), n = new JSONArray();
         for (int i = 0; i < l.length(); i++) if (l.getJSONObject(i).getInt("id") != id) n.put(l.getJSONObject(i));
         manager(c).cancel(intention(c, r));
         if (acte.equals("later")) {
-            JSONObject plus = new JSONObject(r.toString()).put("at", now + DEMI_HEURE);
+            JSONObject plus = new JSONObject(r.toString()).put("at", at);
             n.put(plus);
             poser(c, plus);
         }
-        prefs(c).edit().putString("file", file.toString()).putString("liste", n.toString()).putString("jour", suite(c, r, acte, now).toString()).commit();
+        prefs(c).edit().putString("file", file.toString()).putString("liste", n.toString()).putString("jour", suite(c, r, acte, at).toString()).commit();
         c.getSystemService(NotificationManager.class).cancel(id);
     }
 
-    /** Liste du widget après une action : faite, elle disparaît ; reportée, elle revient dans 30 minutes. */
-    private static JSONArray suite(Context c, JSONObject r, String acte, long now) throws JSONException {
+    /** Liste du widget après une action : faite, elle disparaît ; reportée, elle revient à l'heure du report. */
+    private static JSONArray suite(Context c, JSONObject r, String acte, long at) throws JSONException {
         JSONArray l = lire(c, "jour"), n = new JSONArray();
         JSONObject e = r.optJSONObject("extra");
         String ids = e == null ? "" : e.optJSONArray("ids") + "", d = e == null ? "" : e.optString("d");
         for (int i = 0; i < l.length(); i++) {
             JSONObject o = l.getJSONObject(i), x = o.getJSONObject("extra");
             if (!x.optString("d").equals(d) || !ids.contains("\"" + x.optString("id") + "\"")) n.put(o);
-            else if (acte.equals("later")) n.put(o.put("at", now + DEMI_HEURE));
+            else if (acte.equals("later")) n.put(o.put("at", at));
         }
         return n;
     }

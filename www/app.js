@@ -604,13 +604,14 @@ function notif(act,x){
   if(!x.d||Player.active)return;today=ymd();aller('jour');
   if(x.id==='pause'){render();ACT.pause();return}
   shut2();render();const s=plan(x.d).find(z=>z.id===x.id);if(!s)return;if(act==='go'&&effort(s)&&!s.done)lancer(x.d,s);else slotSheet(x.d,x.id)}
-// Action faite sans ouvrir l'application, depuis une notification : même effet que dans l'écran, à l'heure où elle a été faite.
-function geste(act,x,quand){if(!x.d||!/^\d{4}-\d\d-\d\d$/.test(x.d))return;const t=new Date(quand),m=t.getHours()*60+t.getMinutes();
+// Action faite sans ouvrir l'application, depuis une notification ou le widget : même effet que dans l'écran, à l'heure où elle a été faite.
+// at : heure du rappel reporté, calculée par Android (report() dans Alarmes.java). Absente des gestes notés par la 0.17.0 ou avant : même règle ici.
+function geste(act,x,quand,at){if(!x.d||!/^\d{4}-\d\d-\d\d$/.test(x.d))return;const t=new Date(quand);
   // Jour fini : rien à reporter. Renvoie vrai s'il restait une action à faire, pour prévenir.
   if(act==='later'&&ymd(t)>x.d)return(x.ids||[x.id]).some(id=>id==='pause'||plan(x.d).some(z=>z.id===id&&!z.done));
   if((x.ids||[]).includes('pause')){if(act==='done')Store.edit(x.d,D=>{(D.pause=D.pause||[]).push(quand)});return}
   for(const id of x.ids||[x.id])try{const s=plan(x.d).find(z=>z.id===id);if(!s||s.done)continue;
-    if(act==='later'){if(ymd(t)===x.d)Store.edit(x.d,D=>{(D.shift=D.shift||{})[id]=Math.min(1435,m+30)});continue}
+    if(act==='later'){const r=new Date(at||Math.max(quand,dt(x.d).setHours(0,s.time,0,0))+18e5),m=ymd(r)>x.d?1435:Math.min(1435,r.getHours()*60+r.getMinutes());Store.edit(x.d,D=>{(D.shift=D.shift||{})[id]=m});continue}
     if(act==='done'&&id!=='kg')cocher(x.d,s,quand)}catch(e){console.error('Action',id,e)}}
 const modeChanged=()=>{if(!sheet.open&&!Player.active&&!typing())render()};
 
