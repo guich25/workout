@@ -41,7 +41,7 @@ const Native={on:!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNa
     await this.vider();
     await Sortie.reprise().catch(()=>{});
     await this.R.addListener('ouvrir',e=>App.notif(e.acte,e.extra||{}));
-    Sauve.etat=await this.Fichier.etat();
+    Sauve.etat=await this.Fichier.etat();if(Sauve.etat.choisi&&Sauve.pause.etat.on)Store.alerte='La copie automatique est en pause. Restaure ta sauvegarde, ou choisis un nouveau fichier, dans Réglages, « Mes données ».';
     await this.refresh()},
   // Reprend les actions cochées ou reportées depuis une notification pendant que l'application était fermée.
   async vider(){try{const{actions}=await this.R.vider();for(const a of actions)try{App.geste(a.acte,a.extra||{},a.quand)}catch(e){console.error('File',a,e)}if(actions.length)App.modeChanged()}catch(e){console.error('File',e)}},

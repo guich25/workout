@@ -115,6 +115,69 @@ test('stockage : copie illisible mise de côté, mémoire pleine signalée', () 
   a.c.plein = false; a.x('Store.set(() => {})'); assert.equal(a.x('Store.plein'), false);
 });
 
+// Application Android simulée : `appels` retient ce qui part dans le fichier de sauvegarde et dans Santé Connect.
+const telephone = async memoire => {
+  const a = app(undefined, { memoire }), appels = { fichier: [], sante: [] }, rien = a.x("document.createElement('a')"), pause = () => new Promise(r => setImmediate(r));
+  const garder = (nom, o) => { appels.fichier.push(JSON.parse(o.texte)); return { choisi: true, nom, quand: 1 }; };
+  const modules = {
+    Fichier: { etat: async () => ({ choisi: true, nom: 'ancien.json', quand: 1 }), ecrire: async o => garder('ancien.json', o), choisir: async o => garder('nouveau.json', o), oublier: async () => {} },
+    Sante: { etat: async () => ({ possible: true, accords: ['WRITE_WEIGHT', 'WRITE_HYDRATION', 'WRITE_EXERCISE'] }), lire: async () => ({}), ecrire: async o => { appels.sante.push(JSON.parse(JSON.stringify(o))); } },
+  };
+  a.c.capacitorExports = { registerPlugin: n => modules[n] || rien }; a.c.document.head.append = s => s.onload();
+  a.x('Native.on = true'); await a.x('Native.init()'); await pause();
+  const touche = async (action, k) => { a.ecoute.click[0]({ target: { closest: () => ({ dataset: { a: action, k } }) } }); await pause(); };
+  return { ...a, appels, touche,
+    restaurer: async t => { for (const f of a.ecoute.change) f({ target: { id: 'fsv', dataset: {}, files: [{ text: async () => t }] } }); await pause(); await touche('restok'); },
+    annuler: () => a.x("document.querySelector('#toast').querySelector('button')").onclick(),
+    // Ce que les minuteries lancent après chaque saisie.
+    echange: async () => { appels.fichier.length = appels.sante.length = 0; await a.x('Sauve.auto()'); await a.x('Sante.ecrire()'); },
+    retraits: () => appels.sante.flatMap(o => o.retraits.map(r => r.id)) };
+};
+// Un téléphone qui a déjà écrit une pesée, de l'eau et une séance dans Santé Connect ; `bon` est sa sauvegarde.
+const relie = async () => {
+  const a = pret(); a.x("saveWork(ymd(), 'b1', 'pushup', [10, 9], 'good', 60); Store.edit(ymd(), D => { D.eau = [{ v: 250, at: Date.now() - 1e6 }]; D.done.kg = { at: Date.now() - 1e6 }; }); Sante.garder({ on: true, possible: true, depuis: '2026-12-01', accords: ['WRITE_WEIGHT', 'WRITE_HYDRATION', 'WRITE_EXERCISE'] })");
+  const t = await telephone(a.disque); await t.echange(); assert.ok(t.appels.sante[0].ajouts.length >= 3); assert.equal(t.appels.fichier.length, 1);
+  return { t, bon: t.x('Sauve.texte()'), casse: { ...t.disque, 'workout.v1': '{"state":{"po' } };
+};
+const COCHE = "Store.edit(ymd(), D => { D.done.crea = { at: Date.now() }; })";
+
+test('données illisibles : ni le fichier de sauvegarde ni Santé Connect ne perdent rien, même après un redémarrage', async () => {
+  const { casse } = await relie(), a = await telephone(casse);
+  await a.echange(); a.x(COCHE); await a.echange();
+  assert.deepEqual(a.appels.fichier, []); assert.deepEqual(a.retraits(), []);
+  const b = await telephone(a.disque); b.x(COCHE); await b.echange();
+  assert.deepEqual(b.appels.fichier, []); assert.deepEqual(b.retraits(), []);
+  assert.match(b.x('Store.alerte'), /pause/); b.c.location.hash = '#moi'; b.x('App.boot()');
+  const vue = () => b.x("document.querySelector('#view').innerHTML"); assert.match(vue(), /Copie automatique en pause/);
+  await b.touche('page', 'donnees'); assert.match(vue(), /ancien\.json.* est restée intacte/);
+});
+
+test('données illisibles : restaurer relance la sauvegarde, annuler la remet en pause', async () => {
+  const { casse, bon } = await relie(), a = await telephone(casse); a.x(COCHE);
+  await a.restaurer(bon); await a.echange();
+  assert.ok(a.appels.fichier[0].days['2026-12-28'].done.b1); assert.deepEqual(a.retraits(), []);
+  a.annuler(); await a.echange(); assert.deepEqual(a.appels.fichier, []); assert.deepEqual(a.retraits(), []);
+});
+
+test('données illisibles : un nouveau fichier ou « Tout effacer » lève la pause, la copie mise de côté reste', async () => {
+  const { casse } = await relie();
+  for (const k of ['sauve', 'reset2']) {
+    const a = await telephone(casse); a.x(COCHE); await a.touche(k); assert.equal(a.x('Sauve.pause.etat.on'), false);
+    if (k === 'sauve') { await a.echange(); assert.equal(a.appels.fichier.length, 1); assert.deepEqual(a.retraits(), []); }
+    assert.equal(a.disque['workout.v1.illisible'], '{"state":{"po');
+  }
+});
+
+test('ancienne copie illisible déjà réglée : la sauvegarde automatique continue', async () => {
+  const { t } = await relie(), a = await telephone({ ...t.disque, 'workout.v1.illisible': '{"state":{"po' });
+  a.x(COCHE); await a.echange(); assert.equal(a.appels.fichier.length, 1);
+});
+
+test('Santé Connect : une pesée supprimée ici est retirée là-bas', async () => {
+  const { t } = await relie(); t.x('Store.set(s => { s.poids = []; })'); await t.echange();
+  assert.deepEqual(t.retraits(), ['kg-2026-12-28']);
+});
+
 test('calories : jamais sous la dépense au repos, aucun régime conseillé sans déficit', () => {
   const a = pret(); a.x("Store.set(s => { s.p = { sexe: 'f', age: 70, taille: 150, poids: 45, cible: 44 }; s.poids = [{ d: ymd(), v: 45 }]; s.t.act = 1.2; s.t.deficit = 500; })");
   assert.ok(a.x('kcalT()') >= a.x('bmr()') - 5);

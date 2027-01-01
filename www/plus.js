@@ -51,7 +51,9 @@ function pauses(d){
   return out}
 
 /* ---------- Sauvegarde ---------- */
-const Sauve={etat:null,timer:0,
+const Sauve={etat:null,timer:0,pause:reglage('workout-pause',{on:false}),
+  // Données perdues ici : le fichier garde la bonne copie, et Santé Connect ne doit pas prendre ce vide pour des suppressions.
+  suspendre(){this.pause.garder({on:true});Sante.garder({ecrits:{}})},
   texte:()=>JSON.stringify({v:1,quand:new Date().toISOString(),state:Store.state,days:Store.days}),
   nom:()=>`workout-${ymd()}.json`,
   // Une appli vide n'écrase jamais une bonne sauvegarde.
@@ -65,7 +67,7 @@ const Sauve={etat:null,timer:0,
   telecharger(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([this.texte()],{type:'application/json'}));a.download=this.nom();document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)},
   // Android : le fichier choisi une fois est tenu à jour tout seul.
   bientot(){if(!this.etat||!this.etat.choisi)return;clearTimeout(this.timer);this.timer=setTimeout(()=>this.auto(),8000)},
-  async auto(){clearTimeout(this.timer);if(!Native.Fichier||!this.etat||!this.etat.choisi||!this.utile())return;try{this.etat=await Native.Fichier.ecrire({texte:this.texte()})}catch(e){this.etat={...this.etat,echec:true}}},
+  async auto(){clearTimeout(this.timer);if(!Native.Fichier||!this.etat||!this.etat.choisi||this.pause.etat.on||!this.utile())return;try{this.etat=await Native.Fichier.ecrire({texte:this.texte()})}catch(e){this.etat={...this.etat,echec:true}}},
 };
 
 /* ---------- Coach vocal ---------- */
