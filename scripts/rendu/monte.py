@@ -17,8 +17,8 @@ for n, l in L.items():
     o = {'w': w, 'h': h, 't': [round(t, 4) for t in l['t']], 'c': l['corde'], 'f': '' if l['corde'] else flux(im), 'k': [q['k'] for q in l['mus']], 'i': avif(im, 60), 'm': avif([Image.fromarray(np.concatenate(list(q))) for q in m], 45)}
     if len(im) == 1: raise SystemExit(f'{n} : une seule image')
     s = f'Rendu.recu({json.dumps(n)},{json.dumps(o, separators=(",", ":"))});\n'; (OUT / f'{n.replace("~", "_m").replace("!", "_e").replace("@", "-")}.js').write_text(s); tot += len(s)
-    for t in VIG.get(n, []):
-        i = int(np.abs(np.array(l['t']) - (np.arcsin(t) / np.pi if l['corde'] else t)).argmin()); a = np.asarray(im[i]).astype('f4'); corps = (a[:, :, 3] > 200) & (a[:, :, :3].max(2) > 14); y, x = np.nonzero(corps); r = (max(x.min() - 8, 0), max(y.min() - 8, 0), min(x.max() + 9, w), min(y.max() + 9, h))
+    for t, u in VIG.get(n, {}).items():
+        i = int(np.abs(np.array(l['t']) - u).argmin()); a = np.asarray(im[i]).astype('f4'); corps = (a[:, :, 3] > 200) & (a[:, :, :3].max(2) > 14); y, x = np.nonzero(corps); r = (max(x.min() - 8, 0), max(y.min() - 8, 0), min(x.max() + 9, w), min(y.max() + 9, h))
         g = np.zeros((h // 4, w // 4), 'f4'); forts = VIG['_m'].get(n, {})
         for q, v in zip(l['mus'], m[i]): g = np.maximum(g, v / 255. * forts.get(q['k'], 0))
         g = np.asarray(Image.fromarray(g).resize((w, h), Image.BICUBIC))[:, :, None] * .62; lum = a[:, :, :3].max(2, keepdims=True); a[:, :, :3] = a[:, :, :3] * (1 - g) + np.minimum(lum * 1.25 + 18, 255) * np.array([1, .27, .08]) * g

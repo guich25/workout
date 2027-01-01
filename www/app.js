@@ -193,7 +193,7 @@ const seaJour=k=>`<form id="fsea" data-k="${k}"><h3>Ajouter à une journée</h3>
 // Contenu d'une séance au temps, dans la bibliothèque et au planning. Rien n'est remplacé : on prévient.
 function seaCorps(p,d){const sec=n=>n?enMin(n):'aucun';return`<h2>${esc(p.n)}</h2><p>${AuTemps.resume(p)}.</p><dl class="spec"><div><dt>Travail</dt><dd>${sec(p.on)}</dd></div><div><dt>Repos</dt><dd>${sec(p.off)}</dd></div><div><dt>Après un bloc</dt><dd>${sec(p.pause)}</dd></div></dl>${AuTemps.alerte(p,d)?`<div class="err"><p><b>À vérifier.</b> ${AuTemps.alerte(p,d)}</p></div>`:''}
   ${p.b.map((b,i)=>`${p.b.length>1||b.n?`<h3>${esc(AuTemps.bloc(b,i))}</h3>`:''}<ol class="ecl">${b.l.map(q=>`<li>${FIG.tag(rx(q.x).pose,EXO[q.x].st??.75)}<span><b>${EXO[q.x].n}</b>${q.cote?`<small>Côté ${q.cote==='g'?'gauche':'droit'}</small>`:''}</span></li>`).join('')}</ol>`).join('')}`}
-const psNeuf=x=>({x,s:3,n:EXO[x].kind==='hold'?20:x==='rope'?50:10});
+const psNeuf=x=>({x,s:3,n:EXO[x].kind==='hold'?20:EXO[x].need==='rope'?50:10});
 const psGarder=(p,k)=>{Store.set(s=>{const l=s.perso=s.perso||[],i=l.findIndex(q=>q.id===p.id);if(i>=0)l[i]=p;else l.push(p)});render();seaSheet(k+p.id);toast('Séance enregistrée.')};
 // Après un déplacement, le même bouton garde la main, même passé dans un autre bloc.
 const psFoc=(q,v)=>{const b=PS.at.b.findIndex(b=>b.l.includes(q));$(`#sheet [data-a=psv][data-b="${b}"][data-i="${PS.at.b[b].l.indexOf(q)}"][data-v="${v}"]`)?.focus({preventScroll:true})};
@@ -284,9 +284,9 @@ function pForce(){const F=Preuve.force(S().start,today),ws=weekSets(today),K=Obj
 function pRecup(){return recupCard()+Ecrans.actCard()+Sante.carte()}
 // Défis et records
 function pDefis(){
-  const W=allWork(),tot=x=>W.filter(v=>v.x===x).reduce((p,c)=>p+c.sets.reduce((q,r)=>q+r,0)*(c.side||1),0),n=x=>W.filter(v=>v.x===x).length;
+  const W=allWork(),tot=x=>W.filter(v=>v.x===x).reduce((p,c)=>p+c.sets.reduce((q,r)=>q+r,0)*(c.side||1),0),n=x=>W.filter(v=>v.x===x).length,corde=Object.keys(EXO).filter(x=>EXO[x].need==='rope').reduce((a,x)=>a+tot(x),0);
   const rec=Object.keys(EXO).filter(x=>EXO[x].kind==='reps'||EXO[x].kind==='hold').filter(n).flatMap(x=>Charge.groupes(W.filter(v=>v.x===x&&v.sets.length)).map(([kg,l])=>{const h=Math.max(...l.map(v=>v.lvl||0)),q=l.filter(v=>(v.lvl||0)===h);return[x,Math.max(0,...q.flatMap(v=>v.sets)),q.reduce((p,c)=>p+c.sets.reduce((a,b)=>a+b,0)*(c.side||1),0),h,kg]})).filter(r=>r[1]).sort((a,b)=>n(b[0])-n(a[0]));
-  const steps=[['Premier bloc',W.length,1],['Blocs terminés',W.length,W.length<25?25:W.length<100?100:300],['Jours actifs de suite',streak(),streak()<7?7:streak()<30?30:100],['Pompes cumulées',tot('pushup'),tot('pushup')<500?500:tot('pushup')<2000?2000:10000],['Tractions cumulées',tot('pullup'),tot('pullup')<100?100:1000],['Minutes de corde',Math.round(tot('rope')/60),tot('rope')<6000?100:1000]];
+  const steps=[['Premier bloc',W.length,1],['Blocs terminés',W.length,W.length<25?25:W.length<100?100:300],['Jours actifs de suite',streak(),streak()<7?7:streak()<30?30:100],['Pompes cumulées',tot('pushup'),tot('pushup')<500?500:tot('pushup')<2000?2000:10000],['Tractions cumulées',tot('pullup'),tot('pullup')<100?100:1000],['Minutes de corde',Math.round(corde/60),corde<6000?100:1000]];
   return`${defiNote()}${defiCard()}<section class="card lst"><div class="lt"><h2>Records</h2>${rec.length?'<span>meilleure série</span>':''}</div>${rec.length?repli(rec.map(([x,b,t,h,kg])=>`<li><button data-a="evo" data-x="${x}"><span>${variante(EXO[x],h).n}${Charge.texte(x,kg)}<small>${t.toLocaleString('fr-FR')}${EXO[x].kind==='hold'?' s':''} au total</small></span><b>${b}${EXO[x].kind==='hold'?' s':''}</b>${ico('go')}</button></li>`),5,'records','log rcd'):'<p class="hint">Ta meilleure série de chaque exercice s’affichera ici après ton premier bloc.</p>'}</section>
   <section class="card lst"><div class="lt"><h2>Paliers</h2></div>${steps.map(([n,v,m])=>`<div class="step ${v>=m?'ok':''}"><span>${n}</span><b>${v>=m?'Atteint':`${v.toLocaleString('fr-FR')} / ${m.toLocaleString('fr-FR')}`}</b><div class="bar"><i style="width:${Math.min(100,v/m*100)}%"></i></div></div>`).join('')}</section>`}
 function advice(t,cur){if(t==null)return'Pèse-toi au moins 5 fois sur 2 semaines. Avant cela, les variations d’eau cachent la tendance et tout conseil serait du hasard.';
@@ -401,7 +401,7 @@ const muscles=p=>{const m=typeof P3!=='undefined'&&P3[p];if(!m)return'';const l=
 // dépense par minute, rythme par rythme, avec l'origine du chiffre
 function kcalBox(r){const m=MET[r.x],li=(a,b)=>`<li><span>${a}</span><b>${b}</b></li>`;if(r.e.perso)return'';if(!m)return`<h3>Dépense estimée</h3><p class="hint">Je n’ai trouvé aucune valeur publiée pour cet exercice. Aucun chiffre n’est donc affiché.</p>`;
   if(!refKg())return'<h3>Dépense estimée</h3><p class="hint">Renseigne ton poids dans Réglages pour voir les kcal par minute.</p>';
-  let l,n;if(m.cad){l=m.cad.map(c=>li(c[2],kcalText(kcalMin(c[1]))));n=`Valeurs publiées pour la corde. Ta cadence du jour : ${r.bpm}${r.vite?`, puis ${Math.round(r.e.bpm*r.cadence(1))} un tour sur deux`:''}.`}
+  let l,n;if(m.cad){l=m.cad.map(c=>li(c[2],kcalText(kcalMin(c[1]))));n=`${m.c?`Ce pas n’est pas cité dans le répertoire utilisé : ce sont les valeurs d’une catégorie proche (${m.c}).`:'Valeurs publiées pour la corde.'} Ta cadence du jour : ${r.bpm}${r.vite?`, puis ${Math.round(r.e.bpm*r.cadence(1))} un tour sur deux`:''}.`}
   else{const v=kcalText(kcalMin(m.v)),non=['controle','dynamique','pause'].map(k=>RYTHMES[k].n);
     l=r.ry?[li(RYTHMES.regulier.n,v),li(RYTHMES.lent.n,kcalText(kcalMin(m.v,LENT.min))),li(non[0]+', '+non.slice(1).join(', ').toLowerCase(),'non mesuré')]:[li('Pendant l’effort',v)];
     n=`${m.c?`Ce geste n’est pas cité dans le répertoire utilisé : c’est la valeur d’une catégorie proche (${m.c}).`:'Valeur publiée pour ce geste.'} ${m.n||''}${r.ry?` La descente lente dépense environ ${Math.round(100-LENT.min*100)} % de moins par minute, mais un tiers de plus par série à répétitions égales. C’est mesuré au développé couché seulement.${['controle','dynamique','pause'].includes(r.cle)?` Ton rythme du jour, « ${r.ry.n.toLowerCase()} », n’a pas été mesuré : la séance affiche la valeur du rythme régulier.`:''}`:r.on&&r.cad?' Aucune valeur trouvée selon la cadence.':''}`}
@@ -490,7 +490,7 @@ const ACT={
   psbu:b=>{const j=+b.dataset.b,B=PS.at.b;B.splice(j-1,0,B.splice(j,1)[0]);persoSheet()},
   psbx:b=>{const j=+b.dataset.b,B=PS.at.b,q=B[j],P=PS;B.splice(j,1);persoSheet();if(q.l.length)toast(`${AuTemps.bloc(q,j)} retiré.`,()=>{B.splice(j,0,q);if(sheet.open&&PS===P)persoSheet()})},
   psx:b=>{PS.l.splice(+b.dataset.i,1);persoSheet()},psu:b=>{const i=+b.dataset.i;if(i)PS.l.splice(i-1,0,PS.l.splice(i,1)[0]);persoSheet()},
-  psq:b=>{const q=PS.l[+b.dataset.i],k=PS.c?'n':'s',p=PS.c&&(EXO[q.x].kind==='hold'?5:q.x==='rope'?10:1)||1;q[k]=Math.max(p,Math.min(PS.c?300:8,q[k]+p*b.dataset.v));persoSheet()},
+  psq:b=>{const q=PS.l[+b.dataset.i],k=PS.c?'n':'s',p=PS.c&&(EXO[q.x].kind==='hold'?5:EXO[q.x].need==='rope'?10:1)||1;q[k]=Math.max(p,Math.min(PS.c?300:8,q[k]+p*b.dataset.v));persoSheet()},
   psok:()=>{const n=PS.n.trim();if(!n){toast('Donne un nom à ta séance.');return}
     if(PS.m==='t'){const{on,off,pause,t,b}=PS.at,p={id:PS.id,n,on,off,pause,t,b:b.filter(q=>q.l.length).map(q=>({n:q.n.trim(),l:q.l})),l:[]};if(!p.b.length){toast('Ajoute au moins un exercice.');return}if(!AuTemps.valide(p)){toast('Un réglage de cette séance est hors limites.');return}psGarder(p,'t');return}
    if(!PS.l.length){toast('Ajoute au moins un exercice.');return}const{m,at,...p}={...PS,n};psGarder(p,p.c?'p':'s')},

@@ -103,8 +103,9 @@ const FIG={
 };
 POSE.closep=POSE.pushup;POSE.pullupS=POSE.pullup;
 // Sans 3D, un geste proche sert d'illustration.
-for(const[k,v]of Object.entries({squat:'jsquat',penche:'rdl',ouvre:'reach',isch:'inch',quad:'calf',fente:'lunge',genoux:'bridge',triceps:'reach',declin:'pushup',archer:'pushup',pistolc:'bulg',pistol:'bulg',pikeup:'pike',atr:'pike',lsitg:'knee',lsit:'knee'}))POSE[k]=POSE[k]||POSE[v];
-POSE.lungec={...POSE.lunge,kb:null};
+for(const[k,v]of Object.entries({squat:'jsquat',penche:'rdl',ouvre:'reach',isch:'inch',quad:'calf',fente:'lunge',genoux:'bridge',triceps:'reach',declin:'pushup',archer:'pushup',pistolc:'bulg',pistol:'bulg',pikeup:'pike',atr:'pike',lsitg:'knee',lsit:'knee',slunge:'lunge',skier:'high',popsquat:'goblet',sprint:'high',slrdl:'rdl',brow:'row',gcurl:'goblet',triext:'press',crushp:'pushup'}))POSE[k]=POSE[k]||POSE[v];
+POSE.lungec=POSE.slunge={...POSE.lunge,kb:null};POSE.popsquat={...POSE.goblet,kb:null};
+for(const k in P3)if(P3[k].rope>1)POSE[k]={...POSE.rope,K:P3[k].K.map((_,i)=>i%2?POSE.rope.B:POSE.rope.A)};
 // Les images fixes sont redessinées quand les matières du corps sont prêtes.
 if(Corps)Corps.change=()=>{FIG.still={};for(const c of document.querySelectorAll('canvas.c3[data-ok]'))delete c.dataset.ok};
 // Un doigt qui glisse sur la démonstration la fait tourner.

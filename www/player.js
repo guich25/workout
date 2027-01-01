@@ -12,7 +12,7 @@ const Player=(()=>{
   function sample(r,s,o={}){
     const e=r.e,p=o.pose||r.pose,v=r.cadence?r.cadence(o.set||0):1,onde=(w,x)=>.5+.5*Math.sin(x*w);
     if(o.fixe)return{t:0,tl:0,rep:0,ph:'',s,br:onde(1.7,s),fx:1};
-    if(p==='rope'){const w=e.bpm*v/60,at=x=>Math.sin((x*w%1)*Math.PI),f=s*w%1;return{t:at(s),tl:at(Math.max(0,s-.05)),spin:f+.5,rep:Math.floor(s*w),ph:'',s,br:onde(2.6,s),fx:f<.2||f>.8?1:.5}}
+    const C=typeof P3!=='undefined'&&P3[p];if(C&&C.rope){const w=e.bpm*v/60,x=s*w%C.rope,f=x%1,at=s=>Saut.t(C,s*w%C.rope);return{t:at(s),tl:at(Math.max(0,s-.05)),spin:x+.5,rep:Math.floor(s*w),ph:'',s,br:onde(2.6,s),fx:f<.2||f>.8?1:.5}}
     if(!o.flow&&(r.ph||e.ph)&&!(e.kind==='hold')){
       const ph=o.boucle&&e.kind!=='interval'?[...r.ph,['',.6,r.ph[0][2],r.ph[0][2]]]:r.ph||e.ph,k=e.kind==='interval'?v:1,one=ph.reduce((a,b)=>a+b[1],0),q=phaseAt(ph,one,s*k),l=phaseAt(ph,one,Math.max(0,s*k-RETARD*k)),forte=b=>b[0]&&b[2]!==b[3]&&!DOUX.test(b[0]);
       let br=forte(ph.find(b=>b[2]!==b[3]))?1:0;for(let i=0;i<=q.i;i++){const b=ph[i];if(!b[0]||b[2]===b[3])continue;const but=forte(b)?0:1;br=i<q.i?but:br+(but-br)*(q.f*q.f*(3-2*q.f))}

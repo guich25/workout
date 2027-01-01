@@ -47,7 +47,7 @@ const Rendu=(()=>{
     const patience=()=>{if(el._rendu!==n)attente(el,n,o);return true};if(!s){charge(nom);return patience()}if(s.ko)return false;touche(nom);
     // pendant le décodage, l'image la plus proche déjà prête
     if(!s.i||!s.i[0])return patience();el._rendu=n;const w=el.width,h=el.height,N=s.t.length;let f;
-    if(s.c)f=(((o.spin!=null&&(o.spin||!t)?o.spin-.5:Math.asin(Math.min(1,t))/Math.PI)%1+1)%1)*N;
+    if(s.c)f=(((o.spin!=null&&(o.spin||!t)?o.spin-.5:Saut.x(p,t))/p.rope%1+1)%1)*N;
     else{const u=t*(p.pas||1);let a=0,b=N-1;while(b-a>1){const m=a+b>>1;if(s.t[m]<=u)a=m;else b=m}f=a+Math.max(0,Math.min(1,(u-s.t[a])/(s.t[b]-s.t[a]||1)))}
     if(s.c)f=Math.round(f);   // la corde va trop vite pour être suivie d'une image à l'autre
     let a=Math.floor(f)%N,r=f-Math.floor(f),b=s.c?(a+1)%N:Math.min(N-1,a+1);if(!s.i[a]||!s.i[b]){a=b=s.i.length-1;r=0;if(!s.i[a])return true}

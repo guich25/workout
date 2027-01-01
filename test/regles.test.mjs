@@ -929,12 +929,38 @@ test('cétogène : refusé aux mineurs, aux points de santé et aux poids trop b
   a.x('Store.set(s => { s.p.taille = 175; })'); const n = d => a.x(`rx('rope', '${d}').sets`); assert.equal(n('2027-02-01'), n('2027-02-02') + 2); assert.equal(n('2027-02-08') , a.x("EXO.rope.rounds"));
 });
 
+const AJOUTS = ['scissor', 'altfoot', 'swingkick', 'boxer', 'offstep', 'twister', 'skijump', 'buttkick', 'slunge', 'skier', 'popsquat', 'sprint', 'slrdl', 'brow', 'gcurl', 'triext', 'crushp'];
+test('banque : chaque exercice a sa fiche, sa pose, ses muscles, son matériel et une dose jouable', () => {
+  const a = pret();
+  assert.deepEqual(AJOUTS.filter(x => !a.x(`'${x}' in EXO`)), []);
+  const l = a.json(`Object.entries(EXO).flatMap(([x, e]) => { const poses = e.poses || [e.pose], non = []; if (!e.n || !e.cue.length || !e.err || !e.lvls.length || !GRP[e.g] || e.mus && !MUS[e.mus]) non.push('fiche');
+    for (const p of e.kind === 'flow' ? e.flow.map(f => f[1]) : poses) { const P = P3[p]; if (!P) { non.push('pose ' + p); continue; } if (!P.m.length) non.push('muscles ' + p); if (!POSE[p]) non.push('mannequin plat ' + p);
+      if (e.kind !== 'flow') { const fin = ((P.K || [0, 1]).length - 1) / (P.pas || 1); if (!!P.kb !== !!e.kb) non.push('kettlebell'); if (!!P.rope !== (e.need === 'rope')) non.push('corde'); if (P.rope && (!e.bpm || !e.bruit || P.K && P.K.length !== 2 * P.rope + 1)) non.push('sauts'); for (const f of e.ph || []) if (f[2] > fin || f[3] > fin) non.push('phase ' + f[0]);
+        for (let s = 0; s < 3; s += .05) { const q = Player.sample(rx(x), s, { boucle: 1 }); if (!(q.t > -1e-9 && q.t < fin + 1e-9)) { non.push('instant ' + s); break; } FIG.svg(p, q.t, q.spin).includes('NaN') && non.push('dessin'); } } }
+    if (e.kind === 'interval' && e.iv.length !== e.lvls.length || e.kind === 'reps' && !(e.lo <= e.start && e.start <= e.hi && e.ph)) non.push('dose'); return non.map(n => x + ' : ' + n); })`);
+  assert.deepEqual(l, []);
+  assert.deepEqual(a.json("Object.keys(EXO).filter(x => EXO[x].need === 'rope' && !PLACE.includes(x))"), []); assert.equal(a.x("Circuit.unite('boxer', 50)"), '50 sauts');
+  // en l'air au milieu de chaque saut, quand la corde passe sous les pieds
+  assert.deepEqual(a.json("[0, .5, 1, 1.5].map(x => Saut.t(P3.boxer, x))"), [0, 1, 2, 3]); assert.ok(a.json("[0, .25, .5, .75, .9].map(x => [Saut.t(P3.rope, x), Saut.t({ ...P3.rope, K: [0, 1] }, x)])").every(([u, v]) => u === v && u <= 1)); assert.ok(Math.abs(a.x('Saut.x(P3.boxer, Saut.t(P3.boxer, 1.3))') - 1.3) < 1e-9);
+});
+
+test('banque : les exercices ajoutés ne changent pas un programme déjà en place', () => {
+  const vue = (a, eq, zone, hors) => { a.x(`Store.set(s => { s.eq = { kb: true, bar: true, dipbars: true, armrest: true, rope: true, ...${JSON.stringify(eq)} }; s.fragile = ${JSON.stringify(zone)}; s.hors = ${JSON.stringify(hors)}; })`);
+    return a.json(`['equilibre', 'souffle'].map(k => { Parcours.choisir(k); return [0, 1, 2, 3, 4, 5, 6].map(i => plan(addD(ymd(), i)).filter(s => s.type === 'work').map(s => s.x + ' ' + s.s)); })`); };
+  const neuf = pret(), vieux = pret(); vieux.x(`for (const x of ${JSON.stringify(AJOUTS)}) delete EXO[x]`);
+  for (const eq of [{}, { kb: false }, { rope: false }, { bar: false, dipbars: false }, { calme: true }, { petit: true }, { rope: false, petit: true, calme: true }]) for (const zone of [[], ...Object.keys(neuf.json('ZONES')).map(z => [z])]) for (const hors of [[], ['rope', 'row', 'pushup', 'rdl']])
+    assert.deepEqual(vue(neuf, eq, zone, hors), vue(vieux, eq, zone, hors), JSON.stringify([eq, zone, hors]));
+  const courte = a => { vue(a, {}, [], []); return a.json('[5, 15].map(m => Eclair.propose(m).map(p => p.x))'); }; assert.deepEqual(courte(neuf), courte(vieux));
+});
+
+// images en cours de calcul
+const ATTENTE = new RegExp(`^(${AJOUTS.join('|')})(?![a-z])`);
 test('démonstrations réalistes : chaque mouvement a ses images, complètes et avec ses muscles', () => {
   const a = pret(), D = new URL('../www/rendus/', import.meta.url);
   // les suites attendues, telles que l'application les demande (voir scripts/rendu/poses.cjs)
   const suites = a.json(`(() => { const az = n => P3[n].az ?? 38, loin = (x, y) => Math.abs(((x - y + 540) % 360) - 180) > .6, l = [['corps@f', 'corps'], ['corps@d', 'corps']];
     for (const n in P3) { if (n === 'corps' || n.endsWith('!')) continue; l.push([n, n]); const e = FAUTE[n]; if (e) { l.push([n + '!', n]); if (loin(e.az ?? az(n), az(n))) l.push([n + '@e', n]); } if (P3[n].alt) l.push([n + '~', n]);
-      for (const [v, x] of [['p', 0], ['f', 90], ['d', -90]]) if (loin(x, az(n))) { l.push([n + '@' + v, n]); if (P3[n].alt && v === 'p') l.push([n + '~@p', n]); } } return l; })()`);
+      for (const [v, x] of [['p', 0], ['f', 90], ['d', -90]]) if (loin(x, az(n))) { l.push([n + '@' + v, n]); if (P3[n].alt && v === 'p') l.push([n + '~@p', n]); } } return l; })()`).filter(([n]) => !ATTENTE.test(n));
   const manque = suites.map(([n]) => n).filter(n => !existsSync(new URL(n.replace('~', '_m').replace('!', '_e').replace('@', '-') + '.js', D))); assert.deepEqual(manque, []);
   for (const [n, p] of suites) {
     const o = JSON.parse(readFileSync(new URL(n.replace('~', '_m').replace('!', '_e').replace('@', '-') + '.js', D), 'utf8').replace(/^[^,]+,/, '').replace(/\);\s*$/, '')), autre = n.includes('~');

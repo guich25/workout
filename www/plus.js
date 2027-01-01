@@ -3,14 +3,14 @@ const SOMMEIL=['Mauvais','Moyen','Bon'];
 const ZONES={epaule:'Épaule',poignet:'Poignet ou coude',dos:'Bas du dos',genou:'Genou',cheville:'Cheville'};
 // Exercices écartés quand une zone est gênée. Choix prudent, pas un avis médical.
 const GENE=Object.fromEntries(Object.entries({
-  epaule:'rope swing pushup dips press pullup row closep pike thruster floorp halo hang side superman tap bear inch burpee climb jack',
-  poignet:'rope swing pushup dips press pullup row closep pike thruster floorp halo hang side tap bear inch burpee climb march rdl twist',
-  dos:'swing goblet rdl row press thruster halo superman twist legraise knee bicycle inch burpee march jsquat',
-  genou:'rope swing goblet lunge bulg jsquat thruster wallsit burpee jack high climb inch squat fentes',
-  cheville:'rope jack burpee jsquat high calf lunge bulg climb march inch squat fentes'}).map(([k,v])=>[k,v.split(' ')]));
+  epaule:'rope swing pushup dips press pullup row closep pike thruster floorp halo hang side superman tap bear inch burpee climb jack scissor altfoot swingkick boxer offstep twister skijump buttkick skier brow gcurl triext crushp',
+  poignet:'rope swing pushup dips press pullup row closep pike thruster floorp halo hang side tap bear inch burpee climb march rdl twist scissor altfoot swingkick boxer offstep twister skijump buttkick slrdl brow gcurl triext crushp',
+  dos:'swing goblet rdl row press thruster halo superman twist legraise knee bicycle inch burpee march jsquat twister slunge popsquat slrdl brow gcurl triext crushp',
+  genou:'rope swing goblet lunge bulg jsquat thruster wallsit burpee jack high climb inch squat fentes scissor altfoot swingkick boxer offstep twister skijump buttkick slunge skier popsquat sprint slrdl',
+  cheville:'rope jack burpee jsquat high calf lunge bulg climb march inch squat fentes scissor altfoot swingkick boxer offstep twister skijump buttkick slunge skier popsquat sprint slrdl'}).map(([k,v])=>[k,v.split(' ')]));
 const gene=(d,x)=>[...(Store.day(d).mal||[]),...(reg(d).fragile||[])].find(z=>GENE[z]&&GENE[z].includes(orig(x)));
 // Remplace un exercice gênant par un autre du même groupe musculaire, sinon par un exercice au sol, sinon par la mobilité. Renvoie null, bloc retiré, quand elle est déjà au programme.
-function menage(d,x,pris=[]){if(!gene(d,x)&&Adapte.va(d,x))return x;const e=EXO[x],ok=y=>real(y,d)===y&&!EXO[y].avance&&!gene(d,y)&&Adapte.va(d,y)&&!pris.includes(y)&&!EXO[y].bruit;
+function menage(d,x,pris=[]){if(!gene(d,x)&&Adapte.va(d,x))return x;const e=EXO[x],ok=y=>real(y,d)===y&&!EXO[y].avance&&!EXO[y].choix&&!gene(d,y)&&Adapte.va(d,y)&&!pris.includes(y)&&!EXO[y].bruit;
   return Object.keys(EXO).filter(y=>e.mus&&EXO[y].mus===e.mus).find(ok)||['deadbug','bridge','plank','goblet'].find(ok)||(pris.includes('mob')||!Adapte.va(d,'mob')?null:'mob')}
 // Journée chargée ou deux mauvaises nuits : n blocs, d'abord de force et sur des muscles différents. Les blocs déjà faits comptent.
 function essentiels(d,l,n=2){const D=Store.day(d).done||{},g=l.filter(b=>D['b'+b.i]),mus=new Set(g.map(b=>EXO[b.x].mus));

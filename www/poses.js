@@ -2,7 +2,9 @@
 // p bassin ; t inclinaison du tronc (90 : à plat ventre, -90 : sur le dos) ; c dos rond (+) ou creux (-) ; tw rotation du buste ; h tête
 // bras droit : a poignet dans la pièce, C poignet par rapport aux épaules, A [flexion, écart, coude] ; ae direction du coude ; ad doigts ; an paume ; cu poing fermé (0 à 1)
 // jambe droite : f cheville, F [flexion, écart, genou] ; fp pied pointé. b B Cb be bd bn, g G ge gp : côté gauche, symétrique du droit par défaut
-// k direction de la kettlebell ; kh main qui la tient ; m muscles principaux, s secondaires (.r droit, .l gauche), par : muscles propres à une phase ; az angle de vue ; alt : un côté sur deux ; gauche : dessiné du côté gauche ; pas : longueur de la course quand le rythme va de 0 à 1 ; marche [début, fin, pas] : les mains avancent l'une après l'autre
+// k direction de la kettlebell ; kh main qui la tient ; m muscles principaux, s secondaires (.r droit, .l gauche), par : muscles propres à une phase ; az angle de vue ; ya bassin tourné vers la droite ; kc : mains sur la boule, anse de l'autre côté ; rope : nombre de sauts du cycle, avec une image au sol et une en l'air par saut ; alt : un côté sur deux ; gauche : dessiné du côté gauche ; pas : longueur de la course quand le rythme va de 0 à 1 ; marche [début, fin, pas] : les mains avancent l'une après l'autre
+// Corde à sauter. x : sauts faits depuis le début du cycle ; t : position parmi les images clés. Le pied reste au sol un quart du temps.
+const Saut={t:(p,x)=>{if(p.rope<2)return Math.sin(x%1*Math.PI);const i=Math.floor(x);return 2*i+2*Math.max(0,Math.min(1,(x-i-.12)/.76))},x:(p,t)=>p.rope>1?Math.floor(t/2)+.12+.38*(t%2):Math.asin(Math.min(1,t))/Math.PI};
 const P3=(()=>{
   const FL={ad:[1,0,0],an:[0,-1,0],cu:0},ST={p:[0,.942],f:[.02,.075,.12],A:[4,9,14],cu:.35},GR={cu:.95};
   const HORN={C:[.27,-.15,.055],ae:[-.1,-1,.12],ad:[.35,.75,-.35],an:[0,.1,-1],k:[0,-1,0],...GR};
@@ -14,6 +16,15 @@ const P3=(()=>{
   const sh=(f,x)=>{const o={...f};for(const k of['p','a','b','f','g'])if(o[k])o[k]=[o[k][0]+x,...o[k].slice(1)];return o};
   const LAT={o:'side',p:[.075,.375],t:17,b:[.5,.072,.27],be:[0,-1,0],bn:[0,-1,0],bd:[0,0,1],a:[.45,1.22,.0],ae:[-1,0,0],an:[0,0,1],cu:.1,f:[-.755,.185,.0],g:[-.755,.075,.0],fp:0};
   const QUA={p:[-.2,.47],a:[.24,.069,.2],ae:[-1,.2,.2],f:[-.63,.075,.12],fp:165,...FL};
+  const COR={t:2,C:[.1,-.37,.40],ae:[-1,-.6,0],ad:[.35,-.35,1],an:[0,-1,-.3],...GR},mz=v=>v&&[v[0],v[1],-(v[2]||0)];
+  // l'autre côté d'une image, pour un pas qui change de jambe ; bras : échange aussi les bras
+  const mi=f=>{const o={...f,p:mz(f.p),f:mz(f.g),g:mz(f.f),fe:mz(f.ge),ge:mz(f.fe),fp:f.gp??f.fp??0,gp:f.fp??0,tw:-(f.tw||0),ya:-(f.ya||0),ro:-(f.ro||0)};if(f.B){o.A=f.B;o.B=f.A}for(const k in o)if(o[k]===undefined)delete o[k];return o};
+  const pas=(sol,air,q={})=>({K:[{...COR,...sol},{...COR,...air},mi({...COR,...sol}),mi({...COR,...air}),{...COR,...sol}],rope:2,see:[[0,1.98,0],[0,0,0]],m:['mol'],s:['qua','del'],az:48,...q});
+  // pieds joints tournés de ya degrés autour de l'avant du pied
+  const vrille=(ya,y)=>{const s=Math.sin(ya*Math.PI/180),c=Math.cos(ya*Math.PI/180);return{ya,f:[.14-.12*c-.07*s,y,.07*c-.12*s],g:[.14-.12*c+.07*s,y,-.07*c-.12*s]}};
+  // un pas chassé sans corde : une image, l'instant en l'air, l'autre côté
+  const saut=(sol,air,q)=>({K:[sol,air,mi(sol)],pas:2,...q});
+  const KB1={k:[0,-1,0],kz:[1,0,0]},PRESSE={a:[.47,.125,.12],ae:[-1,.2,.4],ad:[1,-.15,0],an:[0,-.35,-1],cu:.12,k:[-1,0,0],kc:1};
   return{
     pushup:{A:PLK,B:PBAS,gear:'mat',m:['pec','tri'],s:['del','abd'],az:32,el:14},
     closep:{A:{...PLK,a:[.55,.069,.15]},B:{...PBAS,a:[.55,.069,.15],ae:[-1,.5,.32]},gear:'mat',m:['tri','pec'],s:['del','abd'],az:32,el:14},
@@ -78,4 +89,24 @@ const P3=(()=>{
     atr:{A:{p:[.16,1.14],t:180,h:-10,a:[.22,.069,.22],ae:[-.5,.1,1],F:[2,1,2],fp:35,...FL},B:{p:[.16,1.135],t:180,h:-10,a:[.22,.069,.22],ae:[-.5,.1,1],F:[2,1,3],fp:35,...FL},gear:'wall',m:['del','tri'],s:['abd','tra'],az:70,el:6},
     lsitg:{A:{p:[-.02,1.085],t:-4,c:12,a:[.25,1.265,.3],ae:[-.1,-1,0],ad:[1,.12,0],an:[0,0,-1],F:[92,3,94],fp:15,cu:.9},B:{p:[-.02,1.08],t:-4,c:12,a:[.25,1.265,.3],ae:[-.1,-1,0],ad:[1,.12,0],an:[0,0,-1],F:[92,3,94],fp:15,cu:.9},gear:'chair',m:['abd'],s:['qua'],az:50,el:5},
     lsit:{A:{p:[-.02,1.085],t:-6,c:10,a:[.25,1.265,.3],ae:[-.1,-1,0],ad:[1,.12,0],an:[0,0,-1],F:[86,2,4],fp:30,cu:.9},B:{p:[-.02,1.08],t:-6,c:10,a:[.25,1.265,.3],ae:[-.1,-1,0],ad:[1,.12,0],an:[0,0,-1],F:[83,2,4],fp:30,cu:.9},gear:'chair',m:['abd','qua'],s:['obl'],az:50,el:5},
+    // Pas de corde à sauter
+    scissor:pas({p:[0,.9],f:[.2,.1,.08],fp:12,g:[-.18,.125,-.08],gp:36},{p:[0,.985],f:[.03,.19,.08],fp:30,g:[-.03,.19,-.08],gp:36},{s:['qua','fes']}),
+    altfoot:pas({p:[0,.912],g:[.02,.1,-.07],gp:12,f:[.16,.33,.09],fp:24},{p:[0,.965],f:[.08,.17,.08],fp:24,g:[-.05,.19,-.08],gp:42}),
+    swingkick:pas({p:[-.02,.895],t:-2,g:[.02,.1,-.06],gp:12,f:[.49,.26,.08],fp:-2},{p:[-.02,.97],f:[.16,.19,.07],fp:14,g:[-.09,.2,-.07],gp:44},{s:['qua','abd']}),
+    boxer:pas({p:[0,.9,.05],f:[.02,.1,.1],fp:10,g:[.05,.14,-.11],gp:38,ro:3},{p:[0,.955],f:[.03,.15,.1],fp:28,g:[.03,.15,-.1],gp:28}),
+    offstep:{...pas({},{}),K:[{...COR,p:[.06,.89],f:[.16,.1,.08],fp:10,g:[-.16,.19,-.08],gp:50},{...COR,p:[.01,.96],f:[.15,.18,.08],fp:22,g:[-.15,.18,-.08],gp:42},{...COR,p:[-.07,.89],f:[.18,.2,.08],fp:16,g:[-.15,.1,-.08],gp:12},{...COR,p:[-.01,.96],f:[.17,.19,.08],fp:24,g:[-.15,.17,-.08],gp:36},{...COR,p:[.06,.89],f:[.16,.1,.08],fp:10,g:[-.16,.19,-.08],gp:50}]},
+    twister:pas({p:[0,.89],tw:-40,fp:14,...vrille(44,.1)},{p:[0,.97],tw:0,fp:30,...vrille(0,.175)},{m:['mol','obl'],s:['qua'],az:58}),
+    skijump:pas({p:[0,.89,.11],ro:-4,f:[.02,.105,.27],fp:16,g:[.02,.105,.13],gp:16},{p:[0,.985],f:[.0,.19,.07],fp:34,g:[.0,.19,-.07],gp:34},{s:['qua','obl'],az:62}),
+    buttkick:pas({p:[0,.895],g:[.02,.1,-.06],gp:12,ge:[1,0,0],f:[-.36,.6,.08],fp:122,fe:[.6,-1,0]},{p:[0,.965],f:[-.14,.27,.07],fp:62,fe:[1,-.3,0],g:[-.14,.25,-.07],gp:60,ge:[1,-.3,0]},{m:['mol','isc'],s:['qua'],az:30}),
+    // Gestes rapides sans corde
+    slunge:saut({p:[0,.5],t:7,h:-4,f:[.44,.075,.1],g:[-.48,.19,-.1],gp:58,A:[-42,16,80],B:[38,10,85],cu:.6},{p:[0,1],t:4,f:[.03,.24,.09],fp:40,g:[-.03,.26,-.09],gp:46,A:[5,12,75],B:[5,12,75],cu:.6},{m:['qua','fes'],s:['isc','mol'],az:34}),
+    skier:saut({p:[0,.9],t:5,f:[.25,.08,.09],g:[-.25,.14,-.09],gp:40,A:[-38,8,25],B:[62,8,25],cu:.6},{p:[0,.985],t:4,f:[.02,.175,.09],fp:26,g:[-.02,.18,-.09],gp:34,A:[12,8,35],B:[12,8,35],cu:.6},{m:['mol','qua'],s:['del','fes'],az:28}),
+    popsquat:{K:[{p:[0,.915],t:5,f:[.02,.1,.08],fp:10,C:[.27,-.14,.05],ae:[-.2,-1,.3],an:[0,0,-1],cu:.3},{p:[-.03,.97],t:8,f:[.01,.17,.2],fp:28,C:[.29,-.13,.05],ae:[-.2,-1,.3],an:[0,0,-1],cu:.3},{p:[-.15,.52],t:34,h:-16,f:[.02,.075,.33],fe:[1,0,.75],C:[.35,-.12,.05],ae:[-.2,-1,.2],an:[0,0,-1],cu:.3}],pas:2,m:['qua','fes'],s:['mol'],az:44},
+    sprint:saut({p:[0,.945],t:14,f:[.24,.38,.09],fp:12,g:[-.04,.12,-.09],gp:30,A:[-48,14,88],B:[52,10,95],cu:.6},{p:[0,.97],t:14,f:[.14,.22,.09],fp:22,g:[-.2,.31,-.09],gp:78,A:[0,14,90],B:[2,12,92],cu:.6},{m:['qua','abd'],s:['mol','fes'],az:30}),
+    // Kettlebell
+    slrdl:{A:{...ST,f:[.02,.075,.06],G:[3,2,42],gp:8,A:[5,13,12],B:[6,10,6],cur:.25,cul:.95,...KB1,kh:'b'},B:{p:[-.15,.87],t:80,h:-20,f:[.02,.075,.05],G:[2,2,8],gp:20,A:[76,10,8],B:[76,3,4],cur:.25,cul:.95,...KB1,kh:'b'},kb:1,m:['isc.r','fes.r'],s:['lom','mol.r'],see:[[.72,1.25,0]],az:22},
+    brow:{A:{p:[-.22,.8],t:64,h:-16,f:[.02,.075,.16],a:[.27,.49,.14],ae:[-1,.3,.2],an:[0,0,-1],B:[30,26,30],cur:.95,cul:.3,...KB1,kh:'a'},B:{p:[-.15,.87],t:54,h:-12,tw:8,f:[.02,.075,.16],a:[.13,.96,.24],ae:[-1,.6,.2],an:[0,0,-1],B:[22,26,34],cur:.95,cul:.3,...KB1,kh:'a'},kb:1,m:['dos.r','bic.r'],s:['tra.r','fes','isc'],az:26},
+    gcurl:{A:{...ST,A:0,C:[.22,-.45,.055],ae:[-1,-.3,.5],ad:[.3,-.9,-.25],an:[0,.05,-1],k:[.1,-1,0],cu:.95},B:{...ST,...HORN,A:0,C:[.25,-.1,.055],ae:[-.25,-1,.3]},kb:1,m:['bic'],s:['ava','del'],az:48},
+    triext:{K:[{...ST,A:0,C:[.03,.54,.055],ae:[.7,.1,.8],ad:[0,1,-.2],an:[0,.1,-1],k:'arm',cu:.95},{...ST,A:0,C:[-.17,.38,.055],ae:[.6,.9,.6],ad:[-.7,.6,-.2],an:[0,.1,-1],k:'arm',cu:.95},{...ST,A:0,C:[-.17,.05,.055],ae:[.5,1,.35],ad:[-.5,-.8,-.2],an:[0,.1,-1],k:'arm',cu:.95}],pas:2,see:[[0,2.3,0]],kb:1,m:['tri'],s:['del','abd'],az:-28},
+    crushp:{A:{...PLK,p:[.12,.43],t:72,...PRESSE},B:{...PBAS,p:[.15,.28],t:78,...PRESSE,ae:[-1,.5,.5]},gear:'mat',kb:1,m:['pec','tri'],s:['del','abd'],az:34,el:14},
   }})();

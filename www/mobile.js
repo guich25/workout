@@ -36,7 +36,7 @@ const Produit={cle:'workout-produits',
 
 /* ---------- Comptage par les capteurs ---------- */
 // Expérimental. Trois méthodes : l'inclinaison de la cuisse et les chocs, téléphone en poche, ou la proximité, téléphone sous la poitrine.
-const CAPTE=Object.fromEntries(Object.entries({cuisse:'goblet jsquat thruster knee legraise',choc:'rope jack',sol:'pushup closep'}).flatMap(([k,l])=>l.split(' ').map(x=>[x,k])));
+const CAPTE=Object.fromEntries(Object.entries({cuisse:'goblet jsquat thruster knee legraise',choc:'rope jack scissor altfoot swingkick boxer offstep twister skijump buttkick',sol:'pushup closep'}).flatMap(([k,l])=>l.split(' ').map(x=>[x,k])));
 const Capteur={
   POSE:{cuisse:'Téléphone dans la poche avant, bien calé contre la cuisse.',choc:'Téléphone dans une poche serrée, pour qu’il ne ballotte pas.',sol:'Téléphone posé à plat sous ta poitrine, écran vers toi.'},
   HAUT:45,BAS:25,CHOC:6,CALME:2,
@@ -61,5 +61,5 @@ const Capteur={
   // Cadence en chocs par minute, une fois assez de chocs relevés.
   cadence(){return this.n>5&&this.dernier>this.premier?Math.round((this.n-1)/(this.dernier-this.premier)*60):null},
   // Jumping jacks : deux chocs par répétition.
-  texte(x,n,c){return x==='rope'?`${n} sauts${c?`, ${c} par minute`:''}`:`${x==='jack'?Math.floor(n/2):n} répétitions`},
+  texte(x,n,c){return EXO[x].need==='rope'?`${n} sauts${c?`, ${c} par minute`:''}`:`${x==='jack'?Math.floor(n/2):n} répétitions`},
 };

@@ -38,6 +38,14 @@ const FAUTE=(()=>{
     twist:{e:[{c:52,t:-26,C:[.42,.12,.055]},{c:52,t:-26},{c:52,t:-26}],z:['lom'],d:'Le dos s’arrondit',az:-14},
     bear:{e:{p:[-.16,.70],t:112},z:['del'],d:'Les fesses montent'},
     tap:{e:[{},{p:[.12,.40,-.15],tw:24}],z:['lom'],d:'Le bassin part sur le côté',az:62},
+    slunge:{e:[{t:38,c:26,h:10},{},{t:38,c:26,h:10}],z:['lom'],d:'Le buste s’effondre vers l’avant',az:14},
+    popsquat:{e:[{},{},{fe:[1,0,.12]}],z:['gen'],d:'Les genoux rentrent',az:78},
+    sprint:{e:{t:-7,c:-12,h:6},z:['lom'],d:'Le buste part en arrière',az:-14},
+    slrdl:{e:[{},{c:50,t:62,h:10}],z:['lom'],d:'Le dos s’arrondit',az:10},
+    brow:{e:[{},{tw:44,a:[.13,1.02,.3]}],z:['lom','obl'],d:'Le buste tourne pour lancer la charge'},
+    gcurl:{e:[{},{t:-14,c:-20,h:8,p:[.07,.93]}],z:['lom'],d:'Le buste part en arrière',az:14},
+    triext:{e:{c:-28,t:-2,p:[.05,.93]},z:['lom'],d:'Le dos se cambre',az:-18},
+    crushp:{e:[{p:[.10,.33],t:62,c:-30,h:4},{p:[.13,.24],t:72,c:-26}],z:['lom'],d:'Le bassin s’affaisse'},
     march:{e:{tw:10,ro:16},z:['obl.r'],d:'Le buste se laisse tirer par la charge',az:88},
   }})();
 if(typeof Corps!=='undefined'&&Corps)for(const n in FAUTE){

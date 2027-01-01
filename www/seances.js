@@ -3,7 +3,8 @@
 /* ---------- Matériel, lieux et exercices exclus ---------- */
 const LIEU0={bar:true,dipbars:true,armrest:true,kb:true,rope:true,banc:true};
 // Les gestes qui demandent de la place autour de soi.
-const PLACE=['rope','swing','inch','burpee','jack','high','climb'];
+const PLACE=['rope','swing','inch','burpee','jack','high','climb','slunge','skier','popsquat','sprint'];
+for(const x in EXO)if(EXO[x].need==='rope'&&x!=='rope')PLACE.push(x);
 const Lieu={
   // Lieu d'un jour : choisi pour ce jour, sinon celui réglé pour ce type de journée, sinon le premier.
   liste(d=ymd()){const s=reg(d);return[{n:'Maison',eq:s.eq},...(s.lieux||[])]},
@@ -33,7 +34,7 @@ const orig=x=>EXO[x].base||x;
 function possible(x,d=ymd()){const e=EXO[x],q=Lieu.eq(d),R=reg(d);return!(R.exos||[]).some(p=>p.id===x&&p.off)&&!(R.hors||[]).includes(x)&&!(e.need&&q[e.need]===false)&&!(e.kb&&q.kb===false)&&!(x==='rope'&&q.rope===false)&&!(BANC.includes(orig(x))&&q.banc===false)&&!(e.bruit&&q.calme)&&!(PLACE.includes(orig(x))&&q.petit)}
 // Remplaçant : la variante prévue, puis le même groupe et le même muscle, puis le même groupe, sinon la mobilité. Sans bruit de préférence.
 function real(x,d=ymd(),pris=[]){const vu=[];let y=x;while(y&&!vu.includes(y)){if(possible(y,d)&&!pris.includes(y))return y;vu.push(y);y=EXO[y].alt}
-  const e=EXO[x],ok=z=>!EXO[z].avance&&EXO[z].kind!=='flow'&&possible(z,d)&&!pris.includes(z),K=Object.keys(EXO);
+  const e=EXO[x],ok=z=>!EXO[z].avance&&!EXO[z].choix&&EXO[z].kind!=='flow'&&possible(z,d)&&!pris.includes(z),K=Object.keys(EXO);
   const L=K.filter(ok).sort((a,b)=>!!EXO[a].bruit-!!EXO[b].bruit);
   return L.find(z=>EXO[z].g===e.g&&EXO[z].mus===e.mus)||L.find(z=>e.mus&&EXO[z].mus===e.mus)||L.find(z=>EXO[z].g===e.g)||'mob'}
 
@@ -99,7 +100,7 @@ const Circuit={
   remplace(k){return[...new Set(this.tout()[k].l.map(q=>q[0]))].filter(x=>real(x)!==x)},
   temps(k,v){return(S().chrono||[]).filter(c=>c.k===k&&c.v===v)},
   record(k,v){const l=this.temps(k,v);return l.length?l.reduce((a,b)=>b.s<a.s?b:a):null},
-  unite:(x,n)=>{const e=EXO[x];return x==='rope'?`${n} sauts`:e.kind==='hold'||e.kind==='flow'?`${n} s`:e.side?`${n} par côté`:`${n} répétitions`},
+  unite:(x,n)=>{const e=EXO[x];return e.need==='rope'?`${n} sauts`:e.kind==='hold'||e.kind==='flow'?`${n} s`:e.side?`${n} par côté`:`${n} répétitions`},
 };
 const mmss=s=>`${Math.floor(s/60)}:${pad(Math.floor(s%60))}`;
 const Chrono=(()=>{

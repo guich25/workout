@@ -132,7 +132,43 @@ Object.assign(EXO,{
     cue:['Épaules basses','Respire lentement'],err:'Forcer sur une épaule douloureuse.'},
   etbur:{n:'Pause au bureau',g:'mob',kind:'flow',pose:'ouvre',lvls:['Six mouvements debout'],flow:[['Bras au plafond','reach',25,'Grandis-toi, puis relâche'],['Ouvre la poitrine','ouvre',30,'Serre les omoplates'],['Triceps, côté gauche','triceps',20,'Tire doucement le coude'],['Triceps, côté droit','triceps',20,'Tire doucement le coude'],['Penche-toi, dos plat','penche',30,'Bassin en arrière, dos long'],['Squats sans charge','squat',30,'Lentement, talons au sol',3]],
     cue:['Sans tapis, en chaussures','Lentement'],err:'Aller trop vite.'},
+  // Placés à la fin, car l’application propose le premier exercice qui convient, et jamais choisis d’office comme remplaçants (choix) : un programme déjà en place ne change pas.
+  scissor:{n:'Corde, pas en ciseaux (scissor)',g:'cardio',bruit:1,kind:'interval',pose:'scissor',need:'rope',iv:HI,lvls:HL,rounds:6,bpm:110,go:'Alterne les pieds',st:0,
+    cue:['Retombe un pied devant, l’autre derrière','Inverse les pieds à chaque saut, 20 à 30 cm entre les deux','Buste droit, épaules immobiles'],err:'Ouvrir trop grand : la corde accroche le pied arrière.'},
+  altfoot:{n:'Corde, pied alterné (alternate foot)',g:'cardio',bruit:1,kind:'interval',pose:'altfoot',need:'rope',iv:HI,lvls:HL,rounds:6,bpm:120,go:'Cours sur place',st:0,
+    cue:['Cours sur place, un seul pied au sol par tour de corde','Genou levé juste assez pour laisser passer la corde','Appuis brefs sur l’avant du pied'],err:'Lancer les pieds vers l’arrière : ils accrochent la corde.'},
+  swingkick:{n:'Corde, coups de pied balancés (swing kick)',g:'cardio',bruit:1,kind:'interval',pose:'swingkick',need:'rope',iv:HI,lvls:HL,rounds:6,bpm:110,go:'Alterne les jambes',st:0,
+    cue:['Saute sur un pied, balance l’autre jambe tendue vers l’avant','Change de jambe à chaque tour de corde','Garde le pied bas, sous la hauteur du genou'],err:'Monter la jambe très haut et partir en arrière.'},
+  boxer:{n:'Corde, pas du boxeur (boxer step)',g:'cardio',bruit:1,kind:'interval',pose:'boxer',need:'rope',iv:HI,lvls:HL,rounds:6,bpm:110,go:'D’un pied sur l’autre',st:0,
+    cue:['Passe ton poids d’un pied sur l’autre à chaque saut','Le pied libre effleure le sol, talon levé','Sauts bas, chevilles et épaules relâchées'],err:'Taper du pied libre : il ne porte presque rien.'},
+  offstep:{n:'Corde, pas décalé (off step)',g:'cardio',bruit:1,kind:'interval',pose:'offstep',need:'rope',iv:HI,lvls:HL,rounds:6,bpm:110,go:'Avant, arrière',st:0,
+    cue:['Un pied reste un peu devant l’autre','Passe ton poids du pied avant au pied arrière, un saut chacun','Change de pied avant au tour suivant'],err:'Écarter les pieds de plus en plus : la corde n’a plus la place de passer.'},
+  twister:{n:'Corde, torsions (twister)',g:'cardio',bruit:1,kind:'interval',pose:'twister',need:'rope',iv:HI,lvls:HL,rounds:6,bpm:110,go:'Tourne les hanches',st:0,
+    cue:['Pieds joints, tourne les hanches et les pieds d’un côté, puis de l’autre','Les épaules restent face à toi','Tourne en l’air, jamais pied posé'],err:'Tourner les genoux alors que les pieds sont déjà au sol.'},
+  skijump:{n:'Corde, sauts de ski (ski jump)',g:'cardio',bruit:1,kind:'interval',pose:'skijump',need:'rope',iv:HI,lvls:HL,rounds:6,bpm:110,go:'D’un côté à l’autre',st:0,
+    cue:['Pieds joints, saute d’un côté à l’autre d’une ligne','20 à 30 cm suffisent','Genoux souples à la réception'],err:'Partir trop loin sur le côté : la corde ne suit plus.'},
+  buttkick:{n:'Corde, talons-fesses (butt kickers)',g:'cardio',bruit:1,kind:'interval',pose:'buttkick',need:'rope',iv:HI,lvls:HL,rounds:6,bpm:110,go:'Talons vers les fesses',st:0,
+    cue:['Cours sur place, un talon vers les fesses à chaque tour','Genoux pointés vers le sol','Buste droit, regard devant'],err:'Se pencher en avant pour monter les talons.'},
+  slunge:{n:'Fentes sautées (switch lunges)',g:'cardio',bruit:1,kind:'interval',pose:'slunge',iv:HI,lvls:HL,rounds:5,ph:[['Change',.6,0,1],['Amortis',.3,1,1],['Change',.6,1,0],['Amortis',.3,0,0]],go:'Change de jambe',st:0,
+    cue:['Saute et inverse les jambes en l’air','Retombe sur un grand pas, buste droit','Le genou arrière s’arrête juste avant le sol'],err:'Laisser le buste s’effondrer vers l’avant. Sans saut, recule une jambe après l’autre.'},
+  skier:{n:'Pas du skieur (skier)',g:'cardio',bruit:1,kind:'interval',pose:'skier',iv:HI,lvls:HL,rounds:6,ph:[['Gauche',.35,0,1],['Droite',.35,1,0]],go:'Glisse et alterne',st:0,
+    cue:['Petits sauts, un pied devant, l’autre derrière','Le bras opposé au pied avant part devant','Genoux souples, buste un peu penché'],err:'Atterrir jambes raides, à plat sur les talons.'},
+  popsquat:{n:'Squats ouverts-fermés (pop squats)',g:'cardio',bruit:1,kind:'interval',pose:'popsquat',iv:HI,lvls:HL,rounds:5,ph:[['Ouvre',.5,0,1],['Amortis',.25,1,1],['Ferme',.5,1,0]],go:'Ouvre et ferme',st:1,
+    cue:['Saute pieds écartés et descends en squat','Ressaute pieds joints, presque debout','Genoux dans l’axe des pieds'],err:'Laisser les genoux rentrer à la réception.'},
+  sprint:{n:'Sprint sur place (spot sprint)',g:'cardio',bruit:1,kind:'interval',pose:'sprint',iv:HI,lvls:HL,rounds:6,ph:[['Gauche',.24,0,1],['Droite',.24,1,0]],go:'Accélère',st:0,
+    cue:['Cours sur place le plus vite possible','Buste un peu penché vers l’avant','Les bras donnent le rythme, coudes pliés'],err:'Se redresser vers l’arrière et poser les talons.'},
+  slrdl:{n:'Soulevé de terre sur une jambe (single leg RDL)',g:'jambes',mus:'fes',kind:'reps',pose:'slrdl',kb:1,sets:3,lo:5,hi:15,start:6,rest:90,side:1,ecc:0,lvls:['Kettlebell dans la main opposée'],ph:[['Descends',3,0,1],['Remonte',1,1,0]],
+    cue:['Kettlebell dans la main opposée à la jambe d’appui','Recule la hanche, la jambe libre monte avec le buste','Bassin face au sol, genou d’appui souple'],err:'Arrondir le dos ou ouvrir la hanche. Pose le bout du pied arrière si tu perds l’équilibre.'},
+  brow:{n:'Rowing explosif (ballistic row)',g:'tirage',mus:'dos',kind:'reps',pose:'brow',kb:1,sets:3,lo:8,hi:20,start:8,rest:75,side:1,lvls:['Rowing explosif à un bras'],ph:[['Tire',.6,0,1],['Accompagne',.9,1,0]],
+    cue:['Buste penché, dos plat, pieds à largeur des hanches','Pousse des hanches et tire vite le coude vers l’arrière','Freine la charge, bras souple en bas'],err:'Tourner le buste pour lancer la charge. Apprends d’abord le rowing classique.'},
+  gcurl:{n:'Curl goblet (goblet curl)',g:'tirage',mus:'dos',kind:'reps',pose:'gcurl',kb:1,sets:3,lo:5,hi:15,start:6,rest:60,ecc:1,lvls:['Kettlebell à deux mains'],ph:[['Monte',1,0,1],['Descends',2,1,0]],
+    cue:['Tiens l’anse par les côtés, paumes face à face','Coudes fixes, le long du corps','Redescends jusqu’à avoir les bras presque tendus'],err:'Partir en arrière pour lancer la charge.'},
+  triext:{n:'Extension des triceps (overhead extension)',g:'poussee',mus:'pec',kind:'reps',pose:'triext',kb:1,sets:3,lo:5,hi:15,start:6,rest:75,ecc:0,lvls:['Kettlebell à deux mains'],ph:[['Descends',2,0,1],['Tends',1,1,0]],
+    cue:['Tiens l’anse par les côtés, bras tendus au-dessus de la tête','Plie les coudes, la charge descend derrière la tête','Coudes vers l’avant, côtes rentrées'],err:'Cambrer le dos. Commence lentement, 15 kg c’est lourd pour ce mouvement.'},
+  crushp:{n:'Pompes sur kettlebell (crush push-ups)',g:'poussee',mus:'pec',kind:'reps',pose:'crushp',kb:1,sets:3,lo:3,hi:15,start:4,rest:90,ecc:0,lvls:['Mains sur la boule'],ph:[['Descends',2,0,1],['Pousse',1,1,0]],
+    cue:['Kettlebell couchée, une paume de chaque côté de la boule','Serre la boule pendant toute la série','Coudes près du corps, corps aligné'],err:'Laisser le bassin s’affaisser. Cale la kettlebell pour qu’elle ne roule pas.'},
 });
+for(const x of 'scissor altfoot swingkick boxer offstep twister skijump buttkick slunge skier popsquat sprint slrdl brow gcurl triext crushp'.split(' '))EXO[x].choix=1;
 const GRP={cardio:'Cardio',jambes:'Jambes',poussee:'Poussée',tirage:'Dos et tirage',abdos:'Abdos',complet:'Corps entier',mob:'Mobilité'};
 for(const[g,l]of Object.entries({cardio:'rope',jambes:'goblet lunge rdl swing',poussee:'pushup dips press',tirage:'pullup row',abdos:'knee deadbug plank',mob:'mob'}))for(const x of l.split(' '))EXO[x].g=g;
 EXO.rope.bruit=1;
@@ -186,7 +222,7 @@ const FOODS = [['Œufs, 2',13,140],['Poulet cuit, 150 g',45,240],['Thon en boît
 // Dépense publiée, en MET (1 MET vaut environ 1 kcal par kg et par heure). Un seul nombre, ou [bas, haut] quand deux méthodes divergent.
 // c : le geste n'est pas cité par la source, la valeur est celle de cette catégorie ; n : précision ; cad : paliers [cadence maximale, MET, nom].
 // Un exercice absent de cette table n'a pas de valeur publiée trouvée : l'application le dit et n'affiche aucun chiffre.
-const LEGER='abdominaux et planche, effort léger',MODERE='poids du corps, effort modéré',CHARGE='musculation, plusieurs exercices en 8 à 15 répétitions';
+const LEGER='abdominaux et planche, effort léger',MODERE='poids du corps, effort modéré',CHARGE='musculation, plusieurs exercices en 8 à 15 répétitions',VIF='gymnastique, effort intense';
 const MET={
   rope:{cad:[[99,8.3,'Moins de 100 sauts par minute'],[120,11.8,'De 100 à 120'],[160,12.3,'Plus de 120']]},
   swing:{v:9.8},goblet:{v:5,n:'Valeur du squat en musculation.'},rdl:{v:5,n:'Valeur du soulevé de terre en musculation.'},
@@ -194,11 +230,13 @@ const MET={
   burpee:{v:[7.5,11],n:'Bas : gymnastique intense. Haut : intervalles intenses.'},climb:{v:11,n:'Valeur des intervalles intenses.'},jsquat:{v:11,n:'Valeur des intervalles intenses, avec peu de repos. Ici le repos est plus long.'},jack:{v:7.5},
   calf:{v:[1.8,2.3],n:'Bas : mesuré à 6 répétitions par minute. Haut : calculé par les auteurs pour 10.'},plank:{v:2.8},mob:{v:2.3,n:'Valeur des étirements doux.'},
   squat:{v:3.8,c:MODERE},fentes:{v:[3.8,7.5]},
-  dips:{v:3.8,c:MODERE},bulg:{v:3.8,c:MODERE},closep:{v:3.8,c:MODERE},pike:{v:3.8,c:MODERE},high:{v:7.5,c:'gymnastique, effort intense'},
-  press:{v:3.5,c:CHARGE},row:{v:3.5,c:CHARGE},floorp:{v:3.5,c:CHARGE},thruster:{v:5,c:'squat en musculation'},
+  dips:{v:3.8,c:MODERE},bulg:{v:3.8,c:MODERE},closep:{v:3.8,c:MODERE},pike:{v:3.8,c:MODERE},high:{v:7.5,c:VIF},slunge:{v:7.5,c:VIF},skier:{v:7.5,c:VIF},popsquat:{v:7.5,c:VIF},sprint:{v:7.5,c:VIF},crushp:{v:3.8,c:MODERE},
+  press:{v:3.5,c:CHARGE},row:{v:3.5,c:CHARGE},floorp:{v:3.5,c:CHARGE},brow:{v:3.5,c:CHARGE},gcurl:{v:3.5,c:CHARGE},triext:{v:3.5,c:CHARGE},slrdl:{v:5,c:'soulevé de terre en musculation'},thruster:{v:5,c:'squat en musculation'},
   knee:{v:2.8,c:LEGER},deadbug:{v:2.8,c:LEGER},legraise:{v:2.8,c:LEGER},bicycle:{v:2.8,c:LEGER},twist:{v:2.8,c:LEGER},side:{v:2.8,c:LEGER},bear:{v:2.8,c:LEGER},tap:{v:2.8,c:LEGER},
   bridge:{v:3,c:'poids du corps, en général'},superman:{v:3.5,c:'exercices du dos au sol'},inch:{v:3.5,c:'exercices avec descente au sol'},
 };
+// Les autres pas de corde n'ont pas de valeur à eux.
+for(const x in EXO)if(EXO[x].need==='rope'&&x!=='rope')MET[x]={...MET.rope,c:'corde à pieds joints'};
 // Descente lente contre rythme rapide, par minute de mouvement et par série (Scott 2012 : 80,0 kJ en 75 s contre 60,2 kJ en 45 s).
 const LENT={min:80/75/(60.2/45),serie:80/60.2};
 const SRC = [
