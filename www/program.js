@@ -119,9 +119,11 @@ function totals(d){const D=Store.day(d);let eau=0,prot=0,kcal=0;
   return{eau,prot:Math.round(prot),kcal:Math.round(kcal),crea:!!D.done.crea}}
 
 // Progression : le ressenti et les répétitions faites décident de la prochaine séance.
+// Réponses : easy, good, tough (difficile, mais terminé), partial (pas terminé). hard (trop dur) n'existe plus que dans l'historique, avec l'effet de partial.
+const lutte=f=>f==='tough'||f==='partial'||f==='hard';
 function nextProg(x,sets,feel,from){
   const e=EXO[x],s={slow:0,...prog(x),...from},but=s.but||s.reps;delete s.but;
-  if(e.kind==='flow')return s;
+  if(e.kind==='flow'||feel==='tough')return s;if(feel==='partial')feel='hard';
   if(e.kind==='interval'){if(feel==='easy')s.lvl=Math.min(e.iv.length-1,s.lvl+1);if(feel==='hard')s.lvl=Math.max(0,s.lvl-1);return s}
   const step=e.kind==='hold'?5:1,ok=sets.length&&sets.every(v=>v>=but);
   if(feel==='hard'||!ok)s.reps-=(feel==='hard'?step:0);else s.reps+=feel==='easy'?2*step:step;

@@ -1,6 +1,6 @@
 // Boucle hebdomadaire sans API : un récap à coller dans une IA, puis sa réponse vérifiée avant d'être appliquée.
 const JOURS=['lundi','mardi','mercredi','jeudi','vendredi','samedi','dimanche'];
-const FEEL={easy:'facile',good:'juste bien',hard:'trop dur'};
+const FEEL={easy:'facile',good:'juste bien',tough:'difficile, mais terminé',partial:'pas terminé',hard:'trop dur'};
 const MAXB={tele:5,bureau:2,leger:2,repos:1};
 const Coach={
   FORMAT:'workout-semaine-1',
@@ -22,7 +22,7 @@ const Coach={
     if(!days.length)L.push('Aucun jour enregistré.');
     let pr=0,dn=0;
     for(const d of days){const p=plan(d).filter(z=>z.type==='work'&&!z.pre),x=Object.entries(Store.day(d).done||{}).filter(([k,v])=>v.x&&k[0]==='x').map(([,v])=>v);
-      const line=(v,q)=>{const e=EXO[v.x],r=e.kind==='reps'?`${v.sets.join(', ')} répétitions${v.side>1?' par côté':''}${q?` (prévu ${rxText(q)})`:''}`:e.kind==='hold'?`${v.sets.join(', ')} s${v.side>1?' par côté':''}`:`${mins(v.sec)} min`;return`${e.n}${v.ry?`, rythme ${RYTHMES[v.ry].n.toLowerCase()}`:''}${e.lvls.length>1?` [niveau ${v.lvl}]`:''} : ${r}, ressenti ${v.feel?FEEL[v.feel]:'non indiqué'}`};
+      const line=(v,q)=>{const e=EXO[v.x],r=e.kind==='reps'?`${v.sets.join(', ')} répétitions${v.side>1?' par côté':''}${q?` (prévu ${rxText(q)})`:''}`:e.kind==='hold'?`${v.sets.join(', ')} s${v.side>1?' par côté':''}`:`${mins(v.sec)} min${v.feel==='partial'?`, tours de ${v.sets.join(', ')} s`:''}`;return`${e.n}${v.ry?`, rythme ${RYTHMES[v.ry].n.toLowerCase()}`:''}${e.lvls.length>1?` [niveau ${v.lvl}]`:''} : ${r}, ressenti ${v.feel?FEEL[v.feel]:'non indiqué'}`};
       const J=Store.day(d);L.push(`- ${cap(D(d))}, ${TYPES[dayType(d)].toLowerCase()}${J.court?', journée chargée (programme réduit)':''}${o.perso&&J.som!=null?`, sommeil ${SOMMEIL[J.som].toLowerCase()}`:''}${o.perso&&J.dodo?`, ${Sante.duree(J.dodo)} de sommeil mesurées`:''}${o.perso&&(J.mal||[]).length?`, gêne : ${J.mal.map(z=>ZONES[z].toLowerCase()).join(', ')}`:''}`);
       for(const z of p){if(d===ymd()&&!z.done&&!z.skip&&z.time>nowM()){L.push(`  - ${z.t} : prévu plus tard aujourd’hui`);continue}pr++;if(z.done){dn++;L.push('  - Fait. '+line(z.done))}else L.push(`  - ${z.skip?'Passé volontairement':'Non fait'}. ${z.t} (${rxText(z.r)})`)}
       for(const v of x)L.push('  - En plus. '+line(v))}
@@ -40,7 +40,7 @@ const Coach={
       '','RYTHMES (champ "rythme", seulement là où il figure dans l’exemple)','- auto : le programme choisit et alterne selon la phase.',...Object.entries(RYTHMES).map(([k,v])=>`- ${k} : ${v.d}`),'',
       `Matériel : ${Bilan.materiel().join(', ')||'aucun'}, tapis.`,
       '','TYPE DE CHAQUE JOUR DE LA SEMAINE À PLANIFIER (nombre de blocs maximum)',...JOURS.map((j,i)=>{const t=dayType(addD(mon,i));return`- ${j} : ${TYPES[t].toLowerCase()}, ${MAXB[t]} au maximum`}),
-      '','RÈGLES','- Appuie-toi seulement sur les données ci-dessus. Si une information te manque, dis-le au lieu de l’inventer.','- Change peu de choses à la fois : une ou deux répétitions, ou une série, par exercice. Allège ce qui était trop dur ou non fait.','- Garde au moins deux jours par semaine pour les pectoraux, le dos et les cuisses, sauf si mon commentaire l’empêche.','- Si je signale une douleur, retire les exercices concernés et conseille-moi de consulter.','- Utilise uniquement les identifiants et les bornes ci-dessus.',
+      '','RÈGLES','- Appuie-toi seulement sur les données ci-dessus. Si une information te manque, dis-le au lieu de l’inventer.','- Change peu de choses à la fois : une ou deux répétitions, ou une série, par exercice. Allège ce qui était « trop dur », « pas terminé » ou non fait. Garde la même dose après « difficile, mais terminé ».','- Garde au moins deux jours par semaine pour les pectoraux, le dos et les cuisses, sauf si mon commentaire l’empêche.','- Si je signale une douleur, retire les exercices concernés et conseille-moi de consulter.','- Utilise uniquement les identifiants et les bornes ci-dessus.',
       '','RÉPONSE ATTENDUE','Explique tes choix en quelques phrases, puis termine par un seul bloc de code JSON, exactement dans ce format. L’exemple contient le programme prévu : modifie-le.','','```json',this.pretty(B),'```');
     return L.join('\n')},
   pretty(o){return JSON.stringify(o,null,1).replace(/\[\s+([^\[\]{}]*?)\s+\]/g,(_,a)=>'['+a.replace(/\s*\n\s*/g,' ')+']').replace(/\{\s+("niveau"[^{}]*?)\s+\}/g,(_,a)=>'{'+a.replace(/\s*\n\s*/g,' ')+'}')},

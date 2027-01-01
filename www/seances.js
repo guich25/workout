@@ -53,7 +53,7 @@ const FIGURES={
   equerre:{n:'Tenue en équerre',g:'abdos',l:[['knee',0,12],['lsitg',0,20],['lsitg',0,30],['lsit',0,15]]},
 };
 const Figure={
-  fait:([x,l,n])=>allWork().some(w=>w.x===x&&w.lvl>=l&&w.feel!=='hard'&&(w.sets||[]).filter(v=>v>=n).length>=3),
+  fait:([x,l,n])=>allWork().some(w=>w.x===x&&w.lvl>=l&&!lutte(w.feel)&&(w.sets||[]).filter(v=>v>=n).length>=3),
   // Une étape réussie valide celles d'avant.
   etape(k){const l=FIGURES[k].l;for(let i=l.length-1;i>=0;i--)if(this.fait(l[i]))return i+1;return 0},
   courante(k=S().fig){if(!k||!FIGURES[k])return null;const c=k+'/'+Store.v;if(this.c===c)return this.m;const i=this.etape(k),e=FIGURES[k].l[i];this.c=c;return this.m=e?{k,i,x:e[0],lvl:e[1],but:e[2]}:null},

@@ -88,22 +88,28 @@ const Player=(()=>{
   function finish(){
     P.end=true;P.run=false;P.ask=0;Musique.stop();beep(880,250);buzz([120,80,240]);Voix.dire(P.o.suite&&P.o.suite.length?`${ton('bloc')} Dis-moi comment c’était, puis on enchaîne.`:`${ton('fin')} Comment c’était ?`);
     Capteur.fermer();bilan()}
+  // Réponse, puis sa description pour des répétitions, une tenue et du cardio.
+  const REPONSES=[['easy','Facile','4 ou plus en réserve','je pouvais tenir bien plus','je pouvais parler'],['good','Juste bien','1 à 3 en réserve','encore quelques secondes','souffle court'],['tough','Difficile, mais terminé','j’ai lutté jusqu’au bout','j’ai lutté jusqu’au bout','j’ai lutté jusqu’au bout'],['partial','Pas terminé','j’ai coupé avant la fin','j’ai lâché avant la fin','j’ai dû m’arrêter']];
+  // Hors défi, les tours se comptent entiers. Sinon chaque série se corrige, plus vite quand la dose est longue.
+  const entiers=r=>r.on&&!r.defi,pas=(r,n=r.on||r.reps)=>r.e.kind==='reps'||n<=20?1:n>120?15:5;
+  function series(){const r=P.r,l=P.log,T=entiers(r),p=pas(r),u=T?'Un tour':r.e.kind==='reps'?'Une répétition':p>1?`${p} secondes`:'Une seconde',li=(n,v,i,s)=>`<div class="adj"><span>${n}</span><button data-p="minus" data-i="${i}" aria-label="${u} de moins${s}">${ico('minus')}</button><output>${v}</output><button data-p="plus" data-i="${i}" aria-label="${u} de plus${s}">${ico('plus')}</button></div>`;
+    return T?li('Tours complets',`${l.filter(v=>v>=r.on).length} sur ${r.sets}`,0,''):l.map((v,i)=>li(`${r.on?'Tour':'Série'} ${i+1}`,r.e.kind==='reps'?v:v+' s',i,`, ${r.on?'tour':'série'} ${i+1}`)).join('')}
   // Écran de fin : le muscle travaillé se colore. Les répétitions restent corrigeables, la dernière série comprise.
   function bilan(){
-    const r=P.r,e=r.e,reps=e.kind==='reps',l=P.log,u=reps?'':' s',liste=l.length>1?`${l.slice(0,-1).join(', ')} et ${l[l.length-1]}`:l[0],suivant=(P.o.suite||[])[0],neuf=!P.vuFin;P.vuFin=1;
+    const r=P.r,e=r.e,flow=e.kind==='flow',l=P.log,u=e.kind==='reps'?'':' s',liste=l.length>1?`${l.slice(0,-1).join(', ')} et ${l[l.length-1]}`:l[0],suivant=(P.o.suite||[])[0],neuf=!P.vuFin;P.vuFin=1;
     const corps=Muscle.corps(Muscle.poids([P.x]),Muscle.dos([P.x]),'',`Muscles travaillés : ${Corps?Corps.names(Muscle.de(P.x,'m')).join(', '):''}`);
     el.className='sn pl-end';
     el.innerHTML=`<header><button class="ib" data-p="close" aria-label="Quitter sans enregistrer">${ico('x')}</button><div><strong>${variante(e,r.lvl).n}</strong><span>Terminé en ${mins(P.spent)} min</span></div></header>
       <div class="stage">${corps||FIG.tag(r.pose,e.st||0)}</div><div class="fin"><h2 class="gros">${Muscle.fini(P.x)}</h2><p>${e.kind==='flow'?`${r.sets} mouvements`:`${liste}${u}${r.side>1?' par côté':''}. ${l.every(n=>n===(r.on||r.reps))?'Comme prévu.':`Prévu : ${rxText(r)}.`}`}</p>
-      ${reps?`<details class="corr" ${P.corr?'open':''}><summary>Corriger une série</summary>${l.map((n,i)=>`<div class="adj"><span>Série ${i+1}</span><button data-p="minus" data-i="${i}" aria-label="Une répétition de moins, série ${i+1}">${ico('minus')}</button><output>${n}</output><button data-p="plus" data-i="${i}" aria-label="Une répétition de plus, série ${i+1}">${ico('plus')}</button></div>`).join('')}</details>`:''}
+      ${flow||P.non?'':`<details class="corr" ${P.corr?'open':''}><summary>Corriger ${r.on?'les tours':'une série'}</summary>${series()}</details>`}
       ${P.vu.some(Boolean)?`<p class="capt">Capteur : ${l.map((_,i)=>lu(i)||'rien').join(' ; ')}${!r.on&&P.vu.every(Boolean)&&P.vu.some((v,i)=>v.n!==l[i])?' <button data-p="captot">Utiliser</button>':''}</p>`:''}
-      ${e.kind==='flow'?'<button class="go" data-feel="good">Enregistrer</button>':`<h3>Comment c’était ?</h3><div class="feels">${[['easy','Facile','4 ou plus en réserve','je pouvais parler'],['good','Juste bien','1 à 3 en réserve','souffle court'],['hard','Trop dur','j’ai lutté ou coupé','j’ai dû m’arrêter']].map(f=>`<button data-feel="${f[0]}"><b>${f[1]}</b><span>${f[r.on?3:2]}</span></button>`).join('')}</div>`}
-      <p class="note1">${e.kind==='flow'?'':'Ta réponse enregistre le bloc.'}${suivant?` Ensuite : ${EXO[suivant.x].n.toLowerCase()}.`:''}</p></div>`;
+      ${flow?'<button class="go" data-feel="good">Enregistrer</button>':P.non?`<h3>Qu’as-tu vraiment fait ?</h3><div class="corr">${series()}</div><button class="go" data-feel="partial">Enregistrer</button>`:`<h3>Comment c’était ?</h3><div class="feels">${REPONSES.map(f=>`<button ${f[0]==='partial'?'data-p="non"':`data-feel="${f[0]}"`}><b>${f[1]}</b><span>${f[r.on?4:e.kind==='hold'?3:2]}</span></button>`).join('')}</div>`}
+      <p class="note1">${flow?'':P.non?'<button data-p="non">Changer de réponse</button>':'Ta réponse enregistre, sauf « Pas terminé ».'}${suivant?` Ensuite : ${EXO[suivant.x].n.toLowerCase()}.`:''}</p></div>`;
     Muscle.peindre(el,neuf?600:0)}
   el.addEventListener('click',ev=>{
     const f=ev.target.closest('[data-feel]');
     if(f&&P){const q=P,b=clone(prog(q.x)),n=saveWork(q.d,q.id,q.x,q.log,f.dataset.feel,q.spent,Date.now()),nx=(q.o.suite||[])[0];close();if(nx)open(nx.d,nx.id,nx.x,null,{series:nx.series,suite:q.o.suite.slice(1)});
-      const e=EXO[q.x];App.toast((ovOf(q.d)||{}).ex?.[q.x]?'Enregistré. Ton IA le verra dans le prochain récap.':e.kind==='flow'?'Mobilité enregistrée.':n.lvl>b.lvl?`Niveau supérieur : ${e.lvls[n.lvl]}.`:n.reps>b.reps?`Enregistré. Prochaine fois : ${n.reps} ${e.kind==='hold'?'s':'répétitions'}.`:n.slow>(b.slow||0)?'Enregistré. Prochaine fois : descente plus lente.':n.reps<b.reps||n.lvl<b.lvl?'Enregistré. La prochaine séance sera allégée.':'Enregistré.');return}
+      const e=EXO[q.x];App.toast((ovOf(q.d)||{}).ex?.[q.x]?'Enregistré. Ton IA le verra dans le prochain récap.':e.kind==='flow'?'Mobilité enregistrée.':f.dataset.feel==='tough'?'Enregistré. Prochaine fois : même dose.':n.lvl>b.lvl?`Niveau supérieur : ${e.lvls[n.lvl]}.`:n.reps>b.reps?`Enregistré. Prochaine fois : ${n.reps} ${e.kind==='hold'?'s':'répétitions'}.`:n.slow>(b.slow||0)?'Enregistré. Prochaine fois : descente plus lente.':n.reps<b.reps||n.lvl<b.lvl?'Enregistré. La prochaine séance sera allégée.':'Enregistré.');return}
     const b=ev.target.closest('[data-p]');if(!b||!P)return;const a=b.dataset.p,s=!P.end&&cur();
     if(a==='close'){if(P.i===0||s.ch||Date.now()-P.ask<4000)return close();P.ask=Date.now();P.run=false;if(!P.end)draw();App.toast('Touche encore la croix pour quitter sans enregistrer.');return}
     if(a==='pause'){P.run=!P.run;if(!P.run){Voix.taire();Musique.stop()}if(P.cap&&s.set!=null)Capteur.actif=P.run;beep(600,40);b.innerHTML=ico(P.run?'pause':'play');b.setAttribute('aria-label',P.run?'Pause':'Relancer le chrono');el.classList.toggle('pz',!P.run)}
@@ -117,7 +123,9 @@ const Player=(()=>{
     if(a==='captot'){P.log=P.log.map((v,i)=>P.vu[i].n);bilan()}
     if(a==='mus'){const v=!S().mus;Store.set(s=>{s.mus=v;if(v)s.son=true});if(!v)Musique.stop();draw();App.toast(v?'Musique calée sur ton rythme.':'Musique coupée.')}
     if(a==='son'){if(S().mus)Musique.stop();const m=Voix.suivant();draw();Voix.preparer().then(()=>{App.toast({voix:Voix.prete?'Voix et bips.':'Aucune voix française trouvée sur cet appareil. Les bips restent actifs.',bips:'Bips seuls.',muet:'Son coupé.'}[m]);if(m==='voix')Voix.dire('Coach vocal activé.')})}
-    if(b.dataset.i){const i=+b.dataset.i;P.corr=1;P.log[i]=Math.max(0,P.log[i]+(a==='plus'?1:-1));bilan();el.querySelector(`[data-p=${a}][data-i="${i}"]`).focus();return}
+    if(a==='non'){P.non=!P.non;bilan();el.querySelector(P.non?'.corr button':'[data-p=non]')?.focus()}
+    if(b.dataset.i){const i=+b.dataset.i,r=P.r,l=P.log,plus=a==='plus';P.corr=1;
+      if(entiers(r)){const j=plus?l.findIndex(v=>v<r.on):l.findLastIndex(v=>v>=r.on);if(plus&&j>=0)l[j]=r.on;else if(j>=0)l.fill(0,j)}else l[i]=Math.max(0,l[i]+(plus?1:-1)*pas(r));bilan();el.querySelector(`[data-p=${a}][data-i="${i}"]`)?.focus();return}
     if(a==='minus'||a==='plus'){const q=P.st.slice(0,P.i).reverse().find(z=>z.set!=null);P.log[q.set]=Math.max(0,P.log[q.set]+(a==='plus'?1:-1));document.getElementById('adj').textContent=P.log[q.set]}
   });
   // Verrou de poche : seul un appui long le retire.

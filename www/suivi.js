@@ -1,12 +1,12 @@
 // Suivi du corps et motivation : récupération par muscle, défis, photos, musique.
 
 /* ---------- Récupération ---------- */
-// Estimation tirée du temps passé et du travail noté, pas une mesure. 24 h, plus 6 h par série principale, 12 h si la séance était trop dure, 72 h au plus.
+// Estimation tirée du temps passé et du travail noté, pas une mesure. 24 h, plus 6 h par série principale, 12 h si la séance était difficile ou pas terminée, 72 h au plus.
 const Recup={
   poids(w){const e=EXO[w.x],n=e.kind==='interval'?w.sets.reduce((a,b)=>a+b,0)/180:w.sets.filter(v=>v>0).length*(w.side>1?1:1);return n},
   etat(now=Date.now()){const o={};
     for(const w of allWork()){const e=EXO[w.x];if(!e||e.kind==='flow')continue;const at=w.at||+dt(w.d),h=(now-at)/36e5;if(h<0||h>72)continue;const p=typeof P3!=='undefined'&&P3[(e.poses||[])[w.lvl]||e.pose];if(!p)continue;const n=this.poids(w);
-      for(const[l,k]of[[p.m,1],[p.s,.4]])for(const q of l||[]){const m=q.split('.')[0],need=Math.min(72,(24+6*n+(w.feel==='hard'?12:0))*(k<1?.6:1)),v=1-h/need;if(v>0&&v>(o[m]?o[m].v:0))o[m]={v,h:Math.ceil(need-h)}}}
+      for(const[l,k]of[[p.m,1],[p.s,.4]])for(const q of l||[]){const m=q.split('.')[0],need=Math.min(72,(24+6*n+(lutte(w.feel)?12:0))*(k<1?.6:1)),v=1-h/need;if(v>0&&v>(o[m]?o[m].v:0))o[m]={v,h:Math.ceil(need-h)}}}
     return o},
 };
 

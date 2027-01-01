@@ -52,6 +52,27 @@ test('difficulté du jour : la prochaine dose part de la dose prévue, pas de la
   for (const [dif, fait] of [[0, 50], [-1, 38], [1, 60]]) assert.deepEqual(suite('plank', dif, 'good', defi), { fait, apres: 45 });
 });
 
+test('ressenti : « difficile, mais terminé » garde la dose, « pas terminé » allège comme « trop dur »', () => {
+  const a = pret(), p = (x, feel, from, sets = [1]) => a.json(`nextProg('${x}', ${JSON.stringify(sets)}, '${feel}', ${JSON.stringify(from)})`);
+  const hi = a.x('EXO.pushup.hi');
+  for (const [x, from] of [['pushup', { lvl: 1, reps: 10, slow: 1 }], ['pushup', { lvl: 1, reps: hi, slow: 2 }], ['pushup', { lvl: 1, reps: 2, slow: 0 }], ['plank', { lvl: 0, reps: 40, slow: 0 }], ['rope', { lvl: 1, reps: 0, slow: 0 }]]) {
+    assert.deepEqual(p(x, 'tough', from, [99, 99]), from, x); assert.deepEqual(p(x, 'partial', from), p(x, 'hard', from), x);
+  }
+  assert.equal(p('pushup', 'partial', { lvl: 1, reps: 10 }).reps, 9); assert.equal(p('plank', 'partial', { lvl: 0, reps: 40 }).reps, 35); assert.equal(p('rope', 'partial', { lvl: 1 }).lvl, 0);
+  // Un défi garde aussi la dose de base, pas celle du jour.
+  a.x("Store.set(s => { s.prog.pushup = { lvl: 1, reps: 12, slow: 0 }; s.tests = [{ d: ymd(), pushup: 30 }]; s.defi = { k: 'pushup', but: 40, d: ymd() }; }); saveWork(ymd(), 'x1', 'pushup', [15, 15], 'tough', 60)");
+  assert.deepEqual(a.json("prog('pushup')"), { lvl: 1, reps: 12, slow: 0 });
+});
+
+test('ressenti : figure, récupération et récap distinguent les réponses, « trop dur » garde son sens', () => {
+  const a = pret('2026-12-29T18:00:00'), pose = (feel, sets = [12, 12, 12]) => a.x(`Store.edit(ymd(), D => { D.done.b0 = { at: Date.now() - 36e5, x: 'pushup', lvl: 1, sets: ${JSON.stringify(sets)}, side: 1, feel: ${JSON.stringify(feel)}, sec: 200 }; })`);
+  const repos = () => a.x('Recup.etat().pec.h'), recap = () => a.x('Coach.recap(mondayOf(ymd()), addD(mondayOf(ymd()), 7), {})').split('\n').find(l => l.includes('Pompes [niveau 1]'));
+  pose('good'); assert.ok(a.x("Figure.fait(['pushup', 1, 12])")); const h = repos();
+  for (const [f, texte] of [['hard', 'trop dur'], ['tough', 'difficile, mais terminé'], ['partial', 'pas terminé']]) { pose(f); assert.ok(!a.x("Figure.fait(['pushup', 1, 12])"), f); assert.equal(repos(), h + 12, f); assert.match(recap(), new RegExp('ressenti ' + texte + '$')); }
+  // Les séries corrigées comptent pour ce qu'elles sont : le record ne dépasse pas ce qui a été fait.
+  pose('partial', [9, 7, 0]); assert.equal(a.x("Defi.record('pushup')"), 9);
+});
+
 test('décocher rend la progression d’avant', () => {
   const a = pret(); const av = a.json("prog('pushup')");
   a.x("saveWork(ymd(), 'b1', 'pushup', [20, 20], 'easy', 60)"); assert.notDeepEqual(a.json("prog('pushup')"), av);
@@ -81,6 +102,28 @@ test('bloc terminé : une seule touche ne ferme pas l’écran de ressenti', () 
   // Une fois le ressenti donné, le bloc est enregistré et l'écran se ferme sans rien demander.
   s.el.ecoute.click({ target: { closest: q => q === '[data-feel]' ? { dataset: { feel: 'good' } } : null } });
   assert.ok(!s.ouvert()); assert.ok(s.a.x(`Store.day(ymd()).done.essai`));
+});
+const repond = (s, feel) => s.el.ecoute.click({ target: { closest: q => q === '[data-feel]' ? { dataset: { feel } } : null } });
+const corrige = (s, p, i) => s.el.ecoute.click({ target: { closest: q => q === '[data-p]' ? { dataset: { p, i: String(i) } } : null } });
+test('pas terminé : chaque série se corrige avant d’enregistrer, en répétitions, en secondes ou en tours', () => {
+  for (const [x, pas] of [['pushup', 1], ['plank', 5]]) {
+    const s = seance(x), dose = s.a.x(`rx('${x}').reps`), n = s.a.x(`rx('${x}').sets`), av = s.a.json(`prog('${x}')`); s.finir();
+    for (const t of ['Facile', 'Juste bien', 'Difficile, mais terminé', 'Pas terminé']) assert.ok(s.el.innerHTML.includes(t), x + t);
+    s.touche('non'); assert.ok(s.ouvert()); assert.equal(s.a.x(`Object.keys(Store.day(ymd()).done || {}).length`), 0);
+    assert.equal(s.el.innerHTML.split('data-p="plus"').length - 1, n); assert.ok(!s.el.innerHTML.includes('data-feel="good"'));
+    for (let i = 0; i < n; i++) for (let v = 0; v < dose / pas; v++) corrige(s, 'plus', i);
+    corrige(s, 'minus', n - 1); repond(s, 'partial');
+    const w = s.a.json('Store.day(ymd()).done.essai'); assert.equal(w.feel, 'partial'); assert.deepEqual(w.sets, [...Array(n - 1).fill(dose), dose - pas]); assert.equal(w.nx.reps, av.reps - pas);
+  }
+  const s = seance('rope'), { on, sets } = s.a.json("rx('rope')"); s.finir(); s.touche('non'); assert.equal(s.el.innerHTML.split('data-p="plus"').length - 1, 1);
+  for (let i = 0; i < 4; i++) corrige(s, 'plus', 0); corrige(s, 'minus', 0); repond(s, 'partial');
+  assert.deepEqual(s.a.json('Store.day(ymd()).done.essai.sets'), Array.from({ length: sets }, (_, i) => i < 3 ? on : 0));
+});
+test('pas terminé : on peut changer de réponse, et un défi à la corde se corrige en secondes', () => {
+  const s = seance('pushup'); s.finir(); s.touche('non'); s.touche('non'); assert.ok(s.el.innerHTML.includes('data-feel="tough"')); repond(s, 'tough');
+  assert.equal(s.a.json('Store.day(ymd()).done.essai').feel, 'tough'); assert.match(s.a.c.dit, /même dose/);
+  const c = seance('pushup'); c.a.x("Store.set(s => { s.tests = [{ d: ymd(), corde: 100 }]; s.defi = { k: 'corde', but: 180, d: ymd() }; }); Player.open(ymd(), 'defi', 'rope')"); c.finir(); c.touche('non');
+  const avant = c.a.json("rx('rope')"); assert.ok(avant.defi); corrige(c, 'plus', 0); repond(c, 'partial'); assert.deepEqual(c.a.json('Store.day(ymd()).done.defi.sets').slice(0, 2), [5, 0]);
 });
 test('réunion : aucun bloc dedans, et chacun garde son créneau', () => {
   const a = pret(); a.x('Store.set(s => { s.reu = [{ d: addD(ymd(), 1), a: 600, b: 780 }]; })');

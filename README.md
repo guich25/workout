@@ -120,6 +120,7 @@ La voix est celle du téléphone. Sans voix française installée, l'application
 
 - **Remplacements** : `real()` choisit un exercice possible selon le lieu du jour (`Lieu`), le matériel et les exclusions. `Adapte` ne change que la journée en cours.
 - **Échauffement** : trois gestes de 30 s (`CHAUFFE`) si aucun bloc n'a été fait depuis 90 minutes. Il se désactive dans Réglages, « Séance et voix ».
+- **Ressenti** : « Facile » et « Juste bien » font progresser, « Difficile, mais terminé » garde la dose, « Pas terminé » l'allège après correction des séries. Les anciennes réponses « Trop dur » restent dans l'historique.
 - **Parcours** (`PARCOURS`) : autre répartition des blocs, à partir de la date du choix. Les jours passés ne changent pas.
 - **Figures** (`FIGURES`) : une étape est validée par trois séries propres. Les exercices marqués `avance` ne sont jamais proposés au hasard.
 - **Contre la montre** (`CIRCUITS`, `Chrono`) : quantités fixes, meilleur temps gardé dans `state.chrono`.
