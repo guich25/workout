@@ -56,7 +56,7 @@ function rx0(x,d){
     return{...r,on,off,defi:!!F,cad:c,vite,bpm:e.bpm&&Math.round(e.bpm*c/2)*2,cadence:i=>c*(vite&&i%2?1.08:1),sets:n,sec:n*(on+off)-off}}
   if(e.kind==='flow')return{...r,sets:e.flow.length,sec:e.flow.reduce((a,f)=>a+f[2]+5,0)};
   let sets=e.sets+(pi>0&&EXTRA.includes(x)?1:0);if(easy||w===1)sets=Math.max(2,e.sets-1);if(F)sets=easy?F.sets-1:F.sets;sets=allege(d,o.series??sets);const rest=o.repos??(F?90:e.rest);
-  if(e.kind==='hold'){const sd=e.side?2:1;s.reps=Math.max(5,s.reps);const t=F?F.reps:s.reps;return{...r,sets,reps:t,defi:!!F,...(F?{base:s.reps}:{}),rest,side:sd,sec:sets*sd*t+sets*(sd-1)*10+(sets-1)*rest}};
+  if(e.kind==='hold'){const sd=e.side?2:1;s.reps=Math.max(5,s.reps);const t=F?F.reps:s.reps;return{...r,sets,reps:t,defi:!!F,base:s.reps,rest,side:sd,sec:sets*sd*t+sets*(sd-1)*10+(sets-1)*rest}};
   const cle=o.rythme||(F?'regulier':rythme(x,d,easy,w)),T=RYTHMES[cle],ph=tempo(e,cle,s.slow||0),reps=o.repetitions??(F?F.reps:T?Math.max(Math.min(e.lo,s.reps),Math.round(s.reps*T.k)):s.reps),pause=o.repos??(T&&T.repos?Math.max(rest,Math.min(90,rest+T.repos)):rest),one=ph.reduce((a,p)=>a+p[1],0),sd=e.side?2:1;
   return{...r,cle,ry:T,sets,reps,defi:!!F,base:o.repetitions??s.reps,rest:pause,ph,one,side:sd,sec:sets*sd*reps*one+(sets*(sd-1))*10+(sets-1)*pause};
 }

@@ -34,6 +34,24 @@ test('progression : une tenue ne descend jamais sous 5 s, même « plus facile �
   assert.equal(a.x("nextProg('pushup', [3], 'hard', { lvl: 0, reps: 3, slow: 0 }).reps"), 2);
 });
 
+test('difficulté du jour : la prochaine dose part de la dose prévue, pas de la dose adaptée', () => {
+  const suite = (x, dif, feel = 'good', avant = '') => {
+    const a = pret(); a.x(`Store.set(s => { s.prog.${x} = { lvl: 0, reps: 40, slow: 0 }; }); ${avant}; Store.edit(ymd(), D => { D.ad = { dif: ${dif} }; })`);
+    const r = a.json(`rx('${x}')`); a.x(`saveWork(ymd(), 'b1', '${x}', Array(${r.sets}).fill(${r.reps}), '${feel}', 60)`);
+    return { fait: r.reps, apres: a.x(`prog('${x}').reps`) };
+  };
+  for (const x of ['plank', 'side']) for (const [dif, fait] of [[0, 40], [-1, 30], [1, 48]]) {
+    assert.deepEqual(suite(x, dif), { fait, apres: 45 }, `${x}, difficulté ${dif}`);
+    assert.equal(suite(x, dif, 'easy').apres, 50); assert.equal(suite(x, dif, 'hard').apres, 35);
+  }
+  // La durée imposée par une semaine adaptée reste la base, comme les jours sans réglage de difficulté.
+  const ia = "Store.set(s => { s.sem = { [mondayOf(ymd())]: { ex: { plank: { repetitions: 25, series: 4 } } } }; })";
+  for (const [dif, fait] of [[0, 25], [-1, 19], [1, 30]]) assert.deepEqual(suite('plank', dif, 'good', ia), { fait, apres: 30 });
+  // Un défi en cours impose sa durée, sans toucher à la base.
+  const defi = "Store.set(s => { s.tests = [{ d: ymd(), plank: 100 }]; s.defi = { k: 'plank', but: 120, d: ymd() }; })";
+  for (const [dif, fait] of [[0, 50], [-1, 38], [1, 60]]) assert.deepEqual(suite('plank', dif, 'good', defi), { fait, apres: 45 });
+});
+
 test('décocher rend la progression d’avant', () => {
   const a = pret(); const av = a.json("prog('pushup')");
   a.x("saveWork(ymd(), 'b1', 'pushup', [20, 20], 'easy', 60)"); assert.notDeepEqual(a.json("prog('pushup')"), av);
