@@ -64,4 +64,23 @@ contenu=$("$outils/aapt2" dump badging "$apk")
 [[ $contenu == "package: name='com.guich25.workout' versionCode='$code' versionName='$nom' "* ]] || erreur "L'APK ne correspond pas à la version $nom ($code)."
 [[ $contenu != *application-debuggable* ]] || erreur "L'APK est une version de débogage."
 
-gh release create "$tag" "$apk" --target "$GITHUB_SHA" --latest --title "Workout $nom" --notes "À installer par-dessus la version précédente : tes données sont conservées."
+# Cartes terminées citées (« Closes #N », « Refs #N ») par les commits depuis la version précédente. Tout échec sort en erreur, sans rien afficher.
+nouveautes() {
+  local lu depuis numeros cartes titres liste=
+  lu=$(timeout 60 gh api --paginate "repos/$GH_REPO/compare/$DERNIERE...$GITHUB_SHA?per_page=100" --jq '.base_commit.commit.committer.date, .commits[].commit.message') || return
+  depuis=${lu%%$'\n'*}
+  numeros=$(grep -oiE '\b(closes|refs) #[0-9]+' <<< "$lu" | grep -oE '[0-9]+' | sort -un | paste -sd,) || return 0
+  # Le titre reste un texte simple : mise en forme neutralisée, et personne n'est notifié par une mention.
+  cartes=$(timeout 60 gh api --paginate "repos/$GH_REPO/issues?state=closed&since=$depuis&per_page=100" --jq '.[]
+    | select((.number | IN('"$numeros"')) and .pull_request == null and .state_reason == "completed" and .closed_at >= "'"$depuis"'")
+    | (if any(.labels[]; .name == "bug") then "Corrections" else "Nouveautés" end) + "- "
+      + (.title | gsub("\\s+"; " ") | gsub("(?<c>[\\\\`*_~<>&|\\[\\]])"; "\\\(.c)") | gsub("@"; "@\u200b")) + " (#\(.number))"') || return
+  for titres in Nouveautés Corrections; do
+    lu=$(sed -n "s/^$titres- /- /p" <<< "$cartes")
+    [[ -z $lu ]] || liste+="## $titres"$'\n\n'"$lu"$'\n\n'
+  done
+  ((${#liste} < 50000)) || return   # GitHub refuse un texte trop long
+  printf '%s.' "$liste"   # le point garde les lignes vides de la fin
+}
+notes=$(nouveautes) || { echo "::warning::Notes de version indisponibles : texte habituel."; notes=; }
+gh release create "$tag" "$apk" --target "$GITHUB_SHA" --latest --title "Workout $nom" --notes "${notes%.}À installer par-dessus la version précédente : tes données sont conservées."

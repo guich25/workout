@@ -74,7 +74,9 @@ const Native={on:!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNa
     const v=String(o&&o.tag_name).replace(/^v/,''),n=lire(v),m=lire(this.version);
     if(!n||!m||!Array.isArray(o.assets)||!(a=o.assets.find(a=>a&&a.name==='workout.apk')))return{cas:'illisible'};
     const i=n.findIndex((x,k)=>x!==m[k]);
-    return i>=0&&n[i]>m[i]?{cas:'neuve',v,mo:Math.round(a.size/1e6),url:`https://github.com/guich25/workout/releases/download/v${v}/workout.apk`}:{cas:'ajour'}},
+    return i>=0&&n[i]>m[i]?{cas:'neuve',v,notes:this.notes(o.body),mo:Math.round(a.size/1e6),url:`https://github.com/guich25/workout/releases/download/v${v}/workout.apk`}:{cas:'ajour'}},
+  // Notes écrites par scripts/publier.sh : titres « ## » et lignes « - », rendus en texte simple, sans numéro de carte.
+  notes:t=>String(t).split(/\r?\n/).filter(l=>/^(##|-) /.test(l)).map(l=>({titre:l[0]==='#',t:l.replace(/^\S+ /,'').replace(/ \(#\d+\)$/,'').replace(/\\([^\w\s])/g,'$1')})),
   awake(on){if(this.Screen)this.Screen.keepOn({on}).catch(()=>{})},
 };
 document.addEventListener('visibilitychange',()=>Native.dire());

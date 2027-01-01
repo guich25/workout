@@ -35,7 +35,7 @@ L'APK `release` sort non signé. Pour qu'une mise à jour s'installe sans perdre
 
 ## Publier une version
 
-Augmenter `versionCode` et `versionName` (`1.2.3`) dans `android/app/build.gradle`, puis pousser sur `main`. Si les tests et l'essai sur émulateur passent, GitHub Actions signe l'APK et crée la release `v<versionName>`, avec le fichier `workout.apk`. Une version déjà publiée n'est jamais remplacée. Si `versionCode` n'augmente pas, ou si le certificat n'est pas celui de la version installée, rien n'est publié.
+Augmenter `versionCode` et `versionName` (`1.2.3`) dans `android/app/build.gradle`, puis pousser sur `main`. Si les tests et l'essai sur émulateur passent, GitHub Actions signe l'APK et crée la release `v<versionName>`, avec le fichier `workout.apk`. Ses notes listent les cartes terminées que citent les commits depuis la version précédente (« Closes #N », « Refs #N ») : libellé `bug` dans les corrections, le reste dans les nouveautés. Une version déjà publiée n'est jamais remplacée. Si `versionCode` n'augmente pas, ou si le certificat n'est pas celui de la version installée, rien n'est publié.
 
 La clé se donne une seule fois, dans l'environnement GitHub `publication`, lisible depuis `main` seulement. Ne pas l'enregistrer dans les secrets du dépôt : toutes les branches pourraient la lire.
 
@@ -154,7 +154,7 @@ Les répartitions, seuils et gestes d'échauffement sont des choix de l'applicat
 - **Widget** (`ActionWidget.java`) : il lit la liste préparée par la page et se redessine à chaque action, à chaque rappel et toutes les 30 minutes.
 - **Agenda** (`AgendaPlugin.java`) : seules les heures des rendez-vous occupés sont lues. Elles restent dans un cache local, hors sauvegarde, récap et synchronisation. L'heure d'origine de l'action est conservée dans `prevu`.
 - **Code-barres** (`ProduitPlugin.java`) : lecteur des services Google Play, puis recherche dans [Open Food Facts](https://world.openfoodfacts.org) (licence ODbL). Seul le numéro est envoyé. Une valeur absente de la base reste vide.
-- **Mises à jour** (`Native.maj`) : dans Réglages, un bouton compare la version installée à la dernière release GitHub, sans compte. Rien n'est demandé tant qu'on ne le touche pas.
+- **Mises à jour** (`Native.maj`) : dans Réglages, un bouton compare la version installée à la dernière release GitHub, sans compte, et montre ses notes. Rien n'est demandé tant qu'on ne le touche pas.
 - **Capteurs** (`CapteurPlugin.java`, `CAPTE`) : comptage expérimental. Les seuils sont des choix, réglés sur des signaux simulés et jamais sur un vrai téléphone. Le compte est proposé, il ne remplace pas celui de la séance.
 
 ## Corps 3D

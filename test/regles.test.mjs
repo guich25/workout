@@ -1078,6 +1078,13 @@ test('mise à jour : seule une version plus récente se télécharge, depuis le 
   }
   for (const [dispo, moi] of [['v0.16.0', '0.16.0'], ['v0.9.0', '0.16.0'], ['v0.16.0', '1.0.0']]) { const r = await verifier(dispo, moi); assert.match(r.dit, /à jour/); assert.doesNotMatch(r.dit, /href/); }
 });
+test('mise à jour : les notes de la version se lisent avant le téléchargement, en texte simple', async () => {
+  const avec = body => verifier({ ok: true, status: 200, json: async () => ({ tag_name: 'v0.17.0', body, assets: [{ name: 'workout.apk', size: 62.7e6 }] }) });
+  let r = await avec('## Nouveautés\r\n\r\n- Voir mes \\*progrès\\* (#32)\r\n\r\n## Corrections\n\n- Garder \\<img src=x onerror=alert(1)\\> @\u200bmoi (#31)\n\nÀ installer par-dessus.');
+  assert.match(r.dit, /<h3>Nouveautés<\/h3><ul class="cues"><li>Voir mes \*progrès\*<\/li><\/ul><h3>Corrections<\/h3><ul class="cues"><li>Garder &lt;img src=x onerror=alert\(1\)(>|&gt;) @\u200bmoi<\/li><\/ul>/);
+  assert.doesNotMatch(r.dit, /<img|par-dessus\./); assert.ok(r.dit.indexOf('Corrections') < r.dit.indexOf('href='));
+  for (const body of [undefined, null, 12, 'À installer par-dessus la version précédente.']) { r = await avec(body); assert.match(r.dit, /href=/); assert.doesNotMatch(r.dit, /<h3>|<ul/); }
+});
 test('mise à jour : hors connexion, sans version publiée ou réponse illisible, un message clair', async () => {
   const json = v => ({ ok: true, status: 200, json: async () => v });
   for (const [x, dit] of [[new TypeError('Failed to fetch'), /connexion/], [{ ok: false, status: 404 }, /Aucune version/], [{ ok: false, status: 403 }, /réponse inattendue/], [{ ok: true, status: 200, json: async () => { throw new SyntaxError(); } }, /réponse inattendue/],

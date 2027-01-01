@@ -536,7 +536,7 @@ const ACT={
   ask:async()=>{const p=await Native.ask();toast(p==='granted'?'Rappels activés.':'Refusé. Tu peux les autoriser dans les réglages Android de l’application.')},
   exact:()=>Native.askExact(),
   maj:async()=>{open('<h2>Mises à jour</h2><div id="maj" role="status"><p>Recherche en cours…</p></div>');const r=await Native.maj(),z=$('#maj'),v=esc(Native.version||'inconnue');if(z)z.innerHTML={
-    neuve:`<p>Ta version : <b>${v}</b><br>Version disponible : <b>${r.v}</b></p><p class="hint">${r.mo?`Environ ${r.mo} Mo. `:''}Ouvre le fichier téléchargé : il s’installe par-dessus et garde tes données.</p><div class="act"><a class="go" href="${r.url}" target="_blank" rel="noopener">Télécharger</a></div>`,
+    neuve:`<p>Ta version : <b>${v}</b><br>Version disponible : <b>${r.v}</b></p>${(r.notes||[]).map((n,i,l)=>n.titre?`<h3>${esc(n.t)}</h3>`:`${i&&!l[i-1].titre?'':'<ul class="cues">'}<li>${esc(n.t)}</li>${l[i+1]&&!l[i+1].titre?'':'</ul>'}`).join('')}<p class="hint">${r.mo?`Environ ${r.mo} Mo. `:''}Ouvre le fichier téléchargé : il s’installe par-dessus et garde tes données.</p><div class="act"><a class="go" href="${r.url}" target="_blank" rel="noopener">Télécharger</a></div>`,
     ajour:`<p>Ton application est à jour : version <b>${v}</b>.</p>`,aucune:`<p>Aucune version n’est encore publiée. Ta version : <b>${v}</b>.</p>`,
     reseau:'<p>La vérification a échoué. Regarde ta connexion, puis réessaie.</p>',illisible:'<p>La vérification a échoué : GitHub a donné une réponse inattendue. Réessaie plus tard.</p>'}[r.cas]},
   voix:voixSheet,voixk:async b=>{await Voix.choisir(b.dataset.k);await voixSheet();Voix.dire('Série 2 sur 3. Descends doucement, encore dix secondes.')},
