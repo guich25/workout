@@ -139,6 +139,7 @@ La voix est celle du téléphone. Sans voix française installée, l'application
 - **Échauffement** : trois gestes de 30 s (`CHAUFFE`) si aucun bloc n'a été fait depuis 90 minutes. Il se désactive dans Réglages, « Séance et voix ».
 - **Ressenti** : « Facile » et « Juste bien » font progresser, « Difficile, mais terminé » garde la dose, « Pas terminé » l'allège après correction des séries. Les anciennes réponses « Trop dur » restent dans l'historique.
 - **Évolution** : dans Progrès, « Défis et records », toucher un record montre la meilleure série de chaque séance et les changements de variante.
+- **Pause entre deux blocs** (`pauseEntre`) : dans une séance à plusieurs blocs, le repos du bloc fini quand le même muscle principal revient, une minute après du cardio, rien avant la mobilité. La durée annoncée la compte.
 - **Séance interrompue** (`Player`, clé locale `workout.seance`) : la séance en cours est gardée sur l'appareil, hors de la sauvegarde et de la synchronisation. Elle se reprend le jour même. Enregistrer seulement les séries faites coche le bloc, sans ressenti : la prochaine dose ne change pas.
 - **Parcours** (`PARCOURS`) : autre répartition des blocs, à partir de la date du choix. Les jours passés ne changent pas.
 - **Figures** (`FIGURES`) : une étape est validée par trois séries propres. Les exercices marqués `avance` ne sont jamais proposés au hasard.

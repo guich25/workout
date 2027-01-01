@@ -266,6 +266,35 @@ test('autre séance lancée pendant qu’une attend : les séries en attente son
   b.a.x("Player.open(ymd(), 'autre', 'goblet')"); b.touche('next'); b.touche('fini'); assert.equal(jour(b.a).sets.length, 1); assert.equal(b.a.x('Player.active.id'), 'autre');
   const c = couper(s, '2026-12-28T09:10:00'); c.a.x("Player.open(ymd(), 'essai', 'pushup')"); assert.equal(pas(c.a).i, 2, 'le même bloc reprend où il en était');
 });
+test('pause entre deux blocs : même muscle ou après le cardio, jamais avant la mobilité', () => {
+  const a = pret(), p = (x, y) => a.x(`pauseEntre(rx('${x}'), '${y}')`);
+  assert.equal(p('pushup', 'dips'), a.x("rx('pushup').rest")); assert.ok(p('pushup', 'dips') > 0);
+  assert.equal(p('bicycle', 'plank'), a.x("rx('bicycle').off"), 'intervalle hors cardio');
+  assert.equal(p('rope', 'pushup'), 60); assert.equal(p('burpee', 'rope'), 60);
+  for (const [x, y] of [['pushup', 'row'], ['pushup', 'mob'], ['rope', 'mob'], ['mob', 'pushup'], ['calf', 'hang'], ['pushup', 'rope']]) assert.equal(p(x, y), 0, x + ' puis ' + y);
+});
+test('pause entre deux blocs : affichée après le ressenti, passée, allongée, reprise après une fermeture', () => {
+  const ouvrir = (x, y) => { const s = seance('pushup'); s.touche('close'); s.a.x(`globalThis.voix = []; Voix.dire = t => voix.push(t); Voix.preparer = () => ({ then: f => f() }); Store.set(s => { s.chauf = true; });
+    Player.open(ymd(), 'u1', '${x}', null, { series: 1, suite: [{ d: ymd(), id: 'u2', x: '${y}', series: 1 }] })`); s.finir(); ressenti(s, 'good'); return s; };
+  const s = ouvrir('pushup', 'dips'), nom = s.a.x("variante(EXO.dips, rx('dips').lvl).n"); assert.match(s.el.className, /pl-rest/);
+  assert.ok(s.el.innerHTML.includes(nom)); assert.match(s.el.innerHTML, /Passer la pause/); assert.match(s.el.innerHTML, /data-p="more"/);
+  const dit = s.a.json('voix').pop(); assert.match(dit, /^Pause, \d+ secondes\. Ensuite : /); assert.ok(dit.includes(s.a.x('EXO.dips.n')));
+  assert.equal(s.a.json('Player.active.o.chauffe').length, 0, 'pas d’échauffement en plus de la pause');
+  s.touche('more'); const dur = pas(s.a).dur; assert.equal(dur, s.a.x("rx('pushup').rest") + 15);
+  const b = couper(s, '2026-12-28T09:00:20'); b.a.x('Player.reprendre()'); const q = pas(b.a); assert.equal(q.x, 'dips'); assert.equal(q.dur, dur); assert.equal(q.el, 20, 'le temps passé hors de l’application compte');
+  s.touche('next'); assert.match(s.el.className, /pl-prep/); s.finir(); assert.equal(pas(s.a), null);
+  for (const [x, y] of [['pushup', 'row'], ['rope', 'mob']]) assert.match(ouvrir(x, y).el.className, /pl-prep/, x + ' puis ' + y);
+  const z = ouvrir('pushup', 'dips'); z.touche('close'); assert.ok(!z.ouvert());
+});
+test('« J’ai 5 minutes » : la durée compte les pauses et reste dans le temps choisi', () => {
+  const a = pret(); let pauses = 0;
+  for (const min of [3, 5, 10, 15, 20, 30]) for (const zone of ['', 'haut', 'bas', 'tronc', 'souffle']) for (let tour = 0; tour < 12; tour++) {
+    const l = a.json(`Eclair.propose(${min}, { zone: '${zone}', tour: ${tour} }).map(p => ({ sec: p.r.sec, x: p.x }))`), e = `Eclair.propose(${min}, { zone: '${zone}', tour: ${tour} }).map(p => p.r)`;
+    const t = a.x(`Eclair.total(${e})`), p = a.x(`(l => l.reduce((n, r, i) => n + (i ? pauseEntre(l[i - 1], r.x) : 0), 0))(${e})`); pauses += p;
+    assert.equal(t, l.reduce((n, r) => n + r.sec + 20, 0) + p); assert.ok(!l.length || a.x(`mins(${t})`) <= min, `${min} min ${zone} ${tour} : ${t} s`);
+  }
+  assert.ok(pauses > 0);
+});
 test('réunion : aucun bloc dedans, et chacun garde son créneau', () => {
   const a = pret(); a.x('Store.set(s => { s.reu = [{ d: addD(ymd(), 1), a: 600, b: 780 }]; })');
   const W = a.json("plan(addD(ymd(), 1)).filter(s => s.type === 'work').map(s => [s.time, s.time + duree(s)])");

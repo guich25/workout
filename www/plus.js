@@ -21,7 +21,11 @@ function allege(d,n,tours){const D=Store.day(d);if(tours&&Ceto.souple(d))n=Math.
 
 /* ---------- J'ai 5 minutes ---------- */
 const ZONES_S={haut:['Haut du corps',['poussee','tirage']],bas:['Bas du corps',['jambes']],tronc:['Abdos',['abdos']],souffle:['Souffle',['cardio']]};
+// Pause en secondes entre un bloc fini, de dose r, et le bloc y enchaîné : après le cardio, ou quand le même muscle revient. Rien avant la mobilité.
+const pauseEntre=(r,y)=>{const e=r.e,n=EXO[y];return n.kind==='flow'?0:e.g==='cardio'?60:e.mus&&e.mus===n.mus?r.on?r.off:r.rest:0};
 const Eclair={
+  // Durée d'une suite de blocs : travail, 20 s de mise en place par bloc et pauses.
+  total:l=>l.reduce((a,r,i)=>a+r.sec+20+(i?pauseEntre(l[i-1],r.x):0),0),
   // coupe une prescription pour qu'elle tienne dans un temps donné ; null si même une série dépasse
   coupe(r,sec,max=99){const un=r.on?r.on+r.off:r.e.kind==='flow'?0:(r.side||1)*(r.ph?r.reps*r.one:r.reps)+((r.side||1)-1)*10+r.rest,moins=r.on?r.off:r.rest;
     if(!un)return r.sec+8<=sec?r:null;const n=Math.min(r.sets,max,Math.floor((sec-8+moins)/un));return n<1||r.on&&n<Math.min(3,r.sets)?null:{...r,sets:n,sec:n*un-moins}},
@@ -35,7 +39,7 @@ const Eclair={
     const pris=new Set(prevus.map(p=>p.x)),jour=x=>{const m=EXO[x].mus;if(!m)return'Pour le souffle';if(!fin[m])return`${MUS[m]} : pas encore travaillés`;const h=(Date.now()-fin[m])/36e5;return`${MUS[m]} : ${h<20?'déjà travaillés aujourd’hui':h<44?'travaillés hier':`au repos depuis ${Math.round(h/24)} jours`}`};
     const autres=Object.keys(EXO).filter(x=>libre(x)&&!pris.has(x)&&EXO[x].kind!=='flow').map(x=>({x,why:jour(x),t:EXO[x].mus?fin[EXO[x].mus]||0:Date.now()-2*864e5})).sort((a,b)=>a.t-b.t);
     const l=[...prevus,...autres],k=l.length?tour*2%l.length:0;
-    for(const p of[...l.slice(k),...l.slice(0,k)]){const m=EXO[p.x].mus||EXO[p.x].g;if((zone?out.filter(q=>(EXO[q.x].mus||EXO[q.x].g)===m).length>1:mus.has(m))||out.length>=(min>15?6:4))continue;const r=this.coupe(rx(p.x,d),reste,min<=5?3:99);if(!r)continue;out.push({...p,r});mus.add(m);reste-=r.sec+20;if(reste<75)break}
+    for(const p of[...l.slice(k),...l.slice(0,k)]){const m=EXO[p.x].mus||EXO[p.x].g;if((zone?out.filter(q=>(EXO[q.x].mus||EXO[q.x].g)===m).length>1:mus.has(m))||out.length>=(min>15?6:4))continue;const pause=out.length?pauseEntre(out[out.length-1].r,p.x):0,r=this.coupe(rx(p.x,d),reste-pause,min<=5?3:99);if(!r)continue;out.push({...p,r});mus.add(m);reste-=r.sec+20+pause;if(reste<75)break}
     return out},
 };
 

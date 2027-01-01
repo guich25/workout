@@ -19,8 +19,8 @@ const Player=(()=>{
       return{t:q.t,tl:l.t,rep:q.rep,i:q.i,f:q.f,ph:ph[q.i][0],s,br:one/k<2?onde(2.6,s):br,fx:1}}
     const at=x=>p==='hipflex'?1-Math.exp(-Math.max(0,x)/1.6):.5-.5*Math.cos(x/(o.flow>1?o.flow:o.flow||e.kind==='flow'?5:p==='march'?2:3.5)*2*Math.PI);
     return{t:at(s),tl:at(s-RETARD),rep:0,ph:'',s,br:onde(1.7,s),fx:.88+.12*Math.sin(s*2.2)}}
-  function steps(r,ch=[]){
-    const o=[...ch.map(f=>({k:'hold',flow:f[4]||5,ch:1,dur:f[2],l:f[0],tip:f[3],pose:f[1]})),{k:'prep',dur:r.e.mains?12:8,l:'Prépare-toi',pose:r.pose}],e=r.e;
+  function steps(r,ch=[],pause=0){
+    const o=[...(pause?[{k:'rest',entre:1,dur:pause,l:'Pause',pose:r.pose}]:[]),...ch.map(f=>({k:'hold',flow:f[4]||5,ch:1,dur:f[2],l:f[0],tip:f[3],pose:f[1]})),{k:'prep',dur:r.e.mains?12:8,l:'Prépare-toi',pose:r.pose}],e=r.e;
     if(e.kind==='flow'){e.flow.forEach((f,i)=>{if(i)o.push({k:'rest',dur:5,l:'Change de position',short:1,pose:f[1]});o.push({k:'hold',flow:f[4]||5,dur:f[2],l:f[0],tip:f[3],pose:f[1],set:i})});return o}
     for(let i=0;i<r.sets;i++){
       if(i)o.push({k:'rest',dur:r.on?r.off:r.rest,l:'Repos',pose:r.pose,adj:!r.on&&e.kind!=='hold',short:r.on?1:0});
@@ -37,14 +37,14 @@ const Player=(()=>{
     garde.garder({s:photo()})}
   // Séance gardée, ou null si elle est d'un autre jour, déjà cochée ou illisible.
   function lue(s=garde.etat.s){try{const coche=q=>(Store.day(q.d).done||{})[q.id];if(!s||!EXO[s.x]||ymd(new Date(s.at))!==ymd()||coche(s))return null;
-    const r={...s.r,e:EXO[s.x],cadence:cadence(s.r.cad,s.r.vite)},o={...s.o,suite:(s.o.suite||[]).filter(q=>EXO[q.x]&&!coche(q))},st=steps(r,o.chauffe),z=st[s.i];
+    const r={...s.r,e:EXO[s.x],cadence:cadence(s.r.cad,s.r.vite)},o={...s.o,suite:(s.o.suite||[]).filter(q=>EXO[q.x]&&!coche(q))},st=steps(r,o.chauffe,o.pause),z=st[s.i];
     return st.every(q=>q.dur>0)&&s.log.length===st[st.length-1].set+1&&[...s.log,s.i,s.el,s.spent].every(v=>Number.isFinite(v)&&v>=0)&&(z||s.i===st.length)?{...clone(s),r,o,st}:null}catch(e){return null}}
-  // o : series, nombre de séries imposé ; suite, blocs à enchaîner ensuite ; at, séance à reprendre
+  // o : series, nombre de séries imposé ; suite, blocs à enchaîner ensuite ; pause, secondes de repos avant ce bloc ; at, séance à reprendre
   function open(d,id,x,at,o={}){
     if(!at&&meme(garde.etat.s,{d,id}))at=lue();
     if(at)P={...at,last:performance.now(),run:false,tick:-1,t0:Date.now()};
     else{const r0=rx(x,d),r=o.series&&r0.e.kind!=='flow'?Eclair.coupe(r0,1e6,o.series)||r0:r0,chauffe=o.chauffe??(S().chauf!==false&&r0.e.kind!=='flow'&&Eclair.froid()?CHAUFFE[CHAUFFE_G[r.e.g]]||[]:[]);
-      P={o:{...o,chauffe},d,id,x,r,vu:[],st:steps(r,chauffe),i:0,el:0,last:performance.now(),run:true,log:Array(r.sets).fill(0),tick:-1,t0:Date.now(),spent:0}}
+      P={o:{...o,chauffe},d,id,x,r,vu:[],st:steps(r,chauffe,o.pause),i:0,el:0,last:performance.now(),run:true,log:Array(r.sets).fill(0),tick:-1,t0:Date.now(),spent:0}}
     // Le repos a continué sans l'application, mais il en reste dix secondes pour se remettre en place. Une série reprend en pause.
     const s=cur();if(at&&s){s.dur=at.dur||s.dur;P.run=s.set==null;if(s.k==='rest')P.el=Math.max(P.el,Math.min(s.dur-10,P.el+(Date.now()-at.at)/1000));P.el=Math.min(s.dur-.01,P.el)}
     Native.awake(true);el.hidden=false;Voix.preparer().then(()=>{if(P&&P.i===0&&P.el<2)annonce()});document.body.classList.add('lock');if(s){draw();loop()}else{P.end=true;bilan()}el.querySelector('[data-p=pause]')?.focus()}
@@ -72,13 +72,14 @@ const Player=(()=>{
   // Coach vocal : ce qui change à chaque étape
   function annonce(){const s=cur(),r=P.r,e=r.e,rest=P.st.slice(P.i+1).find(q=>q.set!=null),n=q=>`${r.on?'Tour':'Série'} ${q.set+1} sur ${r.sets}`,cote=q=>q.sd?`, ${q.sd}`:'';
     if(s.k==='prep')Voix.dire(`${e.n}${r.kg?`, ${num(r.kg)} kilos`:''}. ${mains(r)}${r.on?`${r.sets} tours de ${r.on} secondes`:e.kind==='flow'?`${r.sets} mouvements`:`${r.sets} série${r.sets>1?'s':''} de ${r.reps} ${e.kind==='hold'?'secondes':'répétitions'}${r.side>1?' par côté':''}`}. ${r.ry?`Rythme ${r.ry.n.toLowerCase()}. `:''}${e.cue[0]}.`);
+    else if(s.entre)Voix.dire(`Pause, ${Math.round(s.dur)} secondes. Ensuite : ${e.n}.`);
     else if(s.k==='rest')Voix.dire((q=>q&&lu(q.set)&&!s.short?`J’ai compté ${lu(q.set)}. `:'')(P.st[P.i-1])+(s.short&&!r.on?`${s.l}.`:r.on?'Repos.':`Repos, ${Math.round(s.dur)} secondes.`));
     else if(s.k==='hold')Voix.dire(s.flow?`${s.l}. ${s.tip||''}`:r.on?`${s.l} !`:`${n(s)}${cote(s)}. ${s.l}.`)}
   const parole=(k,t,suite)=>{if(P.dit!==k){P.dit=k;if(P.run)Voix.dire(t,suite)}};
   // Le compte se dit au début de chaque répétition ; les phases longues sont nommées sur les deux premières.
   function compte(q){const r=P.r,p=r.ph[q.i],n=q.rep+1;if(q.i===0)Voix.dire(n===r.reps&&n>2?ton('der'):n<3&&r.one>=3?`${n}, ${p[0].toLowerCase()}`:String(n));else if(n<3&&p[1]>=1)Voix.dire(p[0].toLowerCase())}
   function loop(){cancelAnimationFrame(raf);const f=()=>{if(!P||P.end)return;const n=performance.now(),dt=Math.min(1.5,(n-P.last)/1000);P.last=n;
-      if(P.run){P.el+=cur().k==='rest'?Math.max(dt,0):dt;P.spent+=dt;FIG.pace(dt);if(P.el>=cur().dur){go(P.i+1,true);if(!P||P.end)return}}
+      if(P.run){P.el+=cur().k==='rest'?Math.max(dt,0):dt;if(!cur().entre)P.spent+=dt;FIG.pace(dt);if(P.el>=cur().dur){go(P.i+1,true);if(!P||P.end)return}}
       if(P.run)Musique.suit(P.i+'/'+P.t0,P.el,cur(),P.r);paint();raf=requestAnimationFrame(f)};P.last=performance.now();raf=requestAnimationFrame(f)}
   function draw(){garder();if(P.choix)return choix();
     const s=cur(),r=P.r,L=Charge.liste(),nx=P.st.slice(P.i+1).find(q=>q.set!=null),work=s.k==='work'||s.k==='hold',prevSet=P.st.slice(0,P.i).reverse().find(q=>q.set!=null),repos=s.k==='rest'&&!s.short,gauche=s.sd&&s.sd.includes('gauche'),nom=variante(r.e,r.lvl).n,
@@ -86,10 +87,10 @@ const Player=(()=>{
       capteur=P.cap?`<p class="capt" id="capt">${prevSet&&!work&&lu(prevSet.set)?`Capteur : ${lu(prevSet.set)}`:''}${s.adj&&prevSet&&P.vu[prevSet.set]&&P.vu[prevSet.set].n!==P.log[prevSet.set]?' <button data-p="capok">Utiliser</button>':''}</p>`:'',
       tip=s.k==='work'?'':s.k==='prep'&&P.cap?Capteur.POSE[Capteur.sorte]:s.k==='prep'?mains(r)+(r.kg&&Charge.liste().length<2?`Charge : ${num(r.kg)} kg. `:'')+(r.name===r.e.n?'':r.name+'. ')+(r.ry?`Rythme : ${r.ry.n.toLowerCase()}. `:'')+r.e.cue[0]+'.':s.tip||(s.short?'':s.jump&&r.e.bpm?`Cadence ${Math.round(r.e.bpm*r.cadence(s.set)/2)*2} sauts par minute, suis le bip.`:r.e.cue[(s.set||0)%r.e.cue.length]+'.'),
       // « fini » compte la série entière, « next » seulement ce qui a été tenu
-      suite=s.k==='work'?['fini',gauche?'Côté terminé':'Série terminée']:s.ch?['next','Geste suivant']:s.k==='hold'?['next',s.flow?'Mouvement terminé':r.on?'Tour terminé':gauche?'Côté terminé':'Série terminée']:['next',s.k==='prep'?'Commencer':'Reprendre'];
+      suite=s.k==='work'?['fini',gauche?'Côté terminé':'Série terminée']:s.ch?['next','Geste suivant']:s.k==='hold'?['next',s.flow?'Mouvement terminé':r.on?'Tour terminé':gauche?'Côté terminé':'Série terminée']:['next',s.entre?'Passer la pause':s.k==='prep'?'Commencer':'Reprendre'];
     el.className=`sn pl-${s.k==='hold'?'work':s.k}${repos?' lg':''}${P.run?'':' pz'}`;
-    el.innerHTML=`<header><button class="ib" data-p="close" aria-label="Quitter la séance">${ico('x')}</button><div><strong>${repos?'Repos':nom}</strong><span>${s.ch?`Échauffement ${P.i+1}/${P.st.filter(q=>q.ch).length}`:repos?nom:serie+(s.sd?', '+s.sd:'')}</span></div><details class="opt"><summary class="ib" aria-label="Son, musique, retour en arrière">${ico('plusieurs')}</summary><div><button data-p="son">${ico({voix:'voix',bips:'son',muet:'mute'}[Voix.mode])}Son : ${{voix:'voix et bips',bips:'bips seuls',muet:'coupé'}[Voix.mode]}</button><button data-p="mus" aria-pressed="${!!S().mus}">${ico('mus')}Musique : ${S().mus?'activée':'coupée'}</button><button data-p="back">${ico('prev')}Revenir à l’étape d’avant</button></div></details><button class="ib" data-p="pause" aria-label="${P.run?'Pause':'Relancer le chrono'}">${ico(P.run?'pause':'play')}</button></header>
-      ${repos?`<div class="vide"><i id="niv"></i><div id="big" class="big"></div></div><div class="read">${s.adj&&prevSet?`<div class="adj"><span>Série ${prevSet.set+1}, répétitions faites</span><button data-p="minus" aria-label="Une répétition de moins">${ico('minus')}</button><output id="adj">${P.log[prevSet.set]}</output><button data-p="plus" aria-label="Une répétition de plus">${ico('plus')}</button></div>`:''}${capteur}<div class="ens"><div><span>Ensuite</span><h2>${serie}</h2><p>${r.e.kind==='hold'?r.reps+' s':r.reps+' répétitions'}${r.side>1?' par côté':''}. ${r.e.cue[(nx?nx.set:0)%r.e.cue.length]}.</p></div>${FIG.tag(s.pose,0,'pf')}</div></div>`
+    el.innerHTML=`<header><button class="ib" data-p="close" aria-label="Quitter la séance">${ico('x')}</button><div><strong>${s.entre?'Pause':repos?'Repos':nom}</strong><span>${s.ch?`Échauffement ${P.i+1}/${P.st.filter(q=>q.ch).length}`:s.entre?'Avant le bloc suivant':repos?nom:serie+(s.sd?', '+s.sd:'')}</span></div><details class="opt"><summary class="ib" aria-label="Son, musique, retour en arrière">${ico('plusieurs')}</summary><div><button data-p="son">${ico({voix:'voix',bips:'son',muet:'mute'}[Voix.mode])}Son : ${{voix:'voix et bips',bips:'bips seuls',muet:'coupé'}[Voix.mode]}</button><button data-p="mus" aria-pressed="${!!S().mus}">${ico('mus')}Musique : ${S().mus?'activée':'coupée'}</button><button data-p="back">${ico('prev')}Revenir à l’étape d’avant</button></div></details><button class="ib" data-p="pause" aria-label="${P.run?'Pause':'Relancer le chrono'}">${ico(P.run?'pause':'play')}</button></header>
+      ${repos?`<div class="vide"><i id="niv"></i><div id="big" class="big"></div></div><div class="read">${s.adj&&prevSet?`<div class="adj"><span>Série ${prevSet.set+1}, répétitions faites</span><button data-p="minus" aria-label="Une répétition de moins">${ico('minus')}</button><output id="adj">${P.log[prevSet.set]}</output><button data-p="plus" aria-label="Une répétition de plus">${ico('plus')}</button></div>`:''}${capteur}<div class="ens"><div><span>Ensuite</span><h2>${s.entre?nom:serie}</h2><p>${s.entre?rxText(r):`${r.e.kind==='hold'?r.reps+' s':r.reps+' répétitions'}${r.side>1?' par côté':''}`}. ${r.e.cue[(nx?nx.set:0)%r.e.cue.length]}.</p></div>${FIG.tag(s.pose,0,'pf')}</div></div>`
       :`<i id="niv"></i><div class="stage">${FIG.tag(s.pose,0,'pf')}</div><div class="read"><div id="cue" class="cue">${s.l||''}</div><div class="cpt"><div id="big" class="big"></div>${s.k==='work'?`<span>sur ${r.reps}</span>`:'<span>s</span>'}</div>${s.k==='prep'&&r.kg&&L.length>1?`<div class="adj"><span>Charge, séries de ${r.reps}${r.ph?'':' s'}</span><button data-p="kgmoins" aria-label="Charge plus légère" ${r.kg<=L[0]?'disabled':''}>${ico('minus')}</button><output>${num(r.kg)} kg</output><button data-p="kgplus" aria-label="Charge plus lourde" ${r.kg>=L[L.length-1]?'disabled':''}>${ico('plus')}</button></div>`:''}${tip?`<p class="tip">${tip}</p>`:''}${s.ch?'<button class="capb" data-p="sansch">Passer l’échauffement</button>':''}${s.k==='prep'&&Capteur.peut(P.x)?`<button class="capb" data-p="cap" aria-pressed="${!!P.cap}">${ico('capt')}${P.cap?'Capteurs activés':'Compter avec le téléphone'}</button>`:''}${capteur}</div>`}
       <footer>${repos?'<button class="gh" data-p="more" aria-label="Ajouter 15 secondes de repos">+ 15 s</button>':''}<button class="go" data-p="${suite[0]}">${suite[1]}</button></footer>${P.poche?'<button class="poche" data-p="poche"><b>Écran verrouillé pour la poche</b><span>Appuie une seconde pour le libérer</span></button>':''}`;
     paint()}
@@ -100,7 +101,7 @@ const Player=(()=>{
       if(key!==P.tick){P.tick=key;P.sec=0;if(P.run){beep(q.i===0?760:r.ph[q.i][2]===r.ph[q.i][3]?520:620,55);compte(q)}document.getElementById('cue').textContent=q.ph}
       else{const n=Math.floor(q.f*r.ph[q.i][1]+.02);if(n>P.sec){P.sec=n;if(P.run&&q.f<.93)beep(400,28,.07)}}}
     else{const c=Math.ceil(left);txt=c>=60||big.parentNode.className==='vide'?`${Math.floor(c/60)}:${pad(c%60)}`:String(c);
-      if(s.dur>=20&&left<=10.5&&left>9)parole(P.i+'f',s.k==='rest'?`Dix secondes. ${r.on?'Tour':'Série'} ${(P.st.slice(P.i+1).find(z=>z.set!=null)||{set:0}).set+1} sur ${r.sets}.`:ton('dix'));
+      if(s.dur>=20&&left<=10.5&&left>9)parole(P.i+'f',s.k==='rest'?`Dix secondes. ${s.entre?`${r.e.n}. `:''}${r.on?'Tour':'Série'} ${(P.st.slice(P.i+1).find(z=>z.set!=null)||{set:0}).set+1} sur ${r.sets}.`:ton('dix'));
       else if((s.k==='hold'&&!s.flow&&s.dur>=20||s.k==='rest'&&s.dur>=40)&&P.el>s.dur*.4&&P.el<s.dur*.4+1.5)parole(P.i+'m',r.e.cue[(s.set??P.i)%r.e.cue.length]+'.');
       if(s.jump){q=sample(r,P.el,{set:s.set});const key=q.rep*9+(q.i||0);if(key!==P.tick){P.tick=key;if(P.run)beep(c<=3?880:q.i?520:r.e.ph?660:560,40,.1);if(q.ph)document.getElementById('cue').textContent=q.ph}}
       else{q=sample(r,P.el,{pose:s.pose,fixe:s.k!=='hold',flow:s.flow});if(c!==P.tick){P.tick=c;if(P.run&&c<=3&&c>0)beep(520,70)}}}
@@ -140,7 +141,7 @@ const Player=(()=>{
     Muscle.peindre(el,neuf?600:0)}
   el.addEventListener('click',ev=>{
     const f=ev.target.closest('[data-feel]');
-    if(f&&P){const q=P,b=Charge.prog(q.x,q.r.kg),n=saveWork(q.d,q.id,q.x,q.log,f.dataset.feel,q.spent,Date.now(),q.r),nx=(q.o.suite||[])[0];close();if(nx)open(nx.d,nx.id,nx.x,null,{series:nx.series,suite:q.o.suite.slice(1),enchaine:1});
+    if(f&&P){const q=P,b=Charge.prog(q.x,q.r.kg),n=saveWork(q.d,q.id,q.x,q.log,f.dataset.feel,q.spent,Date.now(),q.r),nx=(q.o.suite||[])[0];close();if(nx)open(nx.d,nx.id,nx.x,null,{series:nx.series,suite:q.o.suite.slice(1),enchaine:1,pause:pauseEntre(q.r,nx.x)});
       const e=EXO[q.x];App.toast((ovOf(q.d)||{}).ex?.[q.x]?'Enregistré. Ton IA le verra dans le prochain récap.':e.kind==='flow'?'Mobilité enregistrée.':f.dataset.feel==='tough'?'Enregistré. Prochaine fois : même dose.':n.kg!==b.kg?`Enregistré. Prochaine fois : ${num(n.kg)} kg, ${n.reps} ${e.kind==='hold'?'s':'répétitions'}.`:n.lvl>b.lvl?`Niveau supérieur : ${e.lvls[n.lvl]}.`:n.reps>b.reps?`Enregistré. Prochaine fois : ${n.reps} ${e.kind==='hold'?'s':'répétitions'}.`:n.slow>(b.slow||0)?'Enregistré. Prochaine fois : descente plus lente.':n.reps<b.reps||n.lvl<b.lvl||(n.moins||0)>(b.moins||0)?'Enregistré. La prochaine séance sera allégée.':'Enregistré.');return}
     const b=ev.target.closest('[data-p]');if(!b||!P)return;const a=b.dataset.p,s=!P.end&&cur();
     if(a==='reprendre'||P.choix&&a==='close'){P.choix=0;P.run=a==='reprendre';P.last=performance.now();if(P.cap&&s.set!=null)Capteur.actif=P.run;return draw()}
