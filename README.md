@@ -60,7 +60,7 @@ Sans ces secrets, la publication s'arrête avec un avertissement et rien n'est c
 | `www/previ.js` | Prévisions de poids, de répétitions et d'endurance |
 | `www/suivi.js` | Récupération par muscle, défis, photos, musique |
 | `www/mobile.js` | Agenda, code-barres, comptage par les capteurs |
-| `www/seances.js` | Journée adaptée, lieux, charges, exclusions, parcours, figures, séances créées et contre la montre |
+| `www/seances.js` | Journée adaptée, lieux, charges, exclusions, parcours, figures, séances créées, au temps et contre la montre |
 | `www/carnet.js` | Mensurations, activités, pas, bilan du mois, exercices personnels, ton du coach |
 | `www/dehors.js` | Sorties par GPS, respiration guidée |
 | `www/recettes.js` | Aliments, recettes, menu de la semaine, courses |
@@ -143,6 +143,7 @@ La voix est celle du téléphone. Sans voix française installée, l'application
 - **Séance interrompue** (`Player`, clé locale `workout.seance`) : la séance en cours est gardée sur l'appareil, hors de la sauvegarde et de la synchronisation. Elle se reprend le jour même. Enregistrer seulement les séries faites coche le bloc, sans ressenti : la prochaine dose ne change pas.
 - **Parcours** (`PARCOURS`) : autre répartition des blocs, à partir de la date du choix. Les jours passés ne changent pas.
 - **Figures** (`FIGURES`) : une étape est validée par trois séries propres. Les exercices marqués `avance` ne sont jamais proposés au hasard.
+- **Au temps** (`AuTemps`, `Guide`) : séances créées avec un travail, un repos, un repos après chaque bloc et des tours, gardées dans `state.perso` avec leurs blocs (`b`). Le repos d'après un bloc remplace celui d'entre deux exercices, et le dernier repos ne compte pas. Un exercice impossible est signalé, jamais remplacé. Les secondes faites vont dans `tps` ; `sets` reste vide pour un exercice compté en répétitions, qui ne gagne donc ni record ni progression.
 - **Contre la montre** (`CIRCUITS`, `Chrono`) : quantités fixes, meilleur temps gardé dans `state.chrono`.
 
 Les répartitions, seuils et gestes d'échauffement sont des choix de l'application, pas des résultats d'étude.

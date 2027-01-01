@@ -24,7 +24,7 @@ const Orga={
     this.reporter(l,d,3);Store.set(s=>{s.orgJ=d})},
   // Bloc en retard : nouvelle heure aujourd'hui, deux fois au plus et deux blocs au plus après le travail. Sinon il part sur un autre jour.
   retard(d){const n=nowM(),W=plan(d).filter(s=>s.type==='work'&&!s.skip&&!s.rpt),L=W.filter(s=>!s.done&&!s.pre&&(s.plein||s.time<n-this.RETARD));if(!L.length)return;
-    const B=this.pris(d),fin=S().h.end,reste=W.filter(s=>!L.includes(s)),pris=this.occupes(reste),lo=Math.ceil((n+10)/5)*5,hi=this.bornes(d,W)[1],o=clone(Store.day(d).org||{t:{},n:{}}),non=[];let soir=reste.filter(s=>!s.done&&s.time>=fin).length;
+    const B=this.pris(d),fin=S().h.end,reste=W.filter(s=>!L.includes(s)),pris=this.occupes([...reste,...plan(d).filter(s=>s.type==='seance'&&!s.skip)]),lo=Math.ceil((n+10)/5)*5,hi=this.bornes(d,W)[1],o=clone(Store.day(d).org||{t:{},n:{}}),non=[];let soir=reste.filter(s=>!s.done&&s.time>=fin).length;
     for(const s of L.sort((a,b)=>!EXO[a.x].mus-!EXO[b.x].mus||a.time-b.time)){const k=o.n[s.id]||0,t=k<2?this.place(B,pris,lo,duree(s),lo,hi):null;
       if(t==null||t>=fin&&soir>=this.SOIR){non.push({d,id:s.id,x:s.x,rep:s.rep});continue}
       o.t[s.id]=t;o.n[s.id]=k+1;pris.push([t,t+duree(s)]);if(t>=fin)soir++}

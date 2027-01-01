@@ -1048,6 +1048,85 @@ test('restauration : une séance sans liste est refusée', () => {
   assert.throws(() => a.x('App.essayer()'));
 });
 
+// Séances au temps de la carte, avec des exercices de la banque.
+const AU_TEMPS = `
+  const corde = { id: 1, n: 'Corde et HIIT', on: 20, off: 0, pause: 30, t: 1, l: [], b: ['Corde', 'HIIT', 'Corde', 'HIIT', 'Corde', 'HIIT'].map(n => ({ n, l: (n === 'Corde' ? ['rope', 'rope', 'rope'] : ['jack', 'climb', 'high']).map(x => ({ x })) })) };
+  const kettle = { id: 2, n: 'Kettlebell', on: 40, off: 20, pause: 20, t: 2, l: [], b: [{ n: '', l: [{ x: 'swing' }, { x: 'goblet' }, { x: 'lunge', cote: 'd' }, { x: 'lunge', cote: 'g' }, { x: 'press', cote: 'd' }, { x: 'press', cote: 'g' }, { x: 'row' }, { x: 'goblet' }, { x: 'plank' }, { x: 'pushup' }] }] };
+  Store.set(s => { s.perso = [{ id: 3, n: 'Ancienne', l: [{ x: 'pushup', s: 3, n: 10 }], c: false, t: 3 }, corde, kettle]; s.chauf = false; });`;
+const auTemps = () => { const a = pret(); a.x(AU_TEMPS); return a; };
+const guide = a => { const el = a.c.document.getElementById('player'); return { el, touche: g => el.ecoute.click({ target: { closest: q => q === '[data-g]' ? { dataset: { g } } : null } }) }; };
+
+test('séance au temps : la durée affichée est celle du guidage, sans repos après le dernier exercice', () => {
+  const a = auTemps();
+  assert.equal(a.x('AuTemps.duree(S().perso[1])'), 6 * 3 * 20 + 5 * 30); assert.equal(a.x('AuTemps.duree(S().perso[2])'), 2 * 10 * 60 - 20);
+  assert.match(a.x('AuTemps.resume(S().perso[2])'), /^19 min 40, 10 exercices, 2 tours$/);
+  for (const [i, sec, n] of [[1, 510, 18], [2, 1180, 20]]) {
+    a.x(`Guide.open(S().perso[${i}]); Guide._avance(8)`);
+    a.x(`for (let t = 0; t < ${sec} * 4 - 1; t++) Guide._avance(.25)`); assert.ok(a.x('!Guide.etat.fin'), 'fini trop tôt');
+    a.x('Guide._avance(.25)'); assert.ok(a.x('Guide.etat.fin')); assert.equal(a.x('Object.keys(Guide.etat.fait).length'), n); assert.equal(a.x('Math.round(Guide.etat.s)'), sec);
+    a.x('Guide.back()'); assert.ok(!a.x('Player.shown'));
+  }
+});
+
+test('séance au temps : bloc, tour, côté et exercice suivant affichés ; pause, passer, revenir', () => {
+  const a = auTemps(), { el, touche } = guide(a);
+  a.x('Guide.open(S().perso[1])'); touche('next'); assert.match(el.innerHTML, /Bloc 1 sur 6, Corde/); assert.match(el.innerHTML, /Ensuite : corde à sauter</);
+  touche('next'); touche('next'); assert.match(el.innerHTML, /après 30 s de repos/); touche('next'); assert.match(el.className, /pl-rest/); assert.match(el.innerHTML, /Bloc 2 sur 6, HIIT/);
+  touche('back'); assert.match(el.className, /pl-work/); assert.equal(a.x('Guide.etat.i'), 3);
+  a.x('Guide._avance(12)'); touche('back'); assert.equal(a.x('Guide.etat.i'), 3); assert.equal(a.x('Guide.etat.el'), 0);
+  touche('pause'); assert.ok(!a.x('Guide.etat.run')); touche('pause'); assert.ok(a.x('Guide.etat.run')); touche('close');
+  const b = auTemps(), g = guide(b); let vu; b.c.vu = o => { vu = o; }; b.x('FIG.draw = (el, p, t, o) => vu(o)');
+  b.x('Guide.open(S().perso[2]); Guide._avance(8 + 4 * 60 + 1)'); assert.match(g.el.innerHTML, /Développé kettlebell, côté droit/); assert.match(g.el.innerHTML, /Tour 1 sur 2/); const droit = vu.mir; assert.ok(vu.cote);
+  b.x('Guide._avance(60)'); assert.match(g.el.innerHTML, /côté gauche/); assert.notEqual(vu.mir, droit);
+});
+
+test('séance au temps : les secondes comptent, sans record de répétitions, défi, figure ni progression', () => {
+  const a = auTemps(), lire = () => a.json(`[S().prog, Defi.record('pushup'), Previ.exercices(), Object.keys(FIGURES).map(k => Figure.etape(k)), rx('pushup').sets, rx('pushup').reps, Mois.calc(ymd().slice(0, 7)).rec]`);
+  a.x(`saveWork(addD(ymd(), -1), 'x1', 'pushup', [8, 8], null, 60); Store.set(s => { s.tests = [{ d: addD(ymd(), -3), pushup: 15 }]; s.defi = { k: 'pushup', but: 30, d: addD(ymd(), -3) }; })`);
+  const avant = lire(); a.x(`AuTemps.noter(ymd(), 't1', S().perso[2], AuTemps.prevus(S().perso[2]), 1180)`); assert.deepEqual(lire(), avant);
+  const W = a.json(`allWork().filter(w => w.tps)`), p = W.find(w => w.x === 'press');
+  assert.deepEqual(p.tps, [40, 40, 40, 40]); assert.deepEqual(p.sets, []); assert.equal(p.sec, 160); assert.deepEqual(W.find(w => w.x === 'plank').sets, [40, 40]);
+  assert.ok(a.x(`Recup.etat().del.v`) > 0); assert.equal(a.x(`Mois.calc(ymd().slice(0, 7)).mus.epa`), 4);
+  assert.match(a.x(`Coach.recap(mondayOf(ymd()), mondayOf(ymd()))`), /Développé kettlebell.* : 40, 40, 40, 40 s de travail au temps/); a.x('App.essayer()');
+});
+
+test('séance au temps quittée avant la fin : rien de perdu sans le demander, le travail fait peut être gardé', () => {
+  const a = auTemps(), { el, touche } = guide(a), fait = () => a.json('Object.values(Store.day(ymd()).done || {})');
+  a.x('Guide.open(S().perso[1]); Player.back()'); assert.ok(!a.x('Player.shown'), 'rien de fait : on sort');
+  a.x('Guide.open(S().perso[1]); Guide._avance(8 + 20 + 12)'); a.x('Player.back()'); assert.ok(a.x('Player.shown')); assert.match(el.innerHTML, /32 s de travail/); assert.equal(fait().length, 0);
+  a.x('Player.back()'); assert.match(el.className, /pl-work/); touche('close'); touche('garder'); assert.ok(!a.x('Player.shown'));
+  assert.deepEqual(fait().find(v => v.x === 'rope').tps, [20, 12]); assert.equal(fait().find(v => v.sea).sec, 32);
+  a.x('Guide.open(S().perso[1]); Guide._avance(8 + 20)'); touche('close'); touche('jeter'); assert.equal(fait().length, 2);
+});
+
+test('séance au temps ajoutée à une journée : au planning, lancée de là, cochée à la fin, décochée en entier', () => {
+  const a = auTemps(); a.x(`Store.edit(ymd(), D => { D.add = { a0: { sea: 2, time: 1200 } }; })`);
+  const s = () => a.json(`plan(ymd()).find(s => s.id === 'a0')`); assert.equal(s().t, 'Kettlebell'); assert.equal(s().r.sec, 1180); assert.equal(s().time, 1200); assert.ok(!s().done);
+  assert.ok(a.json('Native.build()').find(n => n.extra.id === 'a0').actes.includes('go'));
+  a.x(`Guide.open(S().perso[2], ymd(), 'a0'); Guide._avance(8 + 1180); Guide.back()`); assert.equal(s().done.sec, 1180);
+  const liste = `Sante.garder({ on: true, possible: true, accords: ['WRITE_EXERCISE'], depuis: ymd() }); Sante.liste().filter(o => o.type === 'seance').length`; assert.equal(a.x(liste), 1);
+  a.x(`undo(ymd(), 'a0')`); assert.ok(!s().done); assert.equal(a.x('allWork().length'), 0);
+  a.x(`App.geste('done', { d: ymd(), id: 'a0' }, Date.now())`); assert.equal(s().done.sec, 1180); assert.equal(a.x(`allWork().find(w => w.x === 'press').sec`), 160);
+  // Séance supprimée ensuite : le jour fait reste, le jour à venir ne montre plus rien.
+  a.x(`Store.edit(addD(ymd(), 1), D => { D.add = { a0: { sea: 2, time: 1200 } }; }); Store.set(s => { s.perso = []; })`); assert.equal(s().t, 'Kettlebell'); assert.equal(a.x(`plan(addD(ymd(), 1)).some(s => s.id === 'a0')`), false); a.x('App.essayer()');
+});
+
+test('séance au temps : exercice impossible signalé, jamais remplacé', () => {
+  const a = auTemps(), { el } = guide(a); assert.equal(a.x('AuTemps.alerte(S().perso[1], ymd())'), '');
+  a.x(`Store.set(s => { s.eq.rope = false; s.hors = ['jack']; })`); assert.match(a.x('AuTemps.alerte(S().perso[1], ymd())'), /corde à sauter, jumping jacks/);
+  a.x('Guide.open(S().perso[1])'); assert.match(el.innerHTML, /Rien n’est remplacé/); a.x('Guide._avance(9)'); assert.match(el.innerHTML, /<div class="cue">Corde à sauter/);
+});
+
+test('séance au temps : bornes vérifiées, sauvegarde relue à l’identique, anciennes séances intactes', () => {
+  const a = auTemps(), ok = m => a.x(`{ const p = clone(S().perso[2]); ${m}; AuTemps.valide(p) }`);
+  assert.ok(ok('')); assert.ok(ok('p.off = 0; p.pause = 0'));
+  for (const m of ['p.on = 4', 'p.on = 601', 'p.on = "40"', 'p.off = -5', 'p.t = 0', 'p.t = 21', 'p.pause = null', 'p.b = []', 'p.b = 3', 'p.b[0].l = []', 'p.b[0].l[0].x = "inconnu"', 'p.b[0].l[0].x = "constructor"', 'p.b[0].l[0].x = "mob"', 'p.b[0].l[0].cote = "x"', 'p.b[0].n = 2', 'p.b[0].l = Array(61).fill({ x: "rope" })']) assert.ok(!ok(m), m);
+  const o = a.x('Sauve.texte()'), b = pret(); b.c.o = o; b.x('Sauve.restaurer(Sauve.lire(o)); App.essayer()'); assert.deepEqual(b.json('S().perso'), a.json('S().perso'));
+  b.x('Store.set(s => { s.perso[1].on = 9999; })'); assert.throws(() => b.x('App.essayer()'));
+  // Un même exercice d'un seul côté : à droite, puis à gauche.
+  assert.deepEqual(a.json(`AuTemps.neuve([{ x: 'press' }, { x: 'press' }, { x: 'rope' }]).b[0].l`), [{ x: 'press', cote: 'd' }, { x: 'press', cote: 'g' }, { x: 'rope' }]);
+});
+
 test('muscles du jour : deux blocs voisins n’ont pas le même nom, et le corps montre le bon côté', () => {
   const a = pret();
   assert.deepEqual(a.json("Muscle.noms(['pullup', 'row', 'rope', 'mob'])"), ['Dos', 'Biceps', 'Souffle', 'Souplesse']);

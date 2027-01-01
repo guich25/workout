@@ -79,6 +79,8 @@ const rxText=r=>(r.kg?`${doseText(r)}, ${num(r.kg)} kg`:doseText(r));
 const doseText=r=>r.on?`${r.sets} × ${r.on} s, ${r.off} s de repos`:r.e.kind==='flow'?`${r.sets} mouvements`:r.e.kind==='hold'?`${r.sets} × ${r.reps} s${r.side>1?' par côté':''}`:`${r.sets} × ${r.reps}${r.side>1?' par côté':''}`;
 const tempoText=r=>(r.ry?r.ry.n.toLowerCase()+' : ':'')+r.ph.map(p=>`${p[0].toLowerCase()} ${num(p[1])} s`).join(', ');
 
+// Ce qui se lance dans une journée : un bloc, ou une séance au temps entière.
+const effort=s=>s.type==='work'||s.type==='seance';
 const dayType=d=>Store.day(d).type||reg(d).types[wd(d)];
 // Liste des blocs d'un jour : proposition validée si elle existe, sinon semaine type.
 function blocs(d){
@@ -106,7 +108,8 @@ function plan(d){
   if((ty==='leger'||ty==='repos')&&(!D.court||D.done.walk))add('walk',l+90,'habit',{t:'Marche, 30 min',s:'Allure confortable',k:'walk'});
   // Blocs manqués un autre jour : ils disparaissent si l'original a été fait entre-temps.
   (D.rep||[]).forEach((q,i)=>{if(D.done['r'+i]||!(Store.day(q.d).done||{})[q.id])add('r'+i,l+165,'work',{x:real(menage(d,q.x,pris)||'mob',d),rep:q.d})});
-  for(const id in D.add||{})add(id,D.add[id].time,'work',{x:real(D.add[id].x,d),plus:1,fixe:true,series:D.add[id].s});
+  for(const id in D.add||{})if(D.add[id].sea){const f=D.done[id],p=AuTemps.de(D.add[id].sea);if(p||f)add(id,D.add[id].time,'seance',{p,plus:1,fixe:true,t:f?f.n:p.n,s:p?AuTemps.resume(p):'',r:{sec:f?f.sec:AuTemps.duree(p)}})}
+    else add(id,D.add[id].time,'work',{x:real(D.add[id].x,d),plus:1,fixe:true,series:D.add[id].s});
   for(const s of out){s.done=D.done[s.id];s.skip=!!(D.skip&&D.skip[s.id]);s.rpt=!s.done&&(D.rpt||{})[s.id];
     if(s.type==='work'){const x=s.done&&s.done.x||s.x;if(x!==s.x)delete s.gene;s.x=x;s.r=rx(x,d);if(s.series)s.r=Eclair.coupe(s.r,1e6,s.series)||s.r;s.t=variante(EXO[x],s.done?s.done.lvl:s.r.lvl).n;s.s=`${s.r.defi?'Défi : ':''}${rxText(s.r)}, ${mins(s.r.sec)} min`}
   }
@@ -143,7 +146,8 @@ function saveWork(d,id,x,sets,feel,sec,at=dateDe(d,id),r=rx(x,d)){
   if(feel)Store.set(s=>{s.prog[x]=nx});
   return nx;
 }
-function undo(d,id){const x=Store.day(d).done[id];Store.edit(d,D=>{delete D.done[id]});
+// par : exercice fait dans une séance au temps, qui part avec elle.
+function undo(d,id){const x=Store.day(d).done[id];Store.edit(d,D=>{delete D.done[id];for(const k in D.done)if(D.done[k].par===id)delete D.done[k]});
   if(x&&x.feel&&JSON.stringify(prog(x.x))===JSON.stringify(x.nx))Store.set(s=>{s.prog[x.x]=x.prev})}
 
 function weekSets(d){const m=mondayOf(d),o={};for(const k in MUS)o[k]={p:0,f:0};
@@ -152,6 +156,8 @@ function weekSets(d){const m=mondayOf(d),o={};for(const k in MUS)o[k]={p:0,f:0};
 let faitsV=-1,faits=[];
 // Gardé jusqu'au prochain enregistrement : les écrans le demandent des dizaines de fois.
 const allWork=()=>{if(faitsV!==Store.v){faitsV=Store.v;faits=tousFaits()}return faits};
+// tps : secondes de travail d'une séance au temps. Un exercice compté en répétitions garde alors « sets » vide : ces secondes ne sont le record de rien.
+const nbSeries=w=>(w.tps||w.sets).filter(v=>v>0).length;
 const tousFaits=()=>Object.keys(Store.days).sort().flatMap(d=>Object.entries(Store.days[d].done||{}).filter(([,v])=>v.x).map(([id,v])=>({d,id,...v})));
 function streak(){let d=ymd(),n=0;const good=x=>Object.values(Store.day(x).done||{}).some(v=>v.x);if(!good(d))d=addD(d,-1);while(good(d)){n++;d=addD(d,-1)}return n}
 function trend(){const a=Ceto.nets(S().poids).filter(v=>dt(v.d)>=dt(addD(ymd(),-28)));if(a.length<5||(dt(a[a.length-1].d)-dt(a[0].d))<12*864e5)return null;

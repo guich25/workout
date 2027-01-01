@@ -29,7 +29,8 @@ const Sante={__proto__:reglage('workout-sante',{on:false,possible:false,accords:
       if(w)put('WRITE_WEIGHT','kg-'+d,'poids',0,dn.kg&&ymd(new Date(dn.kg.at))===d?dn.kg.at:+dt(d),{n:w.v});
       const eau=[...(D.eau||[]).map(x=>[x.at,x.v]),...Object.entries(dn).filter(([id])=>id[0]==='w'&&id!=='walk').map(([,x])=>[x.at,500])];
       for(const[at,n]of eau)if(at){let id='eau-'+at;while(l.some(o=>o.id===id))id+='+';put('WRITE_HYDRATION',id,'eau',at-6e4,at,{n})}
-      for(const[id,x]of Object.entries(dn))if(x.x&&EXO[x.x]&&x.at){const s=Math.max(60,x.sec||60)*1000;put('WRITE_EXERCISE',`bloc-${d}-${id}`,'seance',x.at-s,x.at,{k:EXO[x.x].kind==='flow'?'autre':'force',titre:EXO[x.x].n})}
+      // Une séance au temps part en une fois, sans le détail de ses exercices.
+      for(const[id,x]of Object.entries(dn))if((x.sea||x.x&&EXO[x.x]&&!x.par)&&x.at){const s=Math.max(60,x.sec||60)*1000;put('WRITE_EXERCISE',`bloc-${d}-${id}`,'seance',x.at-s,x.at,{k:!x.sea&&EXO[x.x].kind==='flow'?'autre':'force',titre:x.sea?x.n:EXO[x.x].n})}
       for(const a of D.act||[])if(!a.hc&&a.at){const s=a.sec*1000,b=ymd(new Date(a.at))===d?a.at:+dt(d)+s;put('WRITE_EXERCISE','act-'+a.at,'seance',b-s,b,{k:a.k,titre:ACTIVITES[a.k].n});if(a.km)put('WRITE_DISTANCE','km-'+a.at,'distance',b-s,b,{n:Math.round(a.km*1000)})}}
     return l},
   // Seules les différences partent ; ce qui a été annulé ici est effacé là-bas.

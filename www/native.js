@@ -2,15 +2,15 @@
 const Native={on:!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform()),perm:'prompt',exact:'granted',count:0,again:false,busy:false,timer:0,
   IDS:['kg','crea','desk','walk',...Array.from({length:8},(_,i)=>'w'+i),...Array.from({length:4},(_,i)=>'f'+i),...Array.from({length:6},(_,i)=>'b'+i),...Array.from({length:8},(_,i)=>'a'+i),...Array.from({length:12},(_,i)=>'p'+i),...Array.from({length:3},(_,i)=>'r'+i),'glu'],
   nid(d,id){return Math.round((dt(d)-dt('2026-01-01'))/864e5)*100+this.IDS.indexOf(id)+1},
-  kind:s=>({work:'b',water:'w',crea:'c',food:'f'}[s.type]||'h'),
+  kind:s=>({work:'b',seance:'b',water:'w',crea:'c',food:'f'}[s.type]||'h'),
   // Rappels des 7 prochains jours. Les actions à moins de 10 min d'écart partagent un seul rappel (Android limite les réveils rapprochés).
   build(now=Date.now()){
     const out=[],nt=S().nt;
     for(let i=0;i<7;i++){const d=addD(ymd(new Date(now)),i);let g=null;
       for(const s of plan(d)){const at=dt(d).setHours(0,s.time,0,0);
         if(s.done||s.skip||s.pre||s.rpt||!nt[this.kind(s)]||at<=now+5000)continue;
-        if(g&&at-g.at<6e5&&!(s.type==='work'&&g.work))g.l.push(s),g.work=g.work||s.type==='work';else out.push(g={d,at,l:[s],work:s.type==='work'})}}
-    const list=out.map(g=>{const m=g.l.find(s=>s.type==='work')||g.l[0],o=g.l.filter(s=>s!==m),coche=g.l.some(s=>s.id!=='kg');
+        if(g&&at-g.at<6e5&&!(effort(s)&&g.work))g.l.push(s),g.work=g.work||effort(s);else out.push(g={d,at,l:[s],work:effort(s)})}}
+    const list=out.map(g=>{const m=g.l.find(effort)||g.l[0],o=g.l.filter(s=>s!==m),coche=g.l.some(s=>s.id!=='kg');
       return{id:this.nid(g.d,m.id),titre:m.t,corps:m.s+(o.length?`. Et aussi : ${o.map(s=>s.t.toLowerCase()).join(', ')}`:''),actes:[...(g.work?['go']:[]),...(coche?['done']:[]),'later'],extra:{d:g.d,id:m.id,ids:g.l.map(s=>s.id)},at:g.at}});
     if(nt.s!==false)for(let i=0;i<7;i++){const d=addD(ymd(new Date(now)),i);pauses(d).slice(0,12).forEach((m,k)=>{const at=dt(d).setHours(0,m,0,0);
       if(at>now+5000&&!out.some(g=>Math.abs(g.at-at)<6e5))list.push({id:this.nid(d,'p'+k),titre:'Lève-toi 2 minutes',corps:'Passe debout, marche un peu ou étire-toi.',actes:['done','later'],extra:{d,id:'pause',ids:['pause']},at})})}
@@ -21,7 +21,7 @@ const Native={on:!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNa
     return list},
   // Tout ce qui reste à faire sur 7 jours, pour le widget : même les actions sans notification.
   jour(now=Date.now()){const out=[];for(let i=0;i<7;i++){const d=addD(ymd(new Date(now)),i);
-      for(const s of plan(d)){if(s.done||s.skip||s.pre||s.rpt)continue;out.push({id:this.nid(d,s.id),titre:s.t,corps:s.s,actes:[...(s.type==='work'?['go']:s.id==='kg'?[]:['done']),'later'],extra:{d,id:s.id,ids:[s.id]},at:dt(d).setHours(0,s.time,0,0)})}}
+      for(const s of plan(d)){if(s.done||s.skip||s.pre||s.rpt)continue;out.push({id:this.nid(d,s.id),titre:s.t,corps:s.s,actes:[...(effort(s)?['go']:s.id==='kg'?[]:['done']),'later'],extra:{d,id:s.id,ids:[s.id]},at:dt(d).setHours(0,s.time,0,0)})}}
     return out},
   async init(){
     if(!this.on)return;

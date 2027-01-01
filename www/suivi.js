@@ -3,7 +3,7 @@
 /* ---------- Récupération ---------- */
 // Estimation tirée du temps passé et du travail noté, pas une mesure. 24 h, plus 6 h par série principale, 12 h si la séance était difficile ou pas terminée, 72 h au plus.
 const Recup={
-  poids(w){const e=EXO[w.x],n=e.kind==='interval'?w.sets.reduce((a,b)=>a+b,0)/180:w.sets.filter(v=>v>0).length*(w.side>1?1:1);return n},
+  poids(w){const e=EXO[w.x],n=e.kind==='interval'?w.sets.reduce((a,b)=>a+b,0)/180:nbSeries(w)*(w.side>1?1:1);return n},
   etat(now=Date.now()){const o={};
     for(const w of allWork()){const e=EXO[w.x];if(!e||e.kind==='flow')continue;const at=w.at||+dt(w.d),h=(now-at)/36e5;if(h<0||h>72)continue;const p=typeof P3!=='undefined'&&P3[(e.poses||[])[w.lvl]||e.pose];if(!p)continue;const n=this.poids(w);
       for(const[l,k]of[[p.m,1],[p.s,.4]])for(const q of l||[]){const m=q.split('.')[0],need=Math.min(72,(24+6*n+(lutte(w.feel)?12:0))*(k<1?.6:1)),v=1-h/need;if(v>0&&v>(o[m]?o[m].v:0))o[m]={v,h:Math.ceil(need-h)}}}
@@ -20,7 +20,7 @@ const Defi={
   // Trois séances en boucle : beaucoup de séries légères, moyennes, puis peu de séries proches du maximum. Une répétition de plus par semaine entre deux tests.
   SEANCES:[[5,.5],[4,.65],[3,.8]],
   seance(x,d){const f=reg(d).defi;if(!f||(f.k==='corde'?'rope':f.k)!==x||d<f.d)return null;const m=Previ.tests(f.k).pop();if(!m||this.record(f.k)>=f.but)return null;
-    const n=allWork().filter(w=>w.x===x&&w.d>=f.d&&w.d<d).length,[s,p]=this.SEANCES[n%3],hold=EXO[x].kind!=='reps',sem=Math.max(0,Math.min(3,Math.floor((dt(d)-dt(m.d))/6048e5)));
+    const n=allWork().filter(w=>!w.tps&&w.x===x&&w.d>=f.d&&w.d<d).length,[s,p]=this.SEANCES[n%3],hold=EXO[x].kind!=='reps',sem=Math.max(0,Math.min(3,Math.floor((dt(d)-dt(m.d))/6048e5)));
     const q=m[f.k]*p;return{sets:s,reps:hold?Math.max(10,Math.round(q*(1+.03*sem)/5)*5):Math.max(1,Math.round(q)+(q>=4?sem:0)),n:n%3}},
   delai(k,but){const t=Previ.test(k);if(!t.taux)return null;const q=but/t.cur-1,s=v=>v>.0005?Math.ceil(q/v):null;return[s(t.taux[1]),s(t.taux[0])]},
 };

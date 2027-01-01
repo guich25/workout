@@ -14,7 +14,7 @@ const Agenda={__proto__:reglage('workout-agenda',{on:false,l:[]}),
   // Premier moment libre à partir de t pour une action de n minutes.
   libre(B,t,n){for(const[a,b]of B)if(t<b&&t+n>a)t=Math.ceil(b/5)*5;return t},
   // Sort les actions des rendez-vous. Un bloc va au moment libre le plus proche, à une demi-heure au moins des autres ; sans place, il est marqué « plein ».
-  decaler(d,l){const B=this.jour(d),W=l.filter(s=>s.type==='work'&&!s.skip&&!s.rpt);if(!B.length&&!W.some(s=>s.rep))return;
+  decaler(d,l){const B=this.jour(d),W=l.filter(s=>effort(s)&&!s.skip&&!s.rpt);if(!B.length&&!W.some(s=>s.rep))return;
     const libre=s=>!s.done&&!s.fixe,pris=Orga.occupes(W.filter(s=>!libre(s))),n0=d===ymd()?nowM():0;
     if(W.length){const[a,hi]=Orga.bornes(d,W);for(const s of W.filter(libre).sort((x,y)=>!!x.rep-!!y.rep||x.time-y.time)){const n=duree(s),t=Orga.place(Orga.pris(d),pris,s.time,n,s.time<n0?s.time:Math.max(a,n0),hi);
       if(t==null)s.plein=1;else if(t!==s.time){if(!s.rep&&s.prevu==null){s.cause=B.some(([x,y])=>s.time<y&&s.time+n>x)?'rdv':'ecart';s.prevu=s.time}s.time=t}pris.push([s.time,s.time+n])}}

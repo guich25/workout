@@ -70,7 +70,7 @@ const FIGURES={
   equerre:{n:'Tenue en équerre',g:'abdos',l:[['knee',0,12],['lsitg',0,20],['lsitg',0,30],['lsit',0,15]]},
 };
 const Figure={
-  fait:([x,l,n])=>allWork().some(w=>w.x===x&&w.lvl>=l&&!lutte(w.feel)&&(w.sets||[]).filter(v=>v>=n).length>=3),
+  fait:([x,l,n])=>allWork().some(w=>!w.tps&&w.x===x&&w.lvl>=l&&!lutte(w.feel)&&(w.sets||[]).filter(v=>v>=n).length>=3),
   // Une étape réussie valide celles d'avant.
   etape(k){const l=FIGURES[k].l;for(let i=l.length-1;i>=0;i--)if(this.fait(l[i]))return i+1;return 0},
   courante(k=S().fig){if(!k||!FIGURES[k])return null;const c=k+'/'+Store.v;if(this.c===c)return this.m;const i=this.etape(k),e=FIGURES[k].l[i];this.c=c;return this.m=e?{k,i,x:e[0],lvl:e[1],but:e[2]}:null},
@@ -139,4 +139,78 @@ const Chrono=(()=>{
     if(a==='calme'){const d=C.d;fermer();Player.open(d,'x'+Date.now(),'calme')}});
   document.addEventListener('visibilitychange',()=>{if(C&&!C.fin&&!document.hidden){const n=performance.now();if(C.run&&C.i>=0)C.s+=Math.max(0,(n-C.last)/1000);C.last=n}});
   return{open,back,_plus(n){if(C)C.s+=n},get on(){return!!C},get etat(){return C}};
+})();
+
+/* ---------- Séances au temps ---------- */
+const enMin=s=>s<60?`${s} s`:`${Math.floor(s/60)} min${s%60?` ${pad(s%60)}`:''}`;
+// Une séance au temps a des blocs : b [{n, l:[{x, cote}]}], cote « d », « g » ou absent. En secondes : on, travail ; off, repos ; pause, repos après un bloc, qui remplace off. t : tours.
+const AuTemps={
+  BORNES:{on:[5,600],off:[0,300],pause:[0,600],t:[1,20]},BLOCS:20,EXOS:60,DUREES:[0,5,10,15,20,25,30,35,40,45,50,55,60,75,90,105,120,150,180,240,300,600],
+  valide(p){const B=p&&p.b;return!!p&&Number.isFinite(p.id)&&typeof p.n==='string'&&Object.entries(this.BORNES).every(([k,[a,b]])=>Number.isInteger(p[k])&&p[k]>=a&&p[k]<=b)&&Array.isArray(B)&&B.length>0&&B.length<=this.BLOCS&&
+    B.every(b=>b&&typeof b.n==='string'&&Array.isArray(b.l)&&b.l.length>0&&b.l.every(q=>q&&Object.hasOwn(EXO,q.x)&&EXO[q.x].kind!=='flow'&&[undefined,'d','g'].includes(q.cote)))&&B.reduce((n,b)=>n+b.l.length,0)<=this.EXOS},
+  de(id){return(S().perso||[]).find(p=>p.id===id&&this.valide(p))||null},
+  // Un exercice d'un seul côté commence à droite ; remis une seconde fois, il passe à gauche.
+  ligne(x,A){if(!EXO[x].side)return{x};const a=A.b.flatMap(b=>b.l).filter(q=>q.x===x).pop();return{x,cote:a&&a.cote==='d'?'g':'d'}},
+  neuve(l=[]){const A={on:40,off:20,pause:20,t:1,b:[{n:'',l:[]}]};for(const q of l)if(EXO[q.x].kind!=='flow')A.b[0].l.push(this.ligne(q.x,A));return A},
+  // Le dernier repos ne compte pas : la séance finit avec le dernier exercice.
+  etapes(p){const o=[];for(let t=0;t<p.t;t++)p.b.forEach((b,i)=>b.l.forEach((q,j)=>{o.push({k:'work',dur:p.on,x:q.x,cote:q.cote||'',b:i,t,deb:!j});const r=j<b.l.length-1?p.off:p.pause;if(r)o.push({k:'rest',dur:r,b:i,t})}));
+    if(o.length&&o[o.length-1].k==='rest')o.pop();return o},
+  exos:p=>[...new Set(p.b.flatMap(b=>b.l.map(q=>q.x)))],
+  duree(p){return this.etapes(p).reduce((a,s)=>a+s.dur,0)},
+  bloc:(b,i)=>b.n||`Bloc ${i+1}`,
+  resume(p){const n=p.b.reduce((a,b)=>a+b.l.length,0),u=(k,m)=>`${k} ${m}${k>1?'s':''}`;return[enMin(this.duree(p)),p.b.length>1&&u(p.b.length,'bloc'),u(n,'exercice'),p.t>1&&u(p.t,'tour')].filter(Boolean).join(', ')},
+  // Exercices impossibles ce jour-là : la séance les garde, on prévient seulement.
+  alerte(p,d){const l=this.exos(p).filter(x=>!possible(x,d)||gene(d,x)).map(x=>EXO[x].n.toLowerCase());return l.length?`Ton matériel, tes exclusions ou ta gêne du jour ne vont pas avec : ${l.join(', ')}. Rien n’est remplacé, passe ce que tu ne peux pas faire.`:''},
+  prevus(p){return this.etapes(p).filter(s=>s.k==='work').map(s=>({x:s.x,s:s.dur}))},
+  // faits : [{x, s}]. Une ligne par exercice, sans ressenti ni charge (elle n'est pas demandée), et une pour la séance, qui coche l'action du jour.
+  noter(d,id,p,faits,sec,at=dateDe(d,id)){const T={};for(const f of faits)(T[f.x]=T[f.x]||[]).push(f.s);
+    Object.entries(T).forEach(([x,tps],i)=>{const k='x'+(at+i);saveWork(d,k,x,EXO[x].kind==='reps'?[]:tps,null,tps.reduce((a,b)=>a+b,0),at);Store.edit(d,D=>{Object.assign(D.done[k],{tps,par:id,side:1,ry:null,kg:undefined})})});
+    Store.edit(d,D=>{D.done[id]={at,sea:p.id,n:p.n,sec:Math.round(sec)};if(D.skip)delete D.skip[id]})},
+};
+const Guide=(()=>{
+  const el=document.getElementById('player');let G=null,raf=0;
+  const cur=()=>G.l[G.i],suiv=()=>G.l.slice(G.i+1).find(s=>s.k==='work'),nom=s=>EXO[s.x].n+(s.cote?`, côté ${s.cote==='g'?'gauche':'droit'}`:''),
+    ou=s=>`${G.p.b.length>1?`Bloc ${s.b+1} sur ${G.p.b.length}${G.p.b[s.b].n?`, ${G.p.b[s.b].n}`:''}`:G.p.b[0].n||`Exercice ${G.l.slice(0,G.l.indexOf(s)+1).filter(q=>q.k==='work'&&q.t===s.t).length} sur ${G.p.b[0].l.length}`}${G.p.t>1?`. Tour ${s.t+1} sur ${G.p.t}`:''}`;
+  function open(p,d=ymd(),id='t'+Date.now()){if(!AuTemps.valide(p))return;G={p,d,id,l:[{k:'prep',dur:8},...AuTemps.etapes(p)],i:0,el:0,s:0,run:true,last:performance.now(),fait:{}};
+    Native.awake(true);el.hidden=false;document.body.classList.add('lock');Voix.preparer().then(()=>{if(G&&!G.i&&G.el<2)dire()});draw();boucle()}
+  // Le reste d'une étape passe à la suivante : la séance dure exactement le temps annoncé.
+  function avance(dt){while(G&&!G.fin&&dt>0){const r=Math.min(dt,cur().dur-G.el);G.el+=r;if(G.i)G.s+=r;dt-=r;if(G.el>cur().dur-1e-6)aller(G.i+1)}}
+  function boucle(){cancelAnimationFrame(raf);const f=()=>{if(!G||G.fin)return;const n=performance.now(),dt=Math.min(1.5,(n-G.last)/1000);G.last=n;if(G.run)avance(dt);if(!G||G.fin)return;peindre();raf=requestAnimationFrame(f)};raf=requestAnimationFrame(f)}
+  const note=()=>{if(cur().k==='work')G.fait[G.i]=Math.round(Math.min(G.el,cur().dur))};
+  const faits=()=>Object.entries(G.fait).filter(([,s])=>s>0).map(([i,s])=>({x:G.l[i].x,s}));
+  function aller(n){note();G.i=n;G.el=0;G.tick=-1;if(n>=G.l.length)return fini();const w=cur().k==='work';Player.bip(w?880:440,180);navigator.vibrate?.(w?[80,60,80]:200);draw();dire()}
+  // Revient au début de l'exercice, ou au précédent si on vient de commencer.
+  function recule(){let n=G.i;if(cur().k!=='work'||G.el<=2){const a=G.l.findLastIndex((s,i)=>i<G.i&&s.k==='work');if(a>=0)n=a}for(const k in G.fait)if(k>=n)delete G.fait[k];G.i=n;G.el=0;G.tick=-1;draw();dire()}
+  function dire(){if(!G.run)return;const s=cur(),n=suiv();Voix.dire(s.k==='prep'?`${G.p.n}. Prépare-toi : ${nom(n)}.`:s.k==='rest'?`Repos, ${s.dur} secondes. Ensuite, ${nom(n)}.`:`${s.deb&&G.p.b.length>1&&G.p.b[s.b].n?`${G.p.b[s.b].n}. `:''}${nom(s)}.`)}
+  function draw(){
+    if(G.ask)return quitter();const s=cur(),n=suiv(),v=s.k==='work'?s:n,r=G.r=rx(v.x,G.d),rep=s.k==='rest',pre=s.k==='prep',al=pre?AuTemps.alerte(G.p,G.d):'',q=EXO[v.x].cue[v.t%EXO[v.x].cue.length];
+    el.className=`sn gd pl-${s.k}${rep?' lg':''}${G.run?'':' pz'}`;
+    el.innerHTML=`<header><button class="ib" data-g="close" aria-label="Quitter la séance">${App.ico('x')}</button><div><strong>${App.esc(G.p.n)}</strong><span>${App.esc(ou(v))}</span></div></header>
+      ${rep?`<div class="vide"><i id="niv"></i><div id="big" class="big"></div></div><div class="read"><div class="ens"><div><span>Repos. Ensuite</span><h2>${nom(n)}</h2><p>${q}.</p></div>${FIG.tag(r.pose,0,'pf')}</div></div>`
+      :`<i id="niv"></i><div class="stage">${FIG.tag(r.pose,0,'pf')}</div><div class="read"><div class="cue">${nom(v)}</div><div class="cpt"><div id="big" class="big"></div><span>s</span></div><p class="tip">${pre?al||'Prépare-toi.':n?`Ensuite : ${nom(n).toLowerCase()}${G.l[G.i+1].k==='rest'?`, après ${enMin(G.l[G.i+1].dur)} de repos`:''}`:'Dernier exercice'}</p></div>`}
+      <footer><button class="ib" data-g="back" aria-label="Revenir en arrière" ${pre?'disabled':''}>${App.ico('prev')}</button><button class="go" data-g="${pre?'next':'pause'}">${pre?'Commencer':G.run?'Pause':'Reprendre'}</button><button class="ib" data-g="next" aria-label="${rep?'Passer le repos':'Passer l’exercice'}" ${pre?'disabled':''}>${App.ico('next')}</button></footer>`;peindre()}
+  function peindre(){const big=document.getElementById('big'),niv=document.getElementById('niv');if(!big||G.ask)return;const s=cur(),w=s.k==='work',left=Math.max(0,s.dur-G.el),c=Math.ceil(left),txt=c>=60||s.k==='rest'?mmss(c):String(c),n=suiv(),direct=n&&G.l[G.i+1]===n,calme=matchMedia('(prefers-reduced-motion:reduce)').matches;
+    if(G.run&&c!==G.tick){if(c<=3&&c>0)Player.bip(520,70);const t=w&&direct?c===6&&s.dur>=15?`Ensuite, ${nom(n)}.`:'':c===10&&s.dur>=20?w?ton('dix'):'Dix secondes.':'';if(t)Voix.dire(t)}G.tick=c;
+    if(big.textContent!==txt){const a=big.dataset.l;big.textContent=txt;if(a!=txt.length){big.dataset.l=txt.length;big.style.transform='';const k=big.clientWidth/big.scrollWidth;if(k<1)big.style.transform=`scale(${k})`}}
+    niv.style.transform=`translateY(${100*(1-left/s.dur)*(niv.parentNode===el?.6:1)}%)`;
+    const f=el.querySelector('.pf');if(f&&(G.run||!f.dataset.ok)){const p=G.r.pose,m=typeof P3!=='undefined'&&P3[p]||0,cote=(w?s:n).cote,q=Player.sample(G.r,G.el,{boucle:1,fixe:!w});if(calme){q.t=q.tl=Math.round(q.t);q.br=.3}
+      FIG.draw(f,p,q.t,{...FIG.live(p,q,{e:w?G.el/s.dur:0,fx:w?1:.35}),pad:.84,up:.02,cote:!!cote,mir:cote?cote==='g'!==!!m.gauche:!!m.alt&&q.rep%2===1});f.dataset.ok=1}}
+  const fin=(h,t,b)=>{const X=[...new Set(faits().map(f=>f.x))];el.className='sn pl-end';el.innerHTML=`<header><button class="ib" data-g="close" aria-label="${G.fin?'Fermer':'Revenir à la séance'}">${App.ico('x')}</button><div><strong>${App.esc(G.p.n)}</strong></div></header><div class="stage">${Muscle.corps(Muscle.poids(X),Muscle.dos(X),'','Muscles travaillés')||FIG.tag(rx(X[0]).pose,0)}</div><div class="fin"><h2 class="gros">${h}</h2><p>${t}</p>${b}</div>`;Muscle.peindre(el,G.fin?600:0)};
+  const bilan=()=>{const F=faits();return`${enMin(F.reduce((a,f)=>a+f.s,0))} de travail, ${F.length} passage${F.length>1?'s':''} sur ${G.l.filter(s=>s.k==='work').length}.`};
+  function quitter(){fin('Arrêter ici ?',bilan(),'<button class="go" data-g="garder">Enregistrer et quitter</button><button class="gh" data-g="reprendre">Reprendre la séance</button><button class="gh" data-g="jeter">Quitter sans enregistrer</button>')}
+  function garder(){AuTemps.noter(G.d,G.id,G.p,faits(),G.s)}
+  function fini(){if(!faits().length){fermer();return App.toast('Aucun exercice fait : rien n’est enregistré.')}
+    G.fin=true;cancelAnimationFrame(raf);garder();Player.bip(880,250);navigator.vibrate?.([120,80,240]);Voix.dire(ton('fin'));
+    fin('Séance terminée',`${bilan()} Ajoutée à ta journée.`,`<button class="go" data-g="close">Terminé</button>${S().chauf===false?'':'<button class="gh" data-g="calme">Retour au calme</button>'}`)}
+  function fermer(){Native.awake(false);Voix.taire();cancelAnimationFrame(raf);G=null;el.hidden=true;document.body.classList.remove('lock');App.render()}
+  // La croix et le bouton retour d'Android mettent en pause et demandent quoi garder ; un second appui revient à la séance.
+  function back(){if(!G)return;if(G.fin)return fermer();if(G.ask){G.ask=0;return draw()}note();if(!faits().length)return fermer();G.ask=1;G.run=false;Voix.taire();draw()}
+  el.addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(!b||!G)return;const a=b.dataset.g;
+    if(a==='close')back();else if(a==='next')aller(G.i+1);else if(a==='back')recule();
+    else if(a==='pause'||a==='reprendre'){G.ask=0;G.run=!G.run;G.last=performance.now();if(!G.run)Voix.taire();draw()}
+    else if(a==='garder'){garder();fermer();App.toast('Ce que tu as fait est enregistré.')}else if(a==='jeter')fermer();
+    else if(a==='calme'){const d=G.d;fermer();Player.open(d,'x'+Date.now(),'calme')}});
+  // Écran quitté : le repos continue, un exercice attend ton retour.
+  document.addEventListener('visibilitychange',()=>{if(!G||G.fin)return;if(document.hidden){G.parti=Date.now();return}const g=(Date.now()-(G.parti||Date.now()))/1000;G.last=performance.now();if(!G.run)return;if(cur().k==='rest')avance(Math.max(0,Math.min(g,cur().dur-G.el-.01)));else if(g>2){G.run=false;draw()}});
+  return{open,back,_avance(s){if(G)avance(s)},get on(){return!!G},get etat(){return G}};
 })();

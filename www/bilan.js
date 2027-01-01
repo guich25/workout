@@ -27,7 +27,7 @@ function appliquer(s){const but=alerte()?'reprise':B.but,sensible=B.p.age<18||B.
   s.t={...s.t,deficit:sensible||imc(B.p.poids,B.p.taille)<20?0:BUTS[but][3],...(sensible?{crea:0}:!s.t.crea?{crea:5}:{}),...(s.bilan?{}:{eau:B.p.sexe==='f'?2000:2500})};
   s.parc=[...(s.parc||[]).filter(p=>p.d<d),{d,k:BUTS[but][2],nb:B.nb}];
   // Les exercices jamais faits partent du niveau déclaré ; ceux qui ont une histoire la gardent.
-  const faits=new Set(allWork().map(w=>w.x)),c={};for(const x in EXO){const e=EXO[x];if(faits.has(x)||e.kind==='flow'||e.perso)continue;
+  const faits=new Set(allWork().filter(w=>!w.tps).map(w=>w.x)),c={};for(const x in EXO){const e=EXO[x];if(faits.has(x)||e.kind==='flow'||e.perso)continue;
     if(e.kind==='interval'){s.prog[x]={lvl:B.freq===2&&!alerte()?1:0,reps:0,slow:0};continue}
     s.prog[x]={lvl:e.lvl0||0,reps:Math.max(e.lo,Math.min(e.hi,Math.round(e.start*f*(e.kb?charge:1)))),slow:0,...(e.kb?{kg}:{})}}
   for(const k in MAX)if(B.max[k]!=null&&!faits.has(k)&&!(s.tests||[]).some(t=>t[k]))c[k]=B.max[k];if('pushup'in c)c.dips=Math.round(c.pushup*.5);

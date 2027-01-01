@@ -13,7 +13,7 @@ const Preuve={
     const l=[];const cran=w=>(w.lvl||0)*1e3+(w.kg||0);for(const x in G){const W=G[x].some(w=>w.kg)?G[x].filter(w=>w.kg):G[x],n=Math.max(...W.map(cran)),Q=W.filter(w=>cran(w)===n),{lvl=0,kg}=Q[0],q=Q.map(w=>Math.max(...w.sets)),dur=n>Math.min(...W.map(cran));if(q.length<3){if(dur)l.push({x,lvl,kg,dur,b:q[q.length-1]});continue}if(cran(W[W.length-1])<n){l.push({x,lvl,kg,dur,b:q[q.length-1]});continue}const A=moyV(q.slice(0,2)),B=moyV(q.slice(-2));if(A>0)l.push({x,lvl,kg,a:Math.round(A),b:Math.round(B),p:B/A-1,dur})}
     const p=l.filter(q=>q.p!=null).map(q=>q.p);return{l:l.sort((q,r)=>!!r.dur-!!q.dur||(r.p||0)-(q.p||0)),moy:p.length?moyV(p):null,n:p.length}},
   // Blocs faits et prévus sur une liste de jours. Aujourd'hui, seuls les blocs déjà faits comptent.
-  blocs(l){let faits=0,prevus=0;for(const d of l)for(const w of plan(d)){if(w.type!=='work'||w.pre||d===ymd()&&!w.done)continue;if(!w.rep&&!w.plus)prevus++;if(w.done)faits++}return{faits,prevus}},
+  blocs(l){let faits=0,prevus=0;for(const d of l)for(const w of plan(d)){if(!effort(w)||w.pre||d===ymd()&&!w.done)continue;if(!w.rep&&!w.plus)prevus++;if(w.done)faits++}return{faits,prevus}},
   calc(m){const deb=m+'-01',fin=[this.dernier(m),ymd()].sort()[0],s=S(),T=Ceto.nets(s.tour).filter(t=>t.d<=fin),av=T.filter(t=>t.d<deb).pop(),du=T.filter(t=>t.d>=deb),t0=av||du[0],t1=du[du.length-1],P=Ceto.nets(s.poids).filter(p=>p.d<=fin);
     const{faits,prevus}=this.blocs(Mois.jours(m)),F=(s.prevu||{})[m]||{},moisP=P.filter(p=>p.d>=deb),pr=[];
     if(F.poids){const r=moisP.filter(p=>p.d>F.poids.d).slice(-3);pr.push({n:'Poids',u:' kg',f:F.poids,r:r.length?Math.round(moyV(r.map(p=>p.v))*10)/10:null,bas:1})}
