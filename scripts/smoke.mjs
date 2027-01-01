@@ -239,7 +239,7 @@ console.log(adb('logcat', '-d', '-s', 'Capacitor/Sante:*', 'HealthConnectManager
 console.log(rac.split('\n').filter(l => /acte|rappel/.test(l)).slice(0, 4).join('\n'));
 const eau0 = await js('totals(ymd()).eau'); adb('shell', `am start -a android.intent.action.VIEW -n ${PKG}/.MainActivity --es acte eau`); await sleep(2500);
 check('raccourci eau', (await js('totals(ymd()).eau')) === eau0 + 500);
-await js(`Souffle.open('calme', 3)`); await sleep(7000); shot('30-respiration'); await js('Souffle.back()'); await js(`document.querySelector('[data-t=jour]').click(); document.querySelector('.act2').scrollIntoView({ block: 'center' })`); await sleep(1500); shot('31-bouger');
+await js(`Souffle.open('calme', 3)`); await sleep(7000); shot('30-respiration'); await js('Souffle.back()'); await js(`document.querySelector('[data-t=jour]').click(); document.querySelector('[data-a=bouge]').click(); document.querySelector('.act2').scrollIntoView({ block: 'center' })`); await sleep(1500); shot('31-bouger'); await js(`document.querySelector('#sheet').close()`);
 
 // Widget : ajout depuis l'application, puis action cochée sur l'écran d'accueil sans l'ouvrir.
 console.log('widget', await js('Native.R.widget({ ajouter: true }).then(r => JSON.stringify(r))')); await sleep(5000); shot('20-widget-ajout');
