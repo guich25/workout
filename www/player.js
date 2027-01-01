@@ -28,20 +28,42 @@ const Player=(()=>{
       else for(let s=0;s<r.side;s++){if(s)o.push({k:'rest',dur:10,l:'Change de côté',pose:r.pose,short:1});o.push(e.kind==='hold'?{k:'hold',dur:r.reps,l:e.pose==='march'?'Marche sur place':'Tiens la position',pose:r.pose,set:i,sd:r.side>1?(s?'côté droit':'côté gauche'):''}:{k:'work',dur:r.reps*r.one,pose:r.pose,set:i,sd:r.side>1?(s?'côté droit':'côté gauche'):''})}
     }
     return o}
-  // o : series, nombre de séries imposé ; suite, blocs à enchaîner ensuite
+  // Séance en cours, gardée sur cet appareil pour survivre à une fermeture par Android.
+  const garde=reglage('workout.seance',{s:null}),meme=(a,b)=>a&&b&&a.d===b.d&&a.id===b.id;
+  const photo=()=>({d:P.d,id:P.id,x:P.x,i:P.i,el:P.el,dur:(cur()||{}).dur,log:P.log,vu:P.vu,spent:P.spent,o:P.o,at:Date.now(),r:{...P.r,e:undefined,cadence:undefined}});
+  // Rien n'est gardé avant le premier effort, sauf s'il reste des blocs à enchaîner. Une autre séance qui attendait est alors enregistrée.
+  function garder(){if(!P.o.enchaine&&!meme(garde.etat.s,P)&&!compter(P).some(v=>v>0))return;
+    if(!meme(garde.etat.s,P)){const a=lue();if(a&&faites(a).length){enregistrer(a,a.at);App.toast(`${EXO[a.x].n} : les séries faites sont enregistrées.`)}}
+    garde.garder({s:photo()})}
+  // Séance gardée, ou null si elle est d'un autre jour, déjà cochée ou illisible.
+  function lue(s=garde.etat.s){try{const coche=q=>(Store.day(q.d).done||{})[q.id];if(!s||!EXO[s.x]||ymd(new Date(s.at))!==ymd()||coche(s))return null;
+    const r={...s.r,e:EXO[s.x],cadence:cadence(s.r.cad,s.r.vite)},o={...s.o,suite:(s.o.suite||[]).filter(q=>EXO[q.x]&&!coche(q))},st=steps(r,o.chauffe),z=st[s.i];
+    return st.every(q=>q.dur>0)&&s.log.length===st[st.length-1].set+1&&[...s.log,s.i,s.el,s.spent].every(v=>Number.isFinite(v)&&v>=0)&&(z||s.i===st.length)?{...clone(s),r,o,st}:null}catch(e){return null}}
+  // o : series, nombre de séries imposé ; suite, blocs à enchaîner ensuite ; at, séance à reprendre
   function open(d,id,x,at,o={}){
-    const r0=rx(x,d,at&&at.kg),r=o.series&&r0.e.kind!=='flow'?Eclair.coupe(r0,1e6,o.series)||r0:r0;P={o,d,id,x,r,vu:[],st:steps(r,o.chauffe??(S().chauf!==false&&!at&&r0.e.kind!=='flow'&&Eclair.froid())?CHAUFFE[CHAUFFE_G[r.e.g]]||[]:[]),i:0,el:0,last:performance.now(),run:true,log:Array(r.sets).fill(0),tick:-1,t0:Date.now(),spent:0};
-    if(at&&at.i<P.st.length){P.i=at.i;P.log=at.log;P.spent=at.spent;P.run=false}
-    Native.awake(true);el.hidden=false;Voix.preparer().then(()=>{if(P&&P.i===0&&P.el<2)annonce()});document.body.classList.add('lock');draw();loop();el.querySelector('[data-p=pause]')?.focus()}
-  function close(){Native.awake(false);Capteur.fermer();Voix.taire();Musique.stop();cancelAnimationFrame(raf);P=null;el.hidden=true;document.body.classList.remove('lock');App.render()}
+    if(!at&&meme(garde.etat.s,{d,id}))at=lue();
+    if(at)P={...at,last:performance.now(),run:false,tick:-1,t0:Date.now()};
+    else{const r0=rx(x,d),r=o.series&&r0.e.kind!=='flow'?Eclair.coupe(r0,1e6,o.series)||r0:r0,chauffe=o.chauffe??(S().chauf!==false&&r0.e.kind!=='flow'&&Eclair.froid()?CHAUFFE[CHAUFFE_G[r.e.g]]||[]:[]);
+      P={o:{...o,chauffe},d,id,x,r,vu:[],st:steps(r,chauffe),i:0,el:0,last:performance.now(),run:true,log:Array(r.sets).fill(0),tick:-1,t0:Date.now(),spent:0}}
+    // Le repos a continué sans l'application, mais il en reste dix secondes pour se remettre en place. Une série reprend en pause.
+    const s=cur();if(at&&s){s.dur=at.dur||s.dur;P.run=s.set==null;if(s.k==='rest')P.el=Math.max(P.el,Math.min(s.dur-10,P.el+(Date.now()-at.at)/1000));P.el=Math.min(s.dur-.01,P.el)}
+    Native.awake(true);el.hidden=false;Voix.preparer().then(()=>{if(P&&P.i===0&&P.el<2)annonce()});document.body.classList.add('lock');if(s){draw();loop()}else{P.end=true;bilan()}el.querySelector('[data-p=pause]')?.focus()}
+  function reprendre(s,arret){const a=lue(s);if(!a)return App.render();open(a.d,a.id,a.x,a);if(arret&&!P.end){P.choix=1;draw()}}
+  function close(){if(meme(garde.etat.s,P))oublier();Native.awake(false);Capteur.fermer();Voix.taire();Musique.stop();cancelAnimationFrame(raf);P=null;el.hidden=true;document.body.classList.remove('lock');App.render()}
+  const oublier=()=>garde.garder({s:null});
   const cur=()=>P.st[P.i];
   // Charge changée avant la première série : les répétitions et la suite des étapes suivent.
   function peser(n){const L=Charge.liste(),kg=n>0?L.find(v=>v>P.r.kg):L.filter(v=>v<P.r.kg).pop();if(!kg)return;const r=rx(P.x,P.d,kg);P.r=P.o.series?Eclair.coupe(r,1e6,P.o.series)||r:r;
     P.st=[...P.st.slice(0,P.i+1),...steps(P.r).slice(1)];cur().dur=P.el+15;draw();(el.querySelector(`[data-p=${n>0?'kgplus':'kgmoins'}]:not([disabled])`)||el.querySelector('[data-p^=kg]:not([disabled])'))?.focus();annonce()}
   function credit(full){const s=cur();if(s.set==null)return;
     if(P.cap){const n=Capteur.fin();if(n!=null)P.vu[s.set]={n,c:Capteur.cadence()}}
-    if(s.k==='work'){const n=full?P.r.reps:Math.min(P.r.reps,Math.floor(P.el/P.r.one+.15));P.log[s.set]=s.sd&&s.sd.includes('droit')?Math.min(P.log[s.set],n):n}
-    else{const n=full?s.dur:Math.round(P.el);P.log[s.set]=s.sd&&s.sd.includes('droit')?Math.min(P.log[s.set],n):n}}
+    P.log=compter(P,full)}
+  // Séries de la séance q, celle en cours comprise.
+  function compter(q,full){const s=q.st[q.i],l=[...q.log];if(!s||s.set==null)return l;
+    const n=s.k==='work'?full?q.r.reps:Math.min(q.r.reps,Math.floor(q.el/q.r.one+.15)):full?s.dur:Math.round(q.el);l[s.set]=s.sd&&s.sd.includes('droit')?Math.min(l[s.set],n):n;return l}
+  // Une série faite d'un seul côté ne compte pas : l'historique parle de répétitions « par côté ».
+  function faites(q){const l=compter(q),z=q.st.slice(0,q.i+1).reverse().find(s=>s.set!=null);if(z&&z.sd&&z.sd.includes('gauche'))l[z.set]=0;return l.filter(v=>v>0)}
+  const enregistrer=(q,at)=>saveWork(q.d,q.id,q.x,faites(q),null,q.spent,at,q.r);
   function go(n,full){credit(full);P.i=n;P.el=0;P.tick=-1;if(P.i>=P.st.length)return finish();const k=cur().k;beep(k==='rest'?440:880,180);buzz(k==='rest'?200:[80,60,80]);if(P.cap&&cur().set!=null)Capteur.debut();draw();annonce()}
   // Comptage par les capteurs : il propose un chiffre, sans jamais remplacer celui de la séance.
   async function capte(on){const q=P,ok=on&&await Capteur.ouvrir(P.x);if(P!==q||P.end){Capteur.fermer();return false}P.cap=ok;if(ok&&cur().k==='prep')cur().dur=P.el+15;if(!on)Capteur.fermer();P.poche=P.cap&&Capteur.sorte!=='sol';if(P.cap&&cur().set!=null)Capteur.debut();draw();return P.cap}
@@ -58,7 +80,7 @@ const Player=(()=>{
   function loop(){cancelAnimationFrame(raf);const f=()=>{if(!P||P.end)return;const n=performance.now(),dt=Math.min(1.5,(n-P.last)/1000);P.last=n;
       if(P.run){P.el+=cur().k==='rest'?Math.max(dt,0):dt;P.spent+=dt;FIG.pace(dt);if(P.el>=cur().dur){go(P.i+1,true);if(!P||P.end)return}}
       if(P.run)Musique.suit(P.i+'/'+P.t0,P.el,cur(),P.r);paint();raf=requestAnimationFrame(f)};P.last=performance.now();raf=requestAnimationFrame(f)}
-  function draw(){
+  function draw(){garder();if(P.choix)return choix();
     const s=cur(),r=P.r,L=Charge.liste(),nx=P.st.slice(P.i+1).find(q=>q.set!=null),work=s.k==='work'||s.k==='hold',prevSet=P.st.slice(0,P.i).reverse().find(q=>q.set!=null),repos=s.k==='rest'&&!s.short,gauche=s.sd&&s.sd.includes('gauche'),nom=variante(r.e,r.lvl).n,
       serie=`${r.e.kind==='flow'?'Mouvement':r.on?'Tour':'Série'} ${Math.min(r.sets,(work?s.set:nx?nx.set:r.sets-1)+1)} sur ${r.sets}`,
       capteur=P.cap?`<p class="capt" id="capt">${prevSet&&!work&&lu(prevSet.set)?`Capteur : ${lu(prevSet.set)}`:''}${s.adj&&prevSet&&P.vu[prevSet.set]&&P.vu[prevSet.set].n!==P.log[prevSet.set]?' <button data-p="capok">Utiliser</button>':''}</p>`:'',
@@ -87,10 +109,17 @@ const Player=(()=>{
     niv.style.transform=`translateY(${s.k==='work'?calme?15:q.t*30:100*(1-left/s.dur)*(niv.parentNode===el?.6:1)}%)`;
     if(P.cap&&s.set!=null){const c=document.getElementById('capt'),t=Capteur.vu?`Capteur : ${Capteur.texte(P.x,Capteur.n,Capteur.cadence())}`:'Capteur : aucun signal reçu';if(c&&c.textContent!==t)c.textContent=t}
     if(calme){q.t=q.tl=Math.round(q.t);q.br=.3}
-    const c=el.querySelector('.pf');if(c&&(P.run||!c.dataset.ok||FIG.view[s.pose])){const m=typeof P3==='undefined'?0:P3[s.pose]||0,sd=s.sd||(s.flow?/côté/.test(s.l)?s.l:'':s.k!=='work'&&s.k!=='hold'&&(P.st.slice(P.i+1).find(z=>z.sd&&z.pose===s.pose)||{}).sd||''),dur=s.k==='work'||s.k==='hold',o=FIG.live(s.pose,q,{e:dur&&!s.flow?P.el/s.dur:0,fx:dur?1:.35});FIG.draw(c,s.pose,q.t,{...o,pad:.84,up:.02,cote:!!sd,mir:sd?sd.includes('gauche')!==!!m.gauche:!!m.alt&&q.rep%2===1});c.dataset.ok=1}}
+    const c=el.querySelector('.pf');if(c&&(P.run||!c.dataset.ok||Rendu.ok&&!c._rendu||FIG.view[s.pose])){const m=typeof P3==='undefined'?0:P3[s.pose]||0,sd=s.sd||(s.flow?/côté/.test(s.l)?s.l:'':s.k!=='work'&&s.k!=='hold'&&(P.st.slice(P.i+1).find(z=>z.sd&&z.pose===s.pose)||{}).sd||''),dur=s.k==='work'||s.k==='hold',o=FIG.live(s.pose,q,{e:dur&&!s.flow?P.el/s.dur:0,fx:dur?1:.35});FIG.draw(c,s.pose,q.t,{...o,pad:.84,up:.02,cote:!!sd,mir:sd?sd.includes('gauche')!==!!m.gauche:!!m.alt&&q.rep%2===1});c.dataset.ok=1}}
   function finish(){
     P.end=true;P.run=false;P.ask=0;Musique.stop();beep(880,250);buzz([120,80,240]);Voix.dire(P.o.suite&&P.o.suite.length?`${ton('bloc')} Dis-moi comment c’était, puis on enchaîne.`:`${ton('fin')} Comment c’était ?`);
     Capteur.fermer();bilan()}
+  // La croix après un premier effort : rien n'est perdu sans l'avoir choisi.
+  function choix(){const r=P.r,l=faites(P),n=l.length,[un,des]={flow:['mouvement fait','mouvements faits'],interval:['tour fait','tours faits']}[r.e.kind]||['série faite','séries faites'];P.run=false;Voix.taire();Musique.stop();if(P.cap)Capteur.actif=false;
+    el.className='sn pl-end';
+    el.innerHTML=`<header><button class="ib" data-p="close" aria-label="Revenir à la séance">${ico('back')}</button><div><strong>${variante(r.e,r.lvl).n}</strong><span>Séance en pause</span></div></header>
+      <div class="stage">${FIG.tag(r.pose,r.e.st||0)}</div><div class="fin"><h2 class="gros">Tu t’arrêtes là ?</h2><p>${n?`${n} ${n>1?des:un} sur ${r.sets}${r.e.kind==='reps'?` : ${n>1?`${l.slice(0,-1).join(', ')} et ${l[n-1]}`:l[0]} répétition${n>1||l[0]>1?'s':''}${r.side>1?' par côté':''}`:''}. ${(P.o.suite||[]).length?'Les blocs suivants ne seront pas lancés. ':''}`:compter(P).some(v=>v>0)?'Un seul côté est fait : il en faut deux pour enregistrer la série.':'Rien n’est encore fait dans ce bloc.'}</p>
+      <button class="go" data-p="reprendre">Reprendre</button>${n?`<button class="gh" data-p="garder">Enregistrer les ${des}</button>`:''}<button class="gh" data-p="quitter">Quitter sans enregistrer</button></div>`;
+    FIG.stills();el.querySelector('[data-p=reprendre]')?.focus()}
   // Réponse, puis sa description pour des répétitions, une tenue et du cardio.
   const REPONSES=[['easy','Facile','4 ou plus en réserve','je pouvais tenir bien plus','je pouvais parler'],['good','Juste bien','1 à 3 en réserve','encore quelques secondes','souffle court'],['tough','Difficile, mais terminé','j’ai lutté jusqu’au bout','j’ai lutté jusqu’au bout','j’ai lutté jusqu’au bout'],['partial','Pas terminé','j’ai coupé avant la fin','j’ai lâché avant la fin','j’ai dû m’arrêter']];
   // Hors défi, les tours se comptent entiers. Sinon chaque série se corrige, plus vite quand la dose est longue.
@@ -98,7 +127,7 @@ const Player=(()=>{
   function series(){const r=P.r,l=P.log,T=entiers(r),p=pas(r),u=T?'Un tour':r.e.kind==='reps'?'Une répétition':p>1?`${p} secondes`:'Une seconde',li=(n,v,i,s)=>`<div class="adj"><span>${n}</span><button data-p="minus" data-i="${i}" aria-label="${u} de moins${s}">${ico('minus')}</button><output>${v}</output><button data-p="plus" data-i="${i}" aria-label="${u} de plus${s}">${ico('plus')}</button></div>`;
     return T?li('Tours complets',`${l.filter(v=>v>=r.on).length} sur ${r.sets}`,0,''):l.map((v,i)=>li(`${r.on?'Tour':'Série'} ${i+1}`,r.e.kind==='reps'?v:v+' s',i,`, ${r.on?'tour':'série'} ${i+1}`)).join('')}
   // Écran de fin : le muscle travaillé se colore. Les répétitions restent corrigeables, la dernière série comprise.
-  function bilan(){
+  function bilan(){garder();
     const r=P.r,e=r.e,flow=e.kind==='flow',l=P.log,u=e.kind==='reps'?'':' s',liste=l.length>1?`${l.slice(0,-1).join(', ')} et ${l[l.length-1]}`:l[0],suivant=(P.o.suite||[])[0],neuf=!P.vuFin;P.vuFin=1;
     const corps=Muscle.corps(Muscle.poids([P.x]),Muscle.dos([P.x]),'',`Muscles travaillés : ${Corps?Corps.names(Muscle.de(P.x,'m')).join(', '):''}`);
     el.className='sn pl-end';
@@ -111,9 +140,13 @@ const Player=(()=>{
     Muscle.peindre(el,neuf?600:0)}
   el.addEventListener('click',ev=>{
     const f=ev.target.closest('[data-feel]');
-    if(f&&P){const q=P,b=Charge.prog(q.x,q.r.kg),n=saveWork(q.d,q.id,q.x,q.log,f.dataset.feel,q.spent,Date.now(),q.r.kg),nx=(q.o.suite||[])[0];close();if(nx)open(nx.d,nx.id,nx.x,null,{series:nx.series,suite:q.o.suite.slice(1)});
+    if(f&&P){const q=P,b=Charge.prog(q.x,q.r.kg),n=saveWork(q.d,q.id,q.x,q.log,f.dataset.feel,q.spent,Date.now(),q.r),nx=(q.o.suite||[])[0];close();if(nx)open(nx.d,nx.id,nx.x,null,{series:nx.series,suite:q.o.suite.slice(1),enchaine:1});
       const e=EXO[q.x];App.toast((ovOf(q.d)||{}).ex?.[q.x]?'Enregistré. Ton IA le verra dans le prochain récap.':e.kind==='flow'?'Mobilité enregistrée.':f.dataset.feel==='tough'?'Enregistré. Prochaine fois : même dose.':n.kg!==b.kg?`Enregistré. Prochaine fois : ${num(n.kg)} kg, ${n.reps} ${e.kind==='hold'?'s':'répétitions'}.`:n.lvl>b.lvl?`Niveau supérieur : ${e.lvls[n.lvl]}.`:n.reps>b.reps?`Enregistré. Prochaine fois : ${n.reps} ${e.kind==='hold'?'s':'répétitions'}.`:n.slow>(b.slow||0)?'Enregistré. Prochaine fois : descente plus lente.':n.reps<b.reps||n.lvl<b.lvl||(n.moins||0)>(b.moins||0)?'Enregistré. La prochaine séance sera allégée.':'Enregistré.');return}
     const b=ev.target.closest('[data-p]');if(!b||!P)return;const a=b.dataset.p,s=!P.end&&cur();
+    if(a==='reprendre'||P.choix&&a==='close'){P.choix=0;P.run=a==='reprendre';P.last=performance.now();if(P.cap&&s.set!=null)Capteur.actif=P.run;return draw()}
+    if(a==='garder'){enregistrer(P,Date.now());close();App.toast('Enregistré. La prochaine séance ne change pas.');return}
+    if(a==='quitter')return close();
+    if(a==='close'&&!P.end&&compter(P).some(v=>v>0)){P.choix=1;return draw()}
     if(a==='close'){if(P.i===0||s.ch||Date.now()-P.ask<4000)return close();P.ask=Date.now();P.run=false;if(!P.end)draw();App.toast('Touche encore la croix pour quitter sans enregistrer.');return}
     if(a==='pause'){P.run=!P.run;if(!P.run){Voix.taire();Musique.stop()}if(P.cap&&s.set!=null)Capteur.actif=P.run;beep(600,40);b.innerHTML=ico(P.run?'pause':'play');b.setAttribute('aria-label',P.run?'Pause':'Relancer le chrono');el.classList.toggle('pz',!P.run)}
     if(a==='fini')go(P.i+1,true);
@@ -121,7 +154,7 @@ const Player=(()=>{
     if(a==='back'){P.i=Math.max(0,P.el>2?P.i:P.i-1);P.el=0;P.tick=-1;if(P.cap&&cur().set!=null)Capteur.debut();draw()}
     if(a==='sansch')go(P.st.findIndex(q=>q.k==='prep'),false);
     if(a==='kgplus'||a==='kgmoins')return peser(a==='kgplus'?1:-1);
-    if(a==='more'){s.dur+=15}
+    if(a==='more'){s.dur+=15;garder()}
     if(a==='cap'){const on=!P.cap;capte(on).then(ok=>App.toast(!on?'Comptage par les capteurs arrêté.':ok?`${Capteur.POSE[Capteur.sorte]} Fonction expérimentale : vérifie le compte.`:'Ce téléphone n’a pas le capteur nécessaire.'))}
     if(a==='capok'){const q=P.st.slice(0,P.i).reverse().find(z=>z.set!=null);P.log[q.set]=P.vu[q.set].n;draw()}
     if(a==='captot'){P.log=P.log.map((v,i)=>P.vu[i].n);bilan()}
@@ -130,15 +163,15 @@ const Player=(()=>{
     if(a==='non'){P.non=!P.non;bilan();el.querySelector(P.non?'.corr button':'[data-p=non]')?.focus()}
     if(b.dataset.i){const i=+b.dataset.i,r=P.r,l=P.log,plus=a==='plus';P.corr=1;
       if(entiers(r)){const j=plus?l.findIndex(v=>v<r.on):l.findLastIndex(v=>v>=r.on);if(plus&&j>=0)l[j]=r.on;else if(j>=0)l.fill(0,j)}else l[i]=Math.max(0,l[i]+(plus?1:-1)*pas(r));bilan();el.querySelector(`[data-p=${a}][data-i="${i}"]`)?.focus();return}
-    if(a==='minus'||a==='plus'){const q=P.st.slice(0,P.i).reverse().find(z=>z.set!=null);P.log[q.set]=Math.max(0,P.log[q.set]+(a==='plus'?1:-1));document.getElementById('adj').textContent=P.log[q.set]}
+    if(a==='minus'||a==='plus'){const q=P.st.slice(0,P.i).reverse().find(z=>z.set!=null);P.log[q.set]=Math.max(0,P.log[q.set]+(a==='plus'?1:-1));document.getElementById('adj').textContent=P.log[q.set];garder()}
   });
   // Verrou de poche : seul un appui long le retire.
   let appui=0;const lache=()=>clearTimeout(appui);
   el.addEventListener('pointerdown',e=>{if(!e.target.closest('.poche'))return;clearTimeout(appui);appui=setTimeout(()=>{if(!P)return;P.poche=false;buzz(60);el.querySelector('.poche')?.remove()},900)});
   for(const k of['pointerup','pointercancel','pointerleave'])el.addEventListener(k,lache);
   el.addEventListener('contextmenu',e=>{if(e.target.closest('.poche'))e.preventDefault()});
-  document.addEventListener('visibilitychange',()=>{if(!P||P.end)return;if(document.hidden)P.away=Date.now(),Musique.stop();
+  document.addEventListener('visibilitychange',()=>{if(!P||P.end)return;if(document.hidden)P.away=Date.now(),garder(),Musique.stop();
     else{const s=cur(),g=(Date.now()-(P.away||Date.now()))/1000;P.last=performance.now();if(s.k==='rest')P.el=Math.min(s.dur-.01,P.el+g);else if(g>2){P.run=false;draw()}}});
   document.addEventListener('keydown',e=>{if(!P)return;if(e.key==='Escape')el.querySelector('[data-p=close]').click();if(e.key==='ArrowRight')el.querySelector('[data-p=next],[data-p=fini]')?.click()});
-  return{open,steps,phaseAt,sample,bip:beep,get active(){return Chrono.on||Sortie.on||Souffle.on?{chrono:1}:P&&!P.end?{d:P.d,id:P.id,x:P.x,kg:P.r.kg,i:P.i,log:P.log,spent:P.spent}:null},back(){if(Chrono.on)Chrono.back();else if(Sortie.on)Sortie.back();else if(Souffle.on)Souffle.back();else el.querySelector('[data-p=close]')?.click()},get shown(){return!!P||Chrono.on||Sortie.on||Souffle.on},_skip(n){if(P)P.el=n}};
+  return{open,steps,phaseAt,sample,bip:beep,get active(){return Chrono.on||Sortie.on||Souffle.on?{chrono:1}:P&&!P.end?photo():null},reprendre,oublier,get reprise(){return P?null:lue()},back(){if(Chrono.on)Chrono.back();else if(Sortie.on)Sortie.back();else if(Souffle.on)Souffle.back();else el.querySelector('[data-p=close]')?.click()},get shown(){return!!P||Chrono.on||Sortie.on||Souffle.on},_skip(n){if(P)P.el=n}};
 })();

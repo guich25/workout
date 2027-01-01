@@ -53,11 +53,13 @@ function tempo(e,cle,slow=0){
   return l.map(q=>{q.p[1]=Math.round(q.p[1]*10)/10;return q.p})}
 // kg : charge choisie pour ce bloc, sinon celle proposée.
 function rx(x,d=ymd(),kg){return Adapte.dose(d,rx0(x,d,kg))}
+// Cadence de chaque tour : un tour sur deux accélère quand la phase le demande.
+const cadence=(c,vite)=>i=>c*(vite&&i%2?1.08:1);
 function rx0(x,d,kg){
   const V=ovOf(d),o=V&&V.ex&&V.ex[x]||{},s=Charge.prog(x,kg,o),e=EXO[x],w=weekNo(d),easy=(w-1)%4===3,pi=PHASES.indexOf(phaseOf(w)),r={x,e,kg:s.kg,lvl:s.lvl,name:e.lvls[s.lvl]||e.n,pose:(e.poses||[])[s.lvl]||e.pose};
   const F=typeof Defi!=='undefined'&&!V?.ex?.[x]?Defi.seance(x,d):null;
   if(e.kind==='interval'){let[on,off]=e.iv[s.lvl];if(F){on=Math.min(600,F.reps);off=60}const c=e.g==='cardio'?easy?.9:phaseOf(w).cad:1,vite=e.g==='cardio'&&!easy&&pi===2,n=F?Math.max(1,F.sets-(easy?1:0)):allege(d,e.rounds-(s.moins||0),true);
-    return{...r,on,off,defi:!!F,cad:c,vite,bpm:e.bpm&&Math.round(e.bpm*c/2)*2,cadence:i=>c*(vite&&i%2?1.08:1),sets:n,sec:n*(on+off)-off}}
+    return{...r,on,off,defi:!!F,cad:c,vite,bpm:e.bpm&&Math.round(e.bpm*c/2)*2,cadence:cadence(c,vite),sets:n,sec:n*(on+off)-off}}
   if(e.kind==='flow')return{...r,sets:e.flow.length,sec:e.flow.reduce((a,f)=>a+f[2]+5,0)};
   let sets=e.sets+(pi>0&&EXTRA.includes(x)?1:0);if(easy||w===1)sets=Math.max(2,e.sets-1);if(F)sets=easy?F.sets-1:F.sets;sets=allege(d,o.series??sets);const rest=o.repos??(F?90:e.rest);
   if(e.kind==='hold'){const sd=e.side?2:1;s.reps=Math.max(5,s.reps);const t=F?F.reps:s.reps;return{...r,sets,reps:t,defi:!!F,base:s.reps,rest,side:sd,sec:sets*sd*t+sets*(sd-1)*10+(sets-1)*rest}};
@@ -134,8 +136,9 @@ function nextProg(x,sets,feel,from){
   if(s.reps<e.lo){if(moins&&feel==='hard'){s.kg=moins;s.reps=Math.round((e.lo+e.hi)/2);s.slow=0}else if(s.lvl>0){s.lvl--;s.reps=Math.round((e.lo+e.hi)/2)}else s.reps=Math.max(step,s.reps)}
   return s;
 }
-function saveWork(d,id,x,sets,feel,sec,at=dateDe(d,id),kg){
-  const r=rx(x,d,kg),prev=clone(prog(x)),nx=feel?nextProg(x,sets,feel,r.reps?{lvl:r.lvl,reps:r.base||r.reps,but:r.reps,kg:r.kg}:{lvl:r.lvl}):prev;
+// r : dose réellement suivie, quand la séance a commencé avant un changement de réglage.
+function saveWork(d,id,x,sets,feel,sec,at=dateDe(d,id),r=rx(x,d)){
+  const prev=clone(prog(x)),nx=feel?nextProg(x,sets,feel,r.reps?{lvl:r.lvl,reps:r.base||r.reps,but:r.reps,kg:r.kg}:{lvl:r.lvl}):prev;
   Store.edit(d,D=>{D.done[id]={at,x,sets,kg:r.kg,lvl:r.lvl,ry:r.cle||null,side:r.side||1,feel:feel||null,sec:Math.round(sec||r.sec),prev,nx};if(D.skip)delete D.skip[id]});
   if(feel)Store.set(s=>{s.prog[x]=nx});
   return nx;

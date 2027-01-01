@@ -81,7 +81,7 @@ test('décocher rend la progression d’avant', () => {
 
 // Charges du matériel et progression d'un exercice avec charge.
 const charges = (kg, prog) => { const a = pret(); a.c.q = { kg, prog }; a.x('Store.set(s => { s.chauf = false; if (q.kg) s.eq.kg = q.kg; if (q.prog) s.prog.goblet = q.prog; })'); return a; };
-const bloc = (a, sets, feel, kg = null) => a.x(`saveWork(ymd(), 'b1', 'goblet', [${sets}], '${feel}', 60, undefined, ${kg})`), fait = a => a.json("Store.day(ymd()).done.b1");
+const bloc = (a, sets, feel, kg = null) => a.x(`saveWork(ymd(), 'b1', 'goblet', [${sets}], '${feel}', 60, undefined, rx('goblet', ymd(), ${kg}))`), fait = a => a.json("Store.day(ymd()).done.b1");
 
 test('charges : l’ancien poids unique devient la première, la liste est triée et sans doublon', () => {
   const a = charges(16, { lvl: 0, reps: 14, slow: 1 });
@@ -127,20 +127,24 @@ test('charge retirée : la plus proche en dessous, sinon plus lourd avec moins d
 test('charge : changée avant de commencer, annoncée et gardée à la reprise', () => {
   const a = charges([12, 16], { lvl: 0, reps: 12, slow: 0, kg: 12 }), el = a.c.document.getElementById('player'); el.querySelector = () => null;
   const touche = p => el.ecoute.click({ target: { closest: q => q === '[data-p]' ? { dataset: { p }, setAttribute() {} } : null } });
-  a.x("Player.open(ymd(), 'b1', 'goblet')"); assert.match(el.innerHTML, /12 kg/); touche('kgplus'); assert.match(el.innerHTML, /16 kg/); assert.equal(a.x('Player.active.kg'), 16);
-  const avant = a.json('Player.active'); touche('kgplus'); assert.equal(a.x('Player.active.kg'), 16);
-  a.c.q = { ...avant, i: 1 }; a.x("Player.open(q.d, q.id, q.x, q)"); assert.equal(a.x('Player.active.kg'), 16);
+  a.x("Player.open(ymd(), 'b1', 'goblet')"); assert.match(el.innerHTML, /12 kg/); touche('kgplus'); assert.match(el.innerHTML, /16 kg/); assert.equal(a.x('Player.active.r.kg'), 16);
+  const avant = a.json('Player.active'); touche('kgplus'); assert.equal(a.x('Player.active.r.kg'), 16);
+  a.c.q = { ...avant, i: 1 }; a.x("Player.reprendre(q)"); assert.equal(a.x('Player.active.r.kg'), 16);
   for (let i = 0; i < 20 && a.x('!!Player.active'); i++) touche('next'); a.x('App.toast = t => { globalThis.dit = t; }');
   el.ecoute.click({ target: { closest: q => q === '[data-feel]' ? { dataset: { feel: 'good' } } : null } }); assert.equal(fait(a).kg, 16);
 });
 
 // Séance ouverte dans la page simulée : `touche` appuie sur un bouton, `finir` passe toutes les étapes.
+const branche = a => {
+  const el = a.c.document.getElementById('player'), touche = p => el.ecoute.click({ target: { closest: q => q === '[data-p]' ? { dataset: { p }, setAttribute() {} } : null } });
+  el.querySelector = q => q === '[data-p=close]' ? { click: () => touche('close') } : /data-i/.test(q) ? { focus() {} } : null;
+  return { a, el, touche, arret() { a.x('Player.reprendre(undefined, 1)'); return el.innerHTML; }, vue: () => a.c.document.querySelector('#view').innerHTML, ecoute: k => a.ecoute[k].forEach(f => f()), ouvert: () => a.x('Player.shown'), finir() { for (let i = 0; i < 99 && a.x('!!Player.active'); i++) touche('next'); assert.match(el.className, /pl-end/); } };
+};
 const seance = x => {
   const a = app('2026-12-28T09:00:00'); a.x(PROFIL);
-  const el = a.c.document.getElementById('player'), touche = p => el.ecoute.click({ target: { closest: q => q === '[data-p]' ? { dataset: { p }, setAttribute() {} } : null } });
-  el.querySelector = q => q === '[data-p=close]' ? { click: () => touche('close') } : null;
+  const s = branche(a);
   a.x(`App.toast = t => { globalThis.dit = t; }; Store.set(s => { s.chauf = false; }); Player.open(ymd(), 'essai', '${x}')`);
-  return { a, el, touche, ouvert: () => a.x('Player.shown'), finir() { for (let i = 0; i < 99 && a.x('!!Player.active'); i++) touche('next'); assert.match(el.className, /pl-end/); } };
+  return s;
 };
 test('bloc terminé : une seule touche ne ferme pas l’écran de ressenti', () => {
   for (const x of ['pushup', ...app().json(`Object.keys(EXO).filter(k => EXO[k].kind === 'flow').slice(0, 1)`)]) {
@@ -186,6 +190,81 @@ test('pas terminé : on peut changer de réponse, et un défi à la corde se cor
   assert.equal(s.a.json('Store.day(ymd()).done.essai').feel, 'tough'); assert.match(s.a.c.dit, /même dose/);
   const c = seance('pushup'); c.a.x("Store.set(s => { s.tests = [{ d: ymd(), corde: 100 }]; s.defi = { k: 'corde', but: 180, d: ymd() }; }); Player.open(ymd(), 'defi', 'rope')"); c.finir(); c.touche('non');
   const avant = c.a.json("rx('rope')"); assert.ok(avant.defi); corrige(c, 'plus', 0); repond(c, 'partial'); assert.deepEqual(c.a.json('Store.day(ymd()).done.defi.sets').slice(0, 2), [5, 0]);
+});
+// Séance interrompue : `couper` ferme l'application sans prévenir et la rouvre à l'heure dite, avec la même mémoire.
+const ressenti = (s, feel) => s.el.ecoute.click({ target: { closest: q => q === '[data-feel]' ? { dataset: { feel } } : null } });
+const jour = (a, id = 'essai') => a.json(`Store.day(ymd()).done.${id} || null`), pas = a => a.json('Player.active');
+const couper = (s, heure) => { const b = branche(app(heure, { memoire: s.a.disque })); b.a.x('App.boot()'); return b; };
+test('croix après une série : reprendre, enregistrer les séries faites ou quitter', () => {
+  const s = seance('pushup'), n = s.a.x('Player.active.r.sets'); s.touche('next');
+  s.touche('fini'); s.touche('close');
+  for (const t of ['Reprendre', 'Enregistrer les séries faites', 'Quitter sans enregistrer']) assert.ok(s.el.innerHTML.includes(t), t);
+  s.ecoute('visibilitychange'); assert.ok(s.el.innerHTML.includes('Quitter sans enregistrer'), 'le choix reste affiché');
+  s.touche('reprendre'); assert.ok(s.ouvert()); assert.equal(pas(s.a).i, 2);
+  s.a.x('Player.back()'); s.a.x('Player.back()'); assert.ok(s.ouvert(), 'revenir en arrière depuis le choix rend la séance'); assert.ok(!s.el.innerHTML.includes('Quitter sans enregistrer'));
+  const avant = s.a.json("prog('pushup')"), reps = s.a.x('Player.active.r.reps');
+  s.touche('next'); s.touche('fini'); s.touche('close'); s.touche('garder'); assert.ok(!s.ouvert());
+  assert.deepEqual(jour(s.a).sets, [reps, reps].slice(0, n)); assert.equal(jour(s.a).feel, null);
+  assert.deepEqual(s.a.json("prog('pushup')"), avant); assert.equal(s.a.x('Player.reprise'), null);
+  assert.equal(s.a.x("allWork().filter(w => w.x === 'pushup').length"), 1); s.a.x('App.essayer()');
+  const q = seance('pushup'); q.touche('next'); q.touche('fini'); q.touche('close'); q.touche('quitter');
+  assert.ok(!q.ouvert()); assert.equal(jour(q.a), null); assert.equal(couper(q, '2026-12-28T09:10:00').a.x('Player.reprise'), null);
+});
+test('croix sans rien de fait : la séance se ferme sans poser de question', () => {
+  const s = seance('pushup'); s.touche('close'); assert.ok(!s.ouvert());
+});
+test('séries partielles : la série en cours compte dès une répétition, un seul côté ne compte pas', () => {
+  const s = seance('pushup'), un = s.a.x('Player.active.r.one'), reps = s.a.x('Player.active.r.reps');
+  s.touche('next'); s.touche('fini'); s.touche('next'); s.a.x(`Player._skip(${un * 2.2})`); s.touche('close'); s.touche('garder');
+  assert.deepEqual(jour(s.a).sets, [reps, 2]);
+  const c = seance('lunge'); c.touche('next'); c.touche('fini'); c.touche('close');
+  assert.ok(!c.el.innerHTML.includes('Enregistrer')); assert.ok(c.el.innerHTML.includes('Quitter sans enregistrer')); c.touche('reprendre');
+  c.touche('next'); c.a.x('Player._skip(Player.active.r.one * 3.2)'); c.touche('close'); c.touche('garder'); assert.deepEqual(jour(c.a).sets, [3]);
+  const m = seance('mob'); m.touche('next'); m.a.x('Player._skip(12)'); m.touche('next'); m.touche('close'); m.touche('garder'); assert.deepEqual(jour(m.a).sets, [12]);
+});
+test('application fermée en pleine séance : reprise le jour même, à la même étape et à la même dose', () => {
+  const s = seance('pushup'); s.touche('next'); s.touche('fini'); s.touche('minus'); s.touche('next');
+  const av = pas(s.a); s.a.x('Store.set(s => { s.prog.pushup = { lvl: 2, reps: 5, slow: 0 }; s.eq = { calme: true }; }); Store.edit(ymd(), D => { D.court = 1; D.som = 0; })');
+  const b = couper(s, '2026-12-28T11:00:00'); assert.ok(b.a.x('!!Player.reprise')); assert.match(b.vue(), /data-a="reprise"/);
+  b.a.x('Player.reprendre()'); const ap = pas(b.a);
+  assert.deepEqual([ap.i, ap.log, ap.spent, ap.x, ap.id], [av.i, av.log, av.spent, av.x, av.id]);
+  assert.deepEqual(ap.r, av.r); b.finir(); ressenti(b, 'good');
+  assert.equal(jour(b.a).lvl, av.r.lvl); assert.equal(b.a.x('Player.reprise'), null);
+  // Repos dépassé depuis longtemps : il reste dix secondes avant la série suivante.
+  const p = seance('pushup'); p.touche('next'); p.touche('fini'); const w = couper(p, '2026-12-28T12:00:00'); w.a.x('Player.reprendre()'); assert.equal(pas(w.a).dur - pas(w.a).el, 10);
+  // Cardio : la cadence des tours revient aussi.
+  const c = seance('rope'); c.touche('next'); c.a.x('Player._skip(20)'); c.touche('next'); const r = couper(c, '2026-12-28T09:01:00'); r.a.x('Player.reprendre()'); r.touche('next'); r.finir();
+});
+test('application fermée : le lendemain, bloc coché ou mémoire abîmée, aucune reprise', () => {
+  const s = seance('pushup'); s.touche('next'); s.touche('fini');
+  assert.equal(couper(s, '2026-12-29T07:00:00').a.x('Player.reprise'), null);
+  const b = couper(s, '2026-12-28T10:00:00'); b.a.x("saveWork(ymd(), 'essai', 'pushup', [9], null, 60)"); assert.equal(b.a.x('Player.reprise'), null); b.a.x('Player.reprendre()'); assert.ok(!b.ouvert());
+  const cle = 'workout.seance', bon = s.a.disque[cle], casse = f => { const o = JSON.parse(bon); f(o.s); return JSON.stringify(o); };
+  for (const t of ['{', '[]', '{"s":4}', '{"s":{}}', casse(q => { q.x = 'inconnu'; }), casse(q => { q.i = 99; }), casse(q => { q.i = -1; }), casse(q => { q.log = [1]; }), casse(q => { q.log[0] = '<b>'; }), casse(q => { q.r = null; }), casse(q => { delete q.r.reps; })]) {
+    s.a.disque[cle] = t; const c = couper(s, '2026-12-28T10:00:00'); assert.equal(c.a.x('Player.reprise'), null, t); assert.doesNotMatch(c.vue(), /data-a="reprise"/);
+  }
+  const p = seance('pushup'); p.a.c.plein = true; p.touche('next'); p.touche('fini'); p.finir(); ressenti(p, 'good'); assert.ok(jour(p.a));
+  const e = seance('pushup'); e.touche('next'); e.touche('fini'); e.a.x("Player.oublier()"); assert.equal(couper(e, '2026-12-28T10:00:00').a.x('Player.reprise'), null);
+});
+test('application fermée sur l’écran de ressenti : les séries et leurs corrections reviennent', () => {
+  const s = seance('pushup'); s.touche('next'); while (s.a.x('!!Player.active')) s.touche(s.a.x("Player.active.i % 2") ? 'fini' : 'next');
+  s.el.ecoute.click({ target: { closest: q => q === '[data-p]' ? { dataset: { p: 'minus', i: '0' } } : null } });
+  const b = couper(s, '2026-12-28T10:00:00'); b.a.x('Player.reprendre()'); assert.match(b.el.innerHTML, /Comment c’était/); ressenti(b, 'good');
+  const l = jour(b.a).sets; assert.equal(l[0], l[1] - 1);
+});
+test('séance à plusieurs blocs interrompue : la suite est gardée, sans les blocs cochés entre-temps', () => {
+  const s = seance('pushup'); s.touche('close');
+  s.a.x("Player.open(ymd(), 'u1', 'pushup', null, { series: 1, suite: [{ d: ymd(), id: 'u2', x: 'goblet', series: 1 }, { d: ymd(), id: 'u3', x: 'row', series: 2 }, { d: ymd(), id: 'u4', x: 'plank', series: 1 }] })");
+  s.finir(); ressenti(s, 'good'); // le deuxième bloc s'ouvre, rien n'y est encore fait
+  const b = couper(s, '2026-12-28T09:10:00'); b.a.x("saveWork(ymd(), 'u3', 'row', [8], null, 60); Player.reprendre()");
+  assert.match(couper(s, '2026-12-28T09:10:00').arret(), /Rien n’est encore fait/);
+  assert.equal(pas(b.a).x, 'goblet'); assert.equal(pas(b.a).r.sets, 1); b.finir(); ressenti(b, 'good'); assert.equal(pas(b.a).x, 'plank');
+});
+test('autre séance lancée pendant qu’une attend : les séries en attente sont enregistrées, pas perdues', () => {
+  const s = seance('pushup'); s.touche('next'); s.touche('fini'); const b = couper(s, '2026-12-28T09:10:00');
+  b.a.x("App.toast = () => {}; Player.open(ymd(), 'autre', 'goblet')"); b.touche('close'); assert.ok(b.a.x('!!Player.reprise'), 'rien de fait : la première attend toujours');
+  b.a.x("Player.open(ymd(), 'autre', 'goblet')"); b.touche('next'); b.touche('fini'); assert.equal(jour(b.a).sets.length, 1); assert.equal(b.a.x('Player.active.id'), 'autre');
+  const c = couper(s, '2026-12-28T09:10:00'); c.a.x("Player.open(ymd(), 'essai', 'pushup')"); assert.equal(pas(c.a).i, 2, 'le même bloc reprend où il en était');
 });
 test('réunion : aucun bloc dedans, et chacun garde son créneau', () => {
   const a = pret(); a.x('Store.set(s => { s.reu = [{ d: addD(ymd(), 1), a: 600, b: 780 }]; })');

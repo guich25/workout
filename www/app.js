@@ -39,6 +39,8 @@ const hm1=(s,d)=>`data-a="slot" data-id="${s.id}" data-d="${d}"`;
 function blocs1(p,cur){const W=p.filter(s=>s.type==='work'),N=Muscle.noms(W.map(s=>s.x));
   return`<ol class="mscl">${W.map((s,i)=>{const st=state(s,today),e={late:'À rattraper',skip:s.rpt?s.rpt===1?'Laissé de côté':`Reporté à ${fr(s.rpt,{weekday:'long'})}`:'Passé',pre:W.every(z=>z.pre)?'':'Avant ton départ'}[st];return`<li class="${st}${s===cur?' cur':''}"><button ${hm1(s,today)}><b>${N[i]}${s.done?ico('check'):''}</b><small>${e?`<em>${e},</em> `:''}${hm(s.time)} ${s.t}${s.done?'<span class="vh">, fait</span>':s.prevu!=null&&st!=='skip'?`, déplacé de ${hm(s.prevu)}`:''}</small></button></li>`}).join('')||'<li class="cur"><b>Repos</b></li>'}</ol>`}
 function plaque(p,s){const bout=(h,d,b)=>`<div class="plq"><div><h2>${h}</h2><p>${d}</p></div><div class="act">${b}</div></div>`;
+  const q=Player.reprise;if(q){const k=(q.st.slice(q.i).find(z=>z.set!=null)||{}).set;
+    return bout(variante(q.r.e,q.r.lvl).n,`Séance interrompue${k==null?', il reste à l’enregistrer':`. ${{flow:'Mouvement',interval:'Tour'}[q.r.e.kind]||'Série'} ${k+1} sur ${q.r.sets}`}.`,`<button class="go" data-a="reprise">Reprendre</button>${k==null?'':'<button class="gh" data-a="reprise" data-k="1">Arrêter là</button>'}`)}
   if(s){const dl=s.time-nowM(),q=dl>0?dl<60?`Dans ${dl} min`:`À ${hm(s.time)}`:dl>-90?'Maintenant':'À rattraper',plus=`<button class="gh" data-a="later" data-id="${s.id}" data-d="${today}" data-m="30" aria-label="Plus tard, dans 30 minutes">Plus tard</button>`;
     return s.type==='work'?bout(variante(s.r.e,s.r.lvl).n,`${q}. ${rxText(s.r)}, ${mins(s.r.sec)} min`,`<button class="go" data-a="start" data-id="${s.id}" data-d="${today}">Commencer</button>${plus}`):bout(s.t,`${q}. ${s.s}`,`<button class="go" data-a="chk" data-id="${s.id}" data-d="${today}">C’est fait</button>${plus}`)}
   const W=p.filter(z=>z.type==='work'),n=W.filter(z=>z.done).length,pre=W.some(z=>z.pre)&&!n,D=plan(addD(today,1)).filter(z=>z.type==='work');
@@ -423,6 +425,7 @@ const ACT={
   slot:b=>slotSheet(b.dataset.d,b.dataset.id),shut,cal:calSheet,
   chk:b=>{check(b.dataset.d,b.dataset.id);if(sheet.open&&!(sheetCtx&&sheetCtx.maj)&&b.dataset.id!=='kg')shut();render()},
   start:b=>{const s=plan(b.dataset.d).find(z=>z.id===b.dataset.id);shut2();Player.open(b.dataset.d,s.id,s.x)},
+  reprise:b=>{shut2();Player.reprendre(undefined,b.dataset.k)},
   later:b=>{const{d,id,m}=b.dataset,s=plan(d).find(z=>z.id===id),o=(Store.day(d).shift||{})[id];Store.edit(d,D=>{(D.shift=D.shift||{})[id]=Math.min(1435,Math.max(nowM(),s.time)+ +m)});render();toast(`${s.t} reporté.`,()=>Store.edit(d,D=>{D.shift=D.shift||{};if(o==null)delete D.shift[id];else D.shift[id]=o}))},
   skip:b=>{const{d,id}=b.dataset;Store.edit(d,D=>{D.skip=D.skip||{};if(D.skip[id])delete D.skip[id];else D.skip[id]=1});shut();render()},
   type:b=>{const{d,k}=b.dataset;Store.edit(d,D=>{D.type=k});render()},
@@ -508,7 +511,7 @@ const ACT={
   reset:()=>open(`<h2>Tout effacer ?</h2><p>Séances, pesées et réglages seront supprimés sur tous tes appareils.</p><p>Tes photos, les produits scannés et la copie des créneaux d’agenda ne seront effacés que sur cet appareil.${Sortie.cours?' La sortie en cours sera arrêtée et perdue.':''}${Native.on?' L’agenda, les pas et Santé Connect ne seront plus reliés.':''}${Sante.etat.depuis?' Ce que l’application a écrit dans Santé Connect peut y rester.':''}</p><p>Un fichier de sauvegarde déjà enregistré ne sera pas effacé.</p><div class="act"><button class="go" data-a="reset2">Effacer définitivement</button><button class="gh" data-a="shut">Annuler</button></div>`),
   reset2:async()=>{if(Native.Fichier){Sauve.etat={};Native.Fichier.oublier().then(()=>{Sauve.etat={}})}Sauve.pause.garder({on:false});const n=newState();for(const d in Store.days)Store.edit(d,D=>{for(const k in D)delete D[k];D.done={}});Store.set(s=>{for(const k in s)delete s[k];Object.assign(s,n)},true);
     // Ce que l'appareil garde hors de l'état. La voix choisie reste.
-    Agenda.oublier();Pas.arreter();Pas.oublier();for(const k of[Produit.cle,KEY+'.illisible'])try{localStorage.removeItem(k)}catch(e){}PH={v:'face',a:null,b:null,l:[]};
+    Player.oublier();Agenda.oublier();Pas.arreter();Pas.oublier();for(const k of[Produit.cle,KEY+'.illisible'])try{localStorage.removeItem(k)}catch(e){}PH={v:'face',a:null,b:null,l:[]};
     shut();render();toast('Effacement en cours…');if(Native.TrajetP)await Sortie.jeter();
     const rate=[];await Photos.vider().catch(()=>rate.push('Les photos n’ont pas pu être effacées, s’il y en a sur cet appareil. Ferme l’application, rouvre-la, puis recommence.'));
     if(!await Sante.effacer())rate.push('Santé Connect n’a pas répondu : ce que l’application y a écrit y est resté. Tu peux le supprimer dans Santé Connect.');
@@ -611,7 +614,7 @@ setInterval(alerter,3e4);
 Store.onChange=k=>{if(k==='data'&&!sheet.open&&!Player.active&&!typing())render();else if(tab==='moi'&&!typing())render()};
 addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(TABS.some(t=>t[0]===h)&&h!==tab){aller(h);render()}});
 function boot(d){Store.load();const h=location.hash.slice(1);tab=TABS.some(t=>t[0]===(d&&d.tab||h))?(d&&d.tab||h):'jour';render();requestAnimationFrame(anim);
-  if(d&&d.player&&d.player.x)Player.open(d.player.d,d.player.id,d.player.x,d.player);else if(!ready())Bilan.open();alerter();Store.connect();Native.init().catch(e=>console.error(e))}
+  if(d&&d.player&&d.player.x)Player.reprendre(d.player);else if(!ready())Bilan.open();alerter();Store.connect();Native.init().catch(e=>console.error(e))}
 const scroll=y=>{if(y==null)return sheet.open?sheet.scrollTop:0;sheet.scrollTop=y};
 return{weigh,ico,esc,boot,render,essayer,toast,back,notif,geste,modeChanged,open,shut:shut2,val,scroll,exo:x=>ACT.exo({dataset:{x}}),eau:()=>ACT.eau({dataset:{v:500}}),eclair:()=>ACT.eclair(),get tab(){return tab}}})();
 {const hot=window.claude&&claude.hot;hot?.snapshot?.(()=>({tab:App.tab,player:Player.active}));if(hot?.ready)hot.ready(App.boot);else App.boot(hot?.data)}
