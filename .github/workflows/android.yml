@@ -1,7 +1,7 @@
 name: Android
 on:
   push:
-    paths-ignore: ['**.md', 'workout.apk']
+    paths-ignore: ['**.md']
 permissions:
   contents: read
 concurrency:
