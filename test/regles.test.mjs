@@ -953,14 +953,12 @@ test('banque : les exercices ajoutés ne changent pas un programme déjà en pla
   const courte = a => { vue(a, {}, [], []); return a.json('[5, 15].map(m => Eclair.propose(m).map(p => p.x))'); }; assert.deepEqual(courte(neuf), courte(vieux));
 });
 
-// images en cours de calcul
-const ATTENTE = new RegExp(`^(${AJOUTS.join('|')})(?![a-z])`);
 test('démonstrations réalistes : chaque mouvement a ses images, complètes et avec ses muscles', () => {
   const a = pret(), D = new URL('../www/rendus/', import.meta.url);
   // les suites attendues, telles que l'application les demande (voir scripts/rendu/poses.cjs)
   const suites = a.json(`(() => { const az = n => P3[n].az ?? 38, loin = (x, y) => Math.abs(((x - y + 540) % 360) - 180) > .6, l = [['corps@f', 'corps'], ['corps@d', 'corps']];
     for (const n in P3) { if (n === 'corps' || n.endsWith('!')) continue; l.push([n, n]); const e = FAUTE[n]; if (e) { l.push([n + '!', n]); if (loin(e.az ?? az(n), az(n))) l.push([n + '@e', n]); } if (P3[n].alt) l.push([n + '~', n]);
-      for (const [v, x] of [['p', 0], ['f', 90], ['d', -90]]) if (loin(x, az(n))) { l.push([n + '@' + v, n]); if (P3[n].alt && v === 'p') l.push([n + '~@p', n]); } } return l; })()`).filter(([n]) => !ATTENTE.test(n));
+      for (const [v, x] of [['p', 0], ['f', 90], ['d', -90]]) if (loin(x, az(n))) { l.push([n + '@' + v, n]); if (P3[n].alt && v === 'p') l.push([n + '~@p', n]); } } return l; })()`);
   const manque = suites.map(([n]) => n).filter(n => !existsSync(new URL(n.replace('~', '_m').replace('!', '_e').replace('@', '-') + '.js', D))); assert.deepEqual(manque, []);
   for (const [n, p] of suites) {
     const o = JSON.parse(readFileSync(new URL(n.replace('~', '_m').replace('!', '_e').replace('@', '-') + '.js', D), 'utf8').replace(/^[^,]+,/, '').replace(/\);\s*$/, '')), autre = n.includes('~');
