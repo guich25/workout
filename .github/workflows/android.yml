@@ -33,6 +33,11 @@ jobs:
         working-directory: android
       - run: ./gradlew --no-daemon assembleDebug assembleRelease
         working-directory: android
+      - name: Poids de l'application
+        run: node scripts/poids.mjs android/app/build/outputs/apk/release/app-release-unsigned.apk
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: apk

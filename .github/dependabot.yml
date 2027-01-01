@@ -1,0 +1,20 @@
+# Propositions de mise à jour, le lundi. Chacune passe par android.yml ; aucune n'est fusionnée automatiquement.
+# npm : si « www/vendor » ne correspond plus aux paquets, npm test échoue et demande « npm run vendor ».
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    groups:
+      mineures: { update-types: [minor, patch] }
+      capacitor: { patterns: ['@capacitor/*'] }   # les versions majeures de Capacitor vont ensemble
+  - package-ecosystem: gradle
+    directory: /android
+    schedule: { interval: weekly, day: monday }
+    groups:
+      mineures: { update-types: [minor, patch] }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    groups:
+      mineures: { update-types: [minor, patch] }
