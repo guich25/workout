@@ -133,6 +133,7 @@ check('sauvegarde écrite', (await js('window.__f')) === 'ok', `${enr} ${await j
 await js('Store.edit(ymd(), D => { D.done.w1 = { at: Date.now() }; })'); await js('Sauve.auto()');
 const fichier = adb('shell', 'cat /sdcard/Download/workout-essai.json 2>/dev/null || true');
 check('sauvegarde tenue à jour', /"w1"/.test(fichier), `${fichier.length} caractères`);
+check('copie gardée dans l’application', await js(`Native.Fichier.copie().then(c => /"w1"/.test(c.texte) && !!Sauve.lire(c.texte))`));
 
 // Prévisions, défis, erreur en 3D, récupération.
 await js(`Store.set(s => { s.tests = [{ d: ymd(), pushup: 18, plank: 60, course: 2100 }]; s.defi = { k: 'pushup', but: 30, d: ymd() }; }); Store.edit(ymd(), D => { D.done.b1 = { at: Date.now() - 36e5, x: 'pushup', lvl: 1, sets: [10, 9], side: 1, feel: 'good' }; }); App.render(); document.querySelector('[data-t=prog]').click()`);
@@ -274,7 +275,14 @@ shot('21-widget'); check('widget affiché', /Boire un essai/.test(ecran()));
 console.log('coché', toucher(/est fait/i)); await sleep(2500); shot('22-widget-apres');
 check('widget passé à la suite', /Action suivante/.test(ecran())); console.log('reporté', toucher(/30 min/i)); await sleep(2500); check('action de demain reportée de 9 h à 9 h 30 sur le widget', /Demain à 09:30/.test(ecran())); check('application restée derrière', !devant());
 start(); await sleep(3500); check('action du widget reprise', await js(`!!Store.day(addD(ymd(), 1)).done.w2`)); check('report du widget repris à la même heure', await js(`(Store.day(addD(ymd(), 1)).shift || {}).w3 === 570`), await js(`JSON.stringify(Store.day(addD(ymd(), 1)).shift)`));
-adb('shell', 'am', 'force-stop', PKG); start(); await attach(); await until('rappels programmés', () => js('Native.count > 20 && !Native.busy'), 20).catch(e => check(e.message, false));
+adb('shell', 'am', 'force-stop', PKG);
+// Arrêt en pleine copie : le fichier est coupé et l'écriture notée comme entamée. L'ouverture le réécrit en entier.
+adb('shell', `run-as ${PKG} sed -i 's#<string name="uri">\\(.*\\)</string>#&<string name="entame">\\1</string>#' shared_prefs/sauvegarde.xml`);
+adb('shell', `printf '{"v":1,' > /sdcard/Download/workout-essai.json`);
+check('copie interrompue simulée', adb('shell', `run-as ${PKG} cat shared_prefs/sauvegarde.xml`).includes('name="entame"') && adb('shell', 'cat /sdcard/Download/workout-essai.json') === '{"v":1,');
+start(); await attach();
+check('copie interrompue réécrite', await until('réécriture', () => { const o = JSON.parse(adb('shell', 'cat /sdcard/Download/workout-essai.json')); return !!o.state && !!o.days; }, 10).catch(() => false), await js('JSON.stringify(Sauve.etat)'));
+await until('rappels programmés', () => js('Native.count > 20 && !Native.busy'), 20).catch(e => check(e.message, false));
 
 // Mise à jour de l'application : les rappels sont reprogrammés sans l'ouvrir.
 adb('shell', 'input', 'keyevent', '3'); await sleep(1500); const coupees = alarmes();

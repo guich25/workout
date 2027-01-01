@@ -607,13 +607,14 @@ test('stockage : copie illisible mise de côté, mémoire pleine signalée', () 
 });
 
 // Application Android simulée : `appels` retient ce qui part dans le fichier de sauvegarde et dans Santé Connect.
-const telephone = async memoire => {
+const telephone = async (memoire, fichier = {}) => {
   const a = app(undefined, { memoire }), appels = { fichier: [], sante: [] }, rien = a.x("document.createElement('a')"), pause = () => new Promise(r => setImmediate(r));
   const garder = (nom, o) => { appels.fichier.push(JSON.parse(o.texte)); return { choisi: true, nom, quand: 1 }; };
   const modules = {
-    Fichier: { etat: async () => ({ choisi: true, nom: 'ancien.json', quand: 1 }), ecrire: async o => garder('ancien.json', o), choisir: async o => garder('nouveau.json', o), oublier: async () => {} },
+    Fichier: { etat: async () => ({ choisi: true, nom: 'ancien.json', quand: 1 }), ecrire: async o => garder('ancien.json', o), choisir: async o => garder('nouveau.json', o), oublier: async () => {}, copie: async () => ({}) },
     Sante: { etat: async () => ({ possible: true, accords: ['WRITE_WEIGHT', 'WRITE_HYDRATION', 'WRITE_EXERCISE'] }), lire: async () => ({}), ecrire: async o => { appels.sante.push(JSON.parse(JSON.stringify(o))); } },
   };
+  Object.assign(modules.Fichier, fichier);
   a.c.capacitorExports = { registerPlugin: n => modules[n] || rien }; a.c.document.head.append = s => s.onload();
   a.x('Native.on = true'); await a.x('Native.init()'); await pause();
   const touche = async (action, k) => { a.ecoute.click[0]({ target: { closest: () => ({ dataset: { a: action, k } }) } }); await pause(); };
@@ -648,6 +649,37 @@ test('données illisibles : restaurer relance la sauvegarde, annuler la remet en
   await a.restaurer(bon); await a.echange();
   assert.ok(a.appels.fichier[0].days['2026-12-28'].done.b1); assert.deepEqual(a.retraits(), []);
   a.annuler(); await a.echange(); assert.deepEqual(a.appels.fichier, []); assert.deepEqual(a.retraits(), []);
+});
+
+test('copie interrompue : à la réouverture, le fichier est réécrit en entier, même si les données sont illisibles', async () => {
+  const { t, casse } = await relie(), etat = async () => ({ choisi: true, nom: 'ancien.json', quand: 1, interrompue: true });
+  for (const disque of [t.disque, casse]) {
+    let fois = 0; const a = await telephone(disque, { etat, reparer: async () => { fois++; return { choisi: true, nom: 'ancien.json', quand: 2 }; } });
+    assert.equal(fois, 1); assert.equal(a.x('Sauve.etat.quand'), 2); assert.deepEqual(a.appels.fichier, []);
+  }
+  const b = await telephone(casse, { etat, reparer: async () => { throw new Error('hors ligne'); } });
+  b.c.location.hash = '#moi'; b.x('App.boot()'); await b.touche('page', 'donnees'); const vue = b.x("document.querySelector('#view').innerHTML");
+  assert.match(vue, /peut-être incomplète/); assert.doesNotMatch(vue, /restée intacte/);
+  let fois = 0; await telephone(t.disque, { reparer: async () => { fois++; } }); assert.equal(fois, 0);
+});
+
+test('copie gardée sur le téléphone : proposée dans « Restaurer », et elle remet les données', async () => {
+  const { casse, bon } = await relie(), a = await telephone(casse, { copie: async () => ({ texte: bon }) }), vue = () => a.x("document.querySelector('#sheet').innerHTML");
+  await a.touche('import'); assert.match(vue(), /data-a="copie"/);
+  await a.touche('copie'); assert.match(vue(), /Restaurer cette sauvegarde/); await a.touche('restok');
+  assert.ok(a.x("Store.day('2026-12-28').done.b1")); assert.equal(a.x('Sauve.pause.etat.on'), false);
+  for (const copie of [async () => ({}), async () => { throw new Error('illisible'); }]) {
+    const b = await telephone(casse, { copie }); await b.touche('import');
+    const v = b.x("document.querySelector('#sheet').innerHTML"); assert.match(v, /id="fsv"/); assert.doesNotMatch(v, /data-a="copie"/);
+  }
+});
+
+test('nouveau fichier : une appli vide ou en pause ne remplace pas la copie gardée sur le téléphone', async () => {
+  const { t, casse } = await relie();
+  for (const [disque, garder] of [[t.disque, true], [casse, false], [{}, false]]) {
+    let recu; const a = await telephone(disque, { choisir: async o => { recu = o; return { choisi: true, nom: 'nouveau.json', quand: 1 }; } });
+    await a.touche('sauve'); assert.equal(recu.garder, garder);
+  }
 });
 
 test('données illisibles : un nouveau fichier ou « Tout effacer » lève la pause, seul l’effacement ôte la copie mise de côté', async () => {

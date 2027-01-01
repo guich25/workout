@@ -14,6 +14,7 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
@@ -30,6 +31,10 @@ public class FichierPlugin extends Plugin {
 
     private SharedPreferences prefs() {
         return getContext().getSharedPreferences("sauvegarde", Context.MODE_PRIVATE);
+    }
+
+    private Copie copie() {
+        return new Copie(new File(getContext().getFilesDir(), "sauvegarde.json"));
     }
 
     @PluginMethod
@@ -54,7 +59,7 @@ public class FichierPlugin extends Plugin {
         } catch (SecurityException e) {
             // Certains espaces en ligne n'acceptent qu'une écriture : la première copie reste valable.
         }
-        FILE.execute(() -> ecrire(call, u));
+        FILE.execute(() -> ecrire(call, u, texte(call), System.currentTimeMillis(), call.getBoolean("garder", true)));
     }
 
     @PluginMethod
@@ -63,21 +68,68 @@ public class FichierPlugin extends Plugin {
         FILE.execute(() -> {
             String u = prefs().getString("uri", null);
             if (u == null) call.reject("Aucun fichier choisi", "AUCUN");
-            else ecrire(call, Uri.parse(u));
+            else ecrire(call, Uri.parse(u), texte(call), System.currentTimeMillis(), true);
         });
     }
 
-    private void ecrire(PluginCall call, Uri u) {
-        try (OutputStream o = getContext().getContentResolver().openOutputStream(u, "wt")) {
-            if (o == null) throw new IOException("Fichier inaccessible");
-            o.write(call.getString("texte", "").getBytes(StandardCharsets.UTF_8));
+    private static byte[] texte(PluginCall call) {
+        return call.getString("texte", "").getBytes(StandardCharsets.UTF_8);
+    }
+
+    private void ecrire(PluginCall call, Uri u, byte[] texte, long quand, boolean garder) {
+        try {
+            // L'ouverture vide le fichier choisi : une copie complète est d'abord gardée ici. Sans elle, le fichier n'est pas touché.
+            if (garder) copie().garder(texte);
+            // Sur le disque avant d'ouvrir : si l'application est arrêtée ensuite, sa réouverture sait que ce fichier est à réécrire.
+            prefs().edit().putString("entame", u.toString()).commit();
+            try (OutputStream o = getContext().getContentResolver().openOutputStream(u, "wt")) {
+                if (o == null) throw new IOException("Fichier inaccessible");
+                o.write(texte);
+            }
         } catch (IOException | RuntimeException e) {
             prefs().edit().putBoolean("echec", true).apply();
             call.reject("Écriture impossible", "ECHEC", new Exception(e));
             return;
         }
-        prefs().edit().putString("uri", u.toString()).putString("nom", nom(u)).putLong("quand", System.currentTimeMillis()).putBoolean("echec", false).apply();
+        prefs().edit().putString("uri", u.toString()).putString("nom", nom(u)).putLong("quand", quand).putBoolean("echec", false).remove("entame").apply();
         call.resolve(etat());
+    }
+
+    // Seulement le fichier tenu à jour : un nouveau fichier dont la première écriture a été coupée n'est pas encore adopté.
+    private boolean interrompue() {
+        String u = prefs().getString("entame", null);
+        return u != null && u.equals(prefs().getString("uri", null));
+    }
+
+    /** Réécrit en entier, depuis la copie gardée ici, le fichier laissé incomplet par un arrêt. Marche aussi quand les données de la page sont illisibles. */
+    @PluginMethod
+    public void reparer(PluginCall call) {
+        FILE.execute(() -> {
+            if (!interrompue()) {
+                call.resolve(etat());
+                return;
+            }
+            try {
+                byte[] t = copie().lire();
+                if (t == null) call.reject("Aucune copie", "AUCUN");
+                else ecrire(call, Uri.parse(prefs().getString("uri", null)), t, copie().quand(), false);
+            } catch (IOException e) {
+                call.reject("Copie illisible", "ECHEC", e);
+            }
+        });
+    }
+
+    /** Lue sans attendre son tour : elle est toujours complète, et un espace en ligne lent ne doit pas retarder une restauration. */
+    @PluginMethod
+    public void copie(PluginCall call) {
+        try {
+            byte[] t = copie().lire();
+            JSObject o = new JSObject();
+            if (t != null) o.put("texte", new String(t, StandardCharsets.UTF_8));
+            call.resolve(o);
+        } catch (IOException e) {
+            call.reject("Copie illisible", "ECHEC", e);
+        }
     }
 
     private String nom(Uri u) {
@@ -95,6 +147,7 @@ public class FichierPlugin extends Plugin {
         o.put("nom", p.getString("nom", ""));
         o.put("quand", p.getLong("quand", 0));
         o.put("echec", p.getBoolean("echec", false));
+        o.put("interrompue", interrompue());
         return o;
     }
 
@@ -106,9 +159,11 @@ public class FichierPlugin extends Plugin {
     @PluginMethod
     public void oublier(PluginCall call) {
         prefs().edit().clear().apply();
+        copie().effacer();
         // À refaire après les écritures déjà demandées : elles retiennent leur fichier en finissant.
         FILE.execute(() -> {
             prefs().edit().clear().apply();
+            copie().effacer();
             call.resolve();
         });
     }

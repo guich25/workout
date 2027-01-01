@@ -42,6 +42,8 @@ const Native={on:!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNa
     await Sortie.reprise().catch(()=>{});
     await this.R.addListener('ouvrir',e=>App.notif(e.acte,e.extra||{}));
     Sauve.etat=await this.Fichier.etat();if(Sauve.etat.choisi&&Sauve.pause.etat.on)Store.alerte='La copie automatique est en pause. Restaure ta sauvegarde, ou choisis un nouveau fichier, dans Réglages, « Mes données ».';
+    // L'application a été arrêtée en pleine copie : le fichier est réécrit en entier, sans retarder l'ouverture.
+    if(Sauve.etat.interrompue)this.Fichier.reparer().then(e=>{Sauve.etat=e},()=>{Sauve.etat={...Sauve.etat,echec:true}});
     this.version=(await A.getInfo().catch(()=>({}))).version;
     await this.refresh()},
   // Reprend les actions cochées ou reportées depuis une notification pendant que l'application était fermée.

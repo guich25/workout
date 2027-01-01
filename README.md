@@ -129,7 +129,7 @@ Les valeurs des aliments viennent de USDA FoodData Central, SR Legacy (domaine p
 
 `Alarmes.java` garde la liste des rappels et les réveils. « C'est fait » et « Dans 30 min » sont notés sans ouvrir l'application, dans une file que la page relit à son ouverture. Les réveils sont remis en place après un redémarrage du téléphone ou une mise à jour.
 
-`FichierPlugin.java` écrit la sauvegarde dans un fichier que l'on choisit une fois, puis le tient à jour. Si les données du téléphone deviennent illisibles, cette copie s'arrête jusqu'à une restauration ou le choix d'un nouveau fichier. Le fichier contient des données de santé : il ne va pas dans le dépôt.
+`FichierPlugin.java` écrit la sauvegarde dans un fichier que l'on choisit une fois, puis le tient à jour. Si les données du téléphone deviennent illisibles, cette copie s'arrête jusqu'à une restauration ou le choix d'un nouveau fichier. Chaque copie est d'abord gardée entière dans l'application (`Copie.java`) : si Android arrête l'écriture, le fichier est réécrit à l'ouverture suivante, et « Restaurer » propose aussi cette copie. Désinstaller l'application l'efface. Le fichier contient des données de santé : il ne va pas dans le dépôt.
 
 La voix est celle du téléphone. Sans voix française installée, l'application garde les bips.
 
