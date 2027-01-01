@@ -393,9 +393,9 @@ function check(d,id){
   if(s.done){const old=clone(s.done);undo(d,id);toast('Décoché.',()=>{Store.edit(d,D=>{D.done[id]=old});if(old.feel)Store.set(z=>{z.prog[old.x]=old.nx})});return}
   if(id==='kg')return slotSheet(d,id);
   if(s.type==='work'){const r=s.r;saveWork(d,id,s.x,Array(r.sets).fill(r.on||r.reps||0),null,r.sec)}
-  else Store.edit(d,D=>{D.done[id]=s.type==='food'?{at:Date.now(),g:s.g}:{at:Date.now()};if(D.skip)delete D.skip[id]});
+  else Store.edit(d,D=>{const at=dateDe(d,id);D.done[id]=s.type==='food'?{at,g:s.g}:{at};if(D.skip)delete D.skip[id]});
   toast(`${s.t} : coché.`,()=>undo(d,id))}
-function weigh(d,v){Store.set(s=>{s.poids=s.poids.filter(z=>z.d!==d);s.poids.push({d,v});s.poids.sort((a,b)=>a.d<b.d?-1:1)});Store.edit(d,D=>{D.done.kg={at:Date.now()}});toast(`${kg(v)} kg enregistrés.`)}
+function weigh(d,v){Store.set(s=>{s.poids=s.poids.filter(z=>z.d!==d);s.poids.push({d,v});s.poids.sort((a,b)=>a.d<b.d?-1:1)});Store.edit(d,D=>{D.done.kg={at:dateDe(d,'kg')}});toast(`${kg(v)} kg enregistrés.`)}
 const ACT={
   tab:b=>{aller(b.dataset.t);history.replaceState(null,'','#'+tab);render();view.scrollTo?.(0,0);scrollTo(0,0)},
   page:b=>{haut=scrollY;if(b.dataset.d)sel=b.dataset.d;month=sel.slice(0,7);aller(tab,b.dataset.k);render();scrollTo(0,0);view.focus()},retour:()=>retour(),
@@ -489,7 +489,7 @@ document.addEventListener('submit',e=>{e.preventDefault();const f=e.target,v=i=>
   if(Ecrans.FORMS[f.id])return Ecrans.FORMS[f.id]();
   if(f.id==='fkg'||f.id==='fkgs'){const n=val(v(f.id==='fkg'?'ikg':'skg'),30,300);if(!n)return bad('Entre un poids entre 30 et 300 kg.');weigh(f.dataset.d||today,n);shut2()}
   if(f.id==='fcm'){const n=val(v('icm'),40,200);if(!n)return bad('Entre une mesure entre 40 et 200 cm.');Store.set(s=>{s.tour=s.tour.filter(z=>z.d!==today);s.tour.push({d:today,v:n})});toast('Mesure enregistrée.')}
-  if(f.id==='ffood'){const{id,d}=f.dataset,g=val(v('mg'),0,400);if(g==null)return bad('Indique les protéines en grammes.');Store.edit(d,D=>{D.done[id]={at:Date.now(),g,k:val(v('mk'),0,9000)||0}});shut();toast('Repas enregistré.')}
+  if(f.id==='ffood'){const{id,d}=f.dataset,g=val(v('mg'),0,400);if(g==null)return bad('Indique les protéines en grammes.');Store.edit(d,D=>{D.done[id]={at:dateDe(d,id),g,k:val(v('mk'),0,9000)||0}});shut();toast('Repas enregistré.')}
   if(f.id==='flieu'){const n=v('ln').trim();if(!n)return bad('Donne un nom à ce lieu.');Store.set(s=>{(s.lieux=s.lieux||[]).push({n,eq:{bar:false,dipbars:false,armrest:false,kb:false,rope:false,banc:true}})});LI=S().lieux.length;shut();toast(`${n} ajouté. Coche le matériel que tu y trouves.`)}
   if(f.id==='fsea'){const d=v('sd'),m=v('st')&&toMin(v('st')),l=seaBlocs(f.dataset.k);if(m===''||m==null)return bad('Choisis une heure.');if(new Date(+dt(d).setHours(0,m,0,0))<Date.now()-6e4)return bad('Cette heure est déjà passée.');
     const used=Store.day(d).add||{},ids=Array.from({length:8},(_,i)=>'a'+i).filter(i=>!used[i]);if(ids.length<l.length)return bad('Huit blocs ajoutés au maximum par jour.');let t=m;Store.edit(d,D=>{D.add=D.add||{};l.forEach((q,i)=>{D.add[ids[i]]={x:q.x,s:q.s,time:Math.min(1435,Math.round(t))};t+=(Eclair.coupe(rx(q.x,d),1e6,q.s)||rx(q.x,d)).sec/60+1})});shut();toast('Séance ajoutée à ta journée.',()=>Store.edit(d,D=>{for(const i of ids.slice(0,l.length))delete D.add[i]}))}
@@ -539,9 +539,9 @@ function geste(act,x,quand){if(!x.d||!/^\d{4}-\d\d-\d\d$/.test(x.d))return;const
   if((x.ids||[]).includes('pause')){if(act==='done')Store.edit(x.d,D=>{(D.pause=D.pause||[]).push(quand)});return}
   for(const id of x.ids||[x.id]){const s=plan(x.d).find(z=>z.id===id);if(!s||s.done)continue;
     if(act==='later'){if(ymd(t)===x.d)Store.edit(x.d,D=>{(D.shift=D.shift||{})[id]=Math.min(1435,m+30)});continue}
-    if(act!=='done'||id==='kg')continue;
-    if(s.type==='work'){const r=s.r;saveWork(x.d,id,s.x,Array(r.sets).fill(r.on||r.reps||0),null,r.sec);Store.edit(x.d,D=>{D.done[id].at=quand})}
-    else Store.edit(x.d,D=>{D.done[id]=s.type==='food'?{at:quand,g:s.g}:{at:quand};if(D.skip)delete D.skip[id]})}}
+    if(act!=='done'||id==='kg')continue;const at=dateDe(x.d,id,quand);
+    if(s.type==='work'){const r=s.r;saveWork(x.d,id,s.x,Array(r.sets).fill(r.on||r.reps||0),null,r.sec,at)}
+    else Store.edit(x.d,D=>{D.done[id]=s.type==='food'?{at,g:s.g}:{at};if(D.skip)delete D.skip[id]})}}
 const modeChanged=()=>{if(!sheet.open&&!Player.active&&!typing())render()};
 
 /* ---------- Rendu ---------- */

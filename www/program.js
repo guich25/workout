@@ -107,6 +107,8 @@ function plan(d){
   for(const s of out)s.pre=!s.done&&dt(d).setHours(0,s.time,0,0)<S().startAt-6e5;
   return out.sort((x,y)=>x.time-y.time);
 }
+// Date d'une action : l'heure réelle le jour même ; cochée après coup, l'heure prévue ce jour-là.
+function dateDe(d,id,at=Date.now()){const s=d<ymd(new Date(at))&&plan(d).find(z=>z.id===id);return s?dt(d).setHours(0,s.time,0,0):at}
 const score=d=>{const p=plan(d).filter(s=>!s.pre&&!s.skip),n=p.filter(s=>s.done).length;return{n,of:p.length,r:p.length?n/p.length:0}};
 function totals(d){const D=Store.day(d);let eau=0,prot=0,kcal=0;
   for(const v of D.eau||[])eau+=v.v;for(const f of D.food||[]){prot+=f.g||0;kcal+=f.k||0}
@@ -124,9 +126,9 @@ function nextProg(x,sets,feel,from){
   if(s.reps<e.lo){if(s.lvl>0){s.lvl--;s.reps=Math.round((e.lo+e.hi)/2)}else s.reps=Math.max(step,s.reps)}
   return s;
 }
-function saveWork(d,id,x,sets,feel,sec){
+function saveWork(d,id,x,sets,feel,sec,at=dateDe(d,id)){
   const r=rx(x,d),prev=clone(prog(x)),nx=feel?nextProg(x,sets,feel,r.reps?{lvl:r.lvl,reps:r.base||r.reps,but:r.reps}:{lvl:r.lvl}):prev;
-  Store.edit(d,D=>{D.done[id]={at:Date.now(),x,sets,lvl:r.lvl,ry:r.cle||null,side:r.side||1,feel:feel||null,sec:Math.round(sec||r.sec),prev,nx};if(D.skip)delete D.skip[id]});
+  Store.edit(d,D=>{D.done[id]={at,x,sets,lvl:r.lvl,ry:r.cle||null,side:r.side||1,feel:feel||null,sec:Math.round(sec||r.sec),prev,nx};if(D.skip)delete D.skip[id]});
   if(feel)Store.set(s=>{s.prog[x]=nx});
   return nx;
 }

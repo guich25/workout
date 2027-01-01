@@ -299,6 +299,50 @@ test('Santé Connect : une pesée supprimée ici est retirée là-bas', async ()
   assert.deepEqual(t.retraits(), ['kg-2026-12-28']);
 });
 
+// Un jour plus tard : `heure` est l'heure prévue hier pour une action.
+const HIER = '2026-12-28', apres = (a, h = '2026-12-29T07:30:00') => { a.avancer(h); a.x('App.render()'); return id => a.x(`(s => dt('${HIER}').setHours(0, s.time, 0, 0))(plan('${HIER}').find(s => s.id === '${id}'))`); };
+
+test('coché après coup : chaque action d’hier prend l’heure prévue hier', async () => {
+  const t = await telephone(pret('2026-12-28T07:00:00').disque), prevu = apres(t), ids = t.json(`plan('${HIER}').filter(s => s.id !== 'kg' && !s.pre).map(s => s.id)`), at = {};
+  for (const id of ids) { at[id] = prevu(id); t.ecoute.click[0]({ target: { closest: () => ({ dataset: { a: 'chk', d: HIER, id } }) } }); }
+  const D = t.json(`Store.day('${HIER}').done`); assert.ok(ids.some(i => i[0] === 'b') && ids.includes('w1') && ids.includes('f1') && ids.includes('desk'));
+  for (const id of ids) assert.equal(D[id]?.at, at[id], id);
+  assert.ok(ids.every(id => t.x(`ymd(new Date(${D[id].at}))`) === HIER));
+});
+
+test('coché après coup : récupération et Santé Connect partent de l’heure prévue', () => {
+  const a = pret('2026-12-28T07:00:00'), at = apres(a)('b0'), now = +new Date('2026-12-29T07:30:00');
+  a.x(`App.geste('done', { d: '${HIER}', ids: ['b0'] }, ${now})`);
+  // Même récupération que si le bloc avait été coché hier, à l'heure prévue.
+  const b = pret('2026-12-28T07:00:00'); b.avancer(at); b.x(`App.geste('done', { d: '${HIER}', ids: ['b0'] }, ${at})`); b.avancer(now);
+  const R = a.json('Recup.etat()'); assert.ok(Object.keys(R).length); assert.deepEqual(R, b.json('Recup.etat()'));
+  assert.equal(a.x('Eclair.froid()'), true);
+  a.x("Sante.garder({ on: true, possible: true, depuis: '2026-12-01', accords: ['WRITE_EXERCISE'] })");
+  assert.equal(a.json('Sante.liste()').find(o => o.id === `bloc-${HIER}-b0`).b, at);
+});
+
+test('coché dans la journée, ou séance guidée : l’heure réelle', () => {
+  const a = pret('2026-12-28T07:00:00'), tape = +new Date('2026-12-28T20:12:00'), now = +new Date('2026-12-29T07:30:00'); a.avancer('2026-12-28T11:07:00');
+  a.ecoute.click[0]({ target: { closest: () => ({ dataset: { a: 'chk', d: HIER, id: 'b0' } }) } }); assert.equal(a.x(`Store.day('${HIER}').done.b0.at`), +new Date('2026-12-28T11:07:00'));
+  apres(a); // notification touchée hier soir, traitée ce matin
+  a.x(`App.geste('done', { d: '${HIER}', ids: ['b1', 'w2'] }, ${tape})`); assert.deepEqual(a.json(`['b1', 'w2'].map(i => Store.day('${HIER}').done[i].at)`), [tape, tape]);
+  const clic = (q, dataset) => a.c.document.getElementById('player').ecoute.click({ target: { closest: z => z === q ? { dataset } : null } });
+  a.x(`Player.open('${HIER}', 'b2', plan('${HIER}').find(s => s.id === 'b2').x)`); for (let i = 0; i < 99 && a.x('!!Player.active'); i++) clic('[data-p]', { p: 'next' });
+  clic('[data-feel]', { feel: 'good' });
+  assert.equal(a.x(`Store.day('${HIER}').done.b2.at`), now);
+});
+
+test('notification de la veille touchée après minuit : rangée à l’heure prévue la veille', () => {
+  const a = pret('2026-12-28T07:00:00'), prevu = apres(a, '2026-12-29T00:10:00'), at = [prevu('b4'), prevu('f3')];
+  a.x(`App.geste('done', { d: '${HIER}', ids: ['b4', 'f3'] }, Date.now())`); assert.deepEqual(a.json(`['b4', 'f3'].map(i => Store.day('${HIER}').done[i].at)`), at);
+});
+
+test('Santé Connect : deux bouteilles à la même heure restent deux enregistrements', () => {
+  const a = pret('2026-12-28T07:00:00'); a.x(`Store.edit('${HIER}', D => { D.shift = { w0: 600, w1: 600, w2: 600 }; })`); apres(a);
+  a.x(`App.geste('done', { d: '${HIER}', ids: ['w0', 'w1', 'w2'] }, Date.now()); Sante.garder({ on: true, possible: true, depuis: '2026-12-01', accords: ['WRITE_HYDRATION'] })`);
+  const l = a.json('Sante.liste()'); assert.equal(l.length, 3); assert.equal(new Set(l.map(o => o.id)).size, 3); assert.equal(l[0].id, 'eau-' + l[0].b);
+});
+
 test('calories : jamais sous la dépense au repos, aucun régime conseillé sans déficit', () => {
   const a = pret(); a.x("Store.set(s => { s.p = { sexe: 'f', age: 70, taille: 150, poids: 45, cible: 44 }; s.poids = [{ d: ymd(), v: 45 }]; s.t.act = 1.2; s.t.deficit = 500; })");
   assert.ok(a.x('kcalT()') >= a.x('bmr()') - 5);
