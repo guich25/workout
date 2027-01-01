@@ -80,20 +80,23 @@ check('téléchargement ouvert hors de l’application', /START u0.*VIEW.*github
 start(); await sleep(2500); check('page restée en place', await js(`!!document.querySelector('#maj a')`)); await js(`document.querySelector('#sheet').close()`);
 await js(`document.querySelector('[data-a=page][data-k=rappels]').click()`); await sleep(800); await js(`document.querySelector('#nt-b').closest('section').scrollIntoView()`); await sleep(800); shot('3-rappels');
 check('aucune fenêtre au premier plan', devant());
-await js(`Player.open(ymd(), 'essai', 'pushup')`); // Pendant la préparation, retour ferme sans confirmation : attendre la première série, même sur un émulateur lent.
-await until('première série', () => js('Player.active.i > 0'), 60); await sleep(1500); shot('4-seance');
+await js(`Player.open(ymd(), 'essai', 'pushup')`); // Pendant la préparation, retour ferme sans confirmation : attendre une répétition entière (8 s au plus), même sur un émulateur lent.
+await until('première série', () => js('Player.active.i > 0 && Player.active.el > 8'), 60); shot('4-seance');
 check('écran gardé allumé', /KEEP_SCREEN_ON/.test(adb('shell', 'dumpsys', 'window', 'windows')));
 const etat = () => js(`JSON.stringify({ ouvert: Player.shown, message: document.getElementById('toast').textContent, etape: document.getElementById('player').className })`);
 console.log('avant retour', await etat());
 adb('shell', 'input', 'keyevent', '4'); await sleep(1200); const un = await etat();
-check('premier retour demande confirmation', /Touche encore/.test(un), un); shot('5-retour');
+check('premier retour propose de reprendre, enregistrer ou quitter', await js(`['reprendre', 'quitter'].every(a => document.querySelector('#player [data-p=' + a + ']'))`), un); shot('5-retour');
 adb('shell', 'input', 'keyevent', '4'); await sleep(1200); const deux = await etat();
-check('second retour ferme la séance', JSON.parse(deux).ouvert === false, deux);
+check('second retour revient à la séance en pause', /pl-work pz/.test(JSON.parse(deux).etape), deux);
+// Quitter sans enregistrer : une séance laissée ouverte serait reprise par la suivante.
+const quitter = () => js(`Player.back(); document.querySelector('#player [data-p=quitter]')?.click(); if (Player.shown) Player.back(); !Player.shown`);
+check('séance quittée', await quitter());
 check('démonstration 3D', await js('FIG.d3'));
 check('démonstration réaliste', await until('images', () => js("Rendu.charge('rdl'), Rendu.pret('rdl')"), 20).catch(() => false), await js('String(Rendu.ok)'));
 await js(`document.querySelector('#nav [data-t=plan]').click()`); await sleep(500); await js(`document.querySelector('[data-a=page][data-k=biblio]').click(); document.querySelector('[data-a=bg][data-k=jambes]').click(); document.querySelector('.lib').scrollIntoView()`); await sleep(6000); shot('7-banque');
 await js(`document.querySelector('.lib [data-x=goblet]').click()`); await sleep(3500); shot('8-exercice');
-await js(`Player.open(ymd(), 'essai', 'burpee')`); await sleep(11000); shot('9-burpees'); console.log('finesse 3D', await js('FIG.q')); await js('Player.back()'); await sleep(300); await js('Player.back()');
+await js(`Player.open(ymd(), 'essai', 'burpee')`); await sleep(11000); shot('9-burpees'); console.log('finesse 3D', await js('FIG.q')); await quitter();
 await js('Native.test()'); adb('shell', 'input', 'keyevent', '3');
 await until('rappel affiché application en arrière-plan', () => /Rappel d.essai/.test(adb('shell', 'dumpsys', 'notification', '--noredact')), 30)
   .then(() => check('rappel reçu application en arrière-plan', true), e => check(e.message, false));
@@ -154,7 +157,7 @@ adb('shell', 'input', 'keyevent', '4'); await sleep(2000);
 // Musique : la boucle avance pendant une série.
 await js(`Store.set(s => { s.mus = true; s.voix = false; }); window.__n = 0; { const j = Musique.joue; Musique.joue = function () { window.__n++; return j.apply(this, arguments); }; } Player.open(ymd(), 'x1', 'pushup')`);
 await sleep(8000); check('musique jouée', (await js('window.__n')) > 5 && !(await js('Musique.err')), `${await js('window.__n')} temps, ${await js('Musique.ac && Musique.ac.state')}`);
-await js(`document.querySelector('[data-p=close]').click(); document.querySelector('[data-p=close]').click(); Store.set(s => { s.mus = false; s.defi = null; })`);
+await quitter(); await js(`Store.set(s => { s.mus = false; s.defi = null; })`);
 
 // Une série, le repos, la fin : chaque écran garde son gros bouton.
 await js(`Store.set(s => { s.chauf = false; }); Player.open(ymd(), 'x9', 'pushup')`); await sleep(2500); await js(`document.querySelector('[data-p=next]').click()`); await sleep(4000); shot('18-serie');
@@ -166,7 +169,7 @@ await js(`document.querySelector('[data-t=jour]').click()`); await sleep(3000); 
 // Échauffement, séance contre la montre, journée adaptée.
 await js(`for (const d in Store.days) Store.edit(d, D => { D.done = {}; }); Store.set(s => { s.chauf = true; }); Player.open(ymd(), 'x1', 'goblet')`); await sleep(6000); shot('23-echauffement');
 check('échauffement avant la séance', await js(`/Échauffement/.test(document.querySelector('#player header').textContent)`));
-await js(`Player.back(); Player.back(); Store.set(s => { s.chauf = false; }); Chrono.open('silence', 0)`); await sleep(1000); await js(`document.querySelector('[data-c=next]').click()`); await sleep(5000); shot('24-chrono');
+await quitter(); await js(`Store.set(s => { s.chauf = false; }); Chrono.open('silence', 0)`); await sleep(1000); await js(`document.querySelector('[data-c=next]').click()`); await sleep(5000); shot('24-chrono');
 for (let i = 0; i < 16; i++) { await js(`document.querySelector('[data-c=next]').click()`); await sleep(300); }
 check('temps enregistré', (await js('S().chrono.length')) === 1, await js('JSON.stringify(S().chrono[0])')); await sleep(1500); shot('25-temps'); await js('Chrono.back()');
 await js(`Store.edit(ymd(), D => { D.type = 'tele'; D.ad = { bruit: 1, seul: 1 }; }); App.render()`);
@@ -213,11 +216,11 @@ await js(`Player.open(ymd(), 'x1', 'goblet')`); await sleep(1500); await js(`doc
 adb('emu', 'sensor', 'set', 'acceleration', '0:9.81:0'); await sleep(1500); await js('Player._skip(99)'); await sleep(1200);
 for (let i = 0; i < 3; i++) { adb('emu', 'sensor', 'set', 'acceleration', '0:1:9.7'); await sleep(1300); adb('emu', 'sensor', 'set', 'acceleration', '0:9.81:0'); await sleep(1300); }
 check('flexions comptées', (await js('Capteur.n')) === 3, `${await js('Capteur.n')} flexions, ${await js('Capteur.vu')} mesures`); shot('19-capteurs');
-await js(`Player.back(); Player.back()`);
+await quitter();
 await js(`Player.open(ymd(), 'x1', 'pushup')`); await sleep(1000); await js(`document.querySelector('[data-p=cap]').click()`); await sleep(1500); await js('Player._skip(99)'); await sleep(1000);
 for (let i = 0; i < 3; i++) { adb('emu', 'sensor', 'set', 'proximity', '0'); await sleep(700); adb('emu', 'sensor', 'set', 'proximity', '8'); await sleep(700); }
 check('pompes comptées', (await js('Capteur.n')) === 3, `${await js('Capteur.n')} pompes, ${await js('Capteur.vu')} mesures`);
-await js(`Player.back(); Player.back()`); await sleep(1500);
+await quitter(); await sleep(1500);
 
 // Sortie par GPS : positions simulées, écran éteint, puis application arrêtée en pleine sortie.
 for (const p of ['ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION', 'ACTIVITY_RECOGNITION']) adb('shell', 'pm', 'grant', PKG, 'android.permission.' + p);
