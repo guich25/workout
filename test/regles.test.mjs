@@ -489,6 +489,60 @@ test('passé : le bilan du mois compare l’eau à l’objectif de chaque jour',
   a.x('Store.set(s => { s.t.eau = 4000; s.t.prot = 2.2; })'); assert.deepEqual(a.json(M), [1, 1]);
 });
 
+// Programme commencé un lundi, tests et pesées au début, blocs faits en semaine 11, puis la page rouverte `jours` jours après le début.
+const DEB = '2027-01-04', finCycle = (jours, h = '09:00') => { const a = pret(`${DEB}T07:00:00`), d = a.x(`addD('${DEB}', ${jours})`);
+  a.x("Store.set(s => { s.cal = { d: ymd(), pushup: 12 }; s.tests = [{ d: ymd(), pushup: 12, pullup: 0 }]; s.prog.pushup = { lvl: 1, reps: 14, slow: 0 }; for (let i = 1; i < 5; i++) s.poids.push({ d: addD(ymd(), i), v: 75 + i / 10 }); })");
+  for (const i of [70, 72]) { a.avancer(`${a.x(`addD('${DEB}', ${i})`)}T20:00:00`); a.x("for (const s of plan(ymd())) if (s.type === 'work') saveWork(ymd(), s.id, s.x, [s.r.reps || 30], null, 60)"); }
+  a.avancer(`${d}T${h}:00`); return a; };
+const touche12 = (a, k) => { for (const f of a.ecoute.click) f({ target: { closest: () => ({ dataset: { a: k } }) } }); return a.x("document.querySelector('#view').innerHTML"); };
+const commencer = a => touche12(a, 'nvcycle'), bilan12 = a => touche12(a, 'bilan12');
+const jourVu = a => { a.c.location.hash = '#jour'; a.x('App.boot()'); return a.x("document.querySelector('#view').innerHTML"); };
+
+test('cycle : la semaine 12 propose les tests une seule fois, puis le bilan ; le nouveau cycle attend la semaine 13', () => {
+  assert.doesNotMatch(jourVu(finCycle(76)), /Refais tes tests|Bilan du cycle/);
+  const a = finCycle(77); assert.equal(jourVu(a).match(/data-a="cal"/g)?.length, 1); assert.doesNotMatch(jourVu(a), /Bilan du cycle/);
+  assert.doesNotMatch(bilan12(a), /data-a="nvcycle"/);
+  a.x('Store.set(s => { s.tests.push({ d: ymd(), pushup: 20 }); })'); assert.doesNotMatch(jourVu(a), /data-a="cal"/); assert.match(jourVu(a), /data-a="bilan12"/);
+  const b = finCycle(100); assert.match(jourVu(b), /data-a="bilan12"/); assert.match(bilan12(b), /data-a="nvcycle"/); assert.equal(b.x('phaseOf(weekNo(ymd())).n'), 'Intensité');
+});
+
+test('cycle : le bilan montre départ et arrivée, et ce qui manque reste inconnu', () => {
+  const a = finCycle(85), l = () => Object.fromEntries(a.json('Preuve.cycle(ymd())').l.map(q => [q.n, [q.a && q.a.v, q.b && q.b.v]]));
+  assert.deepEqual(l(), { Pompes: [12, null], Tractions: [0, null], Dips: [null, null], Gainage: [null, null], 'Corde sans pause': [null, null], 'Course de 12 minutes': [null, null], Poids: [75.2, null] });
+  a.x(`Store.set(s => { s.tests.push({ d: '2027-02-15', pushup: 40 }, { d: addD(ymd(), -3), pushup: 20, plank: 90 }); s.poids.push({ d: '2027-03-23', v: 73 }, { d: '2027-03-25', v: 72 }, { d: '2027-03-28', v: 60 }); s.ceto = { max: 40, l: [{ d: '2027-03-26', fin: '2027-03-29', max: 40 }] }; })`);
+  const m = l(); assert.deepEqual([m.Pompes, m.Tractions, m.Gainage, m.Poids], [[12, 20], [0, null], [null, 90], [75.2, 72.5]]);
+  const h = bilan12(a); assert.match(h, /12 → 20/); assert.match(h, /Inconnu → 90 s/);
+  commencer(a); assert.deepEqual(l(), { ...Object.fromEntries(Object.keys(m).map(k => [k, [null, null]])), Pompes: [20, null], Gainage: [90, null], Poids: [72, null] });
+  a.avancer('2027-04-20T09:00:00'); assert.match(bilan12(a), /12 → 20/);
+});
+
+test('cycle : en commencer un repart en semaine 1 sans rien changer aux jours passés, et s’annule', () => {
+  for (const [jours, nom] of [[84, 'lundi'], [86, 'mercredi'], [90, 'dimanche']]) {
+    const a = finCycle(jours); a.x("Store.edit(ymd(), D => { D.done.w0 = { at: Date.now() }; }); App.render()");
+    const P = `Array.from({ length: ${jours} }, (_, i) => addD('${DEB}', i)).map(d => ({ d, w: weekNo(d), ph: phaseOf(weekNo(d)).n, rx: ['pushup', 'goblet', 'rope', 'plank'].map(x => { const r = rx(x, d); return [r.sets, r.reps, r.cle, r.cad]; }), j: ${JOUR('d')} }))`;
+    const R = "[Preuve.calc('2027-02'), Preuve.calc('2027-03').force0, Preuve.blocs(Array.from({ length: 35 }, (_, i) => addD(ymd(), i - 35))), Previ.assidu(), S().start, S().startAt]";
+    const passe = a.json(P), reste = a.json(R), prog = a.json('S().prog'), jrs = a.json('Store.days'), avant = a.json('[weekNo(ymd()), Previ.fin()]');
+    commencer(a);
+    assert.deepEqual(a.json(P), passe, nom); assert.deepEqual(a.json(R), reste, nom); assert.deepEqual(a.json('S().prog'), prog); assert.deepEqual(a.json('Store.days'), jrs);
+    assert.deepEqual(a.json('[weekNo(ymd()), phaseOf(weekNo(ymd())).n]'), [1, 'Bases']); assert.equal(a.x('plan(ymd()).some(s => s.pre)'), false);
+    // Semaines calées sur le lundi : la 4e est allégée, du lundi au dimanche, comme au premier départ.
+    const lun = a.x(`mondayOf(ymd())`); for (const [n, w] of [[7, 2], [21, 4], [27, 4], [28, 5], [77, 12], [83, 12], [84, 13]]) assert.equal(a.x(`weekNo(addD('${lun}', ${n}))`), w, `${nom} + ${n}`);
+    for (const n of [21, 27]) assert.equal(a.x(`rx('pushup', addD('${lun}', ${n})).cle`), 'controle');
+    assert.equal(a.x('Previ.fin()'), a.x(`addD('${lun}', 83)`)); assert.ok(a.json('Previ.exercices()').length);
+    a.x("document.querySelector('#toast').querySelector('button').onclick()"); assert.deepEqual(a.json('[weekNo(ymd()), Previ.fin()]'), avant);
+  }
+});
+
+test('cycle : sans nouveau cycle, tout continue ; une ancienne sauvegarde et la date de début gardent leur sens', () => {
+  const a = finCycle(100); a.x('Store.set(s => { delete s.cycles; })');
+  const b = app('2027-04-14T09:00:00', { memoire: a.disque }); assert.equal(b.x('weekNo(ymd())'), 15); assert.equal(b.x('weekNo("2026-12-01")'), 1); assert.equal(b.x('Previ.fin()'), '2027-05-12');
+  const date = (x, v) => { for (const f of x.ecoute.change) f({ target: { id: 'start', value: v, dataset: { set: 'start' } } }); return x.json('[S().start, S().cycles]'); };
+  assert.deepEqual(date(b, '2027-04-12'), ['2027-04-12', []]); assert.equal(b.x('weekNo(ymd())'), 1);
+  // Avec un nouveau cycle, la date modifiée est la sienne ; placée avant le premier début, elle remplace tout.
+  commencer(a); assert.deepEqual(date(a, '2027-04-05'), [DEB, ['2027-04-05']]); assert.equal(a.x('weekNo(ymd())'), 2);
+  assert.deepEqual(date(a, '2026-12-28'), ['2026-12-28', []]);
+});
+
 test('rappels : un numéro par action, tous à venir', () => {
   const a = pret(), l = a.json('Native.build()'); assert.ok(l.length > 20);
   assert.equal(new Set(l.map(n => n.id)).size, l.length); const t = +new Date('2026-12-28T09:00:00'); for (const n of l) assert.ok(n.at > t);

@@ -18,7 +18,10 @@ function reg(d){const s=S(),l=s.avant;if(!l||!l.length||l[l.length-1].au<d||d>=y
   const r={...s};for(let i=l.length-1;i>=0&&l[i].au>=d;i--)for(const k in l[i].s){const[a,c]=k.split('.');r[a]=c?{...r[a],[c]:l[i].s[k]}:l[i].s[k]}
   return regJours[d]=r}
 const mondayOf=d=>addD(d,-wd(d));
-const weekNo=d=>Math.max(1,Math.round((dt(mondayOf(d))-dt(mondayOf(S().start)))/6048e5)+1);
+// `start` : début du programme. `cycles` : débuts des cycles suivants, du plus ancien au plus récent. Un jour garde le cycle qui le contient.
+const debutCycle=d=>[S().start,...(S().cycles||[])].filter((c,i)=>!i||c<=d).pop();
+// Une semaine coupée par un nouveau cycle se nomme d'après son dimanche.
+const weekNo=d=>Math.max(1,Math.round((dt(mondayOf(d))-dt(mondayOf(debutCycle(d))))/6048e5)+1);
 const phaseOf=w=>PHASES[Math.min(2,Math.ceil(w/4)-1)];
 const refKg=()=>{const a=S().poids;return a.length?a[a.length-1].v:S().p.poids};
 // Au-delà d'un IMC de 27, les protéines se calculent sur le poids de cet IMC, pour ne pas grimper avec la masse grasse. Seuil choisi par l'application.

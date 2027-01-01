@@ -9,7 +9,7 @@ const GAIN={
 };
 const Previ={
   // Fin du cycle de 12 semaines, ou 4 semaines plus loin quand il est terminé.
-  fin(){const f=addD(mondayOf(S().start),83);return f>addD(ymd(),13)?f:addD(ymd(),28)},
+  fin(){const f=addD(mondayOf(debutCycle(ymd())),83);return f>addD(ymd(),13)?f:addD(ymd(),28)},
   jours(d){return(dt(d)-dt(ymd()))/864e5},
   // Combine deux estimations : la plus précise pèse le plus.
   mele(a,b){if(!a||!b)return a||b;const p=1/a.e**2,q=1/b.e**2;return{m:(a.m*p+b.m*q)/(p+q),e:Math.sqrt(1/(p+q)),part:q/(p+q)}},

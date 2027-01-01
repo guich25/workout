@@ -18,7 +18,7 @@ const Coach={
       'OBJECTIF',`Perdre du poids en gagnant du muscle, avec des blocs courts répartis dans la journée de travail.${o.perso&&s.p.cible?` Poids visé : ${kg(s.p.cible)} kg.`:''}`);
     if(s.defi)L.push('','DÉFI EN COURS',`${s.defi.but} ${DEFIS[s.defi.k].u} d’affilée. Record actuel : ${Defi.record(s.defi.k)}.`);
     if(o.perso)L.push('','PROFIL',`${s.p.sexe==='f'?'Femme':'Homme'}, ${s.p.age} ans, ${s.p.taille} cm, ${kg(refKg())} kg à la dernière pesée.`);
-    L.push('',`SEMAINE ÉCOULÉE (à partir du ${fr(src,{day:'numeric',month:'long',year:'numeric'})}, semaine ${weekNo(src)} du programme, phase ${phaseOf(weekNo(src)).n.toLowerCase()})`);
+    L.push('',`SEMAINE ÉCOULÉE (à partir du ${fr(src,{day:'numeric',month:'long',year:'numeric'})}, semaine ${weekNo(addD(src,6))} du programme, phase ${phaseOf(weekNo(addD(src,6))).n.toLowerCase()})`);
     if(!days.length)L.push('Aucun jour enregistré.');
     let pr=0,dn=0;
     for(const d of days){const p=plan(d).filter(z=>z.type==='work'&&!z.pre),x=Object.entries(Store.day(d).done||{}).filter(([k,v])=>v.x&&k[0]==='x').map(([,v])=>v);

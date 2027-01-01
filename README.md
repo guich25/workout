@@ -77,6 +77,10 @@ L'application n'appelle aucune API. Elle copie un récap de la semaine et le for
 
 `RYTHMES` et `PHASES` (`www/data.js`) fixent le tempo des répétitions. Chaque phase alterne deux rythmes d'une séance à l'autre et la semaine allégée revient au rythme contrôlé. `program.js` en tire les durées de descente, de tenue et d'effort, les répétitions et le repos ; le lecteur cale l'animation et les bips dessus. Pour le cardio, c'est la cadence qui change. Une répétition ne dépasse pas 8 secondes. Les durées exactes et l'ordre des phases sont un choix de conception, pas le résultat d'une étude.
 
+## Cycle de 12 semaines
+
+En semaine 12, l'écran du jour propose de refaire les tests, puis ouvre le bilan du cycle : départ et arrivée de chaque test et du poids (`Preuve.cycle`). Une mesure absente reste « Inconnu ». À partir de la semaine 13, ce bilan permet de commencer un nouveau cycle le jour même ; sinon le programme continue en phase Intensité. Les débuts de cycle s'ajoutent à `cycles`, et `start` reste le début du programme : `debutCycle(d)` donne le cycle d'un jour, donc les semaines passées ne changent pas.
+
 ## Dépense en kcal par minute
 
 `MET` (`www/data.js`) contient les valeurs publiées par exercice ; `depense()` (`www/program.js`) les multiplie par le dernier poids connu, divisé par 60. Quand le geste n'est pas cité par la source, la catégorie utilisée est écrite sur la fiche. Un exercice absent de la table n'affiche aucun chiffre : ne pas en ajouter sans source. Seule la descente lente a un effet chiffré sur la dépense par minute, mesuré au développé couché ; la corde suit des paliers de cadence.

@@ -19,6 +19,11 @@ const Preuve={
     if(F.poids){const r=moisP.filter(p=>p.d>F.poids.d).slice(-3);pr.push({n:'Poids',u:' kg',f:F.poids,r:r.length?Math.round(moyV(r.map(p=>p.v))*10)/10:null,bas:1})}
     for(const k in TESTS)if(F[k]){const r=(s.tests||[]).filter(t=>t[k]>0&&t.d>F[k].d&&t.d<=fin).pop();pr.push({n:TESTS[k][0],u:TESTS[k][1]==='répétitions'?'':' '+TESTS[k][1],f:F[k],r:r?r[k]:null})}
     return{force:this.force(deb,fin),force0:this.force(s.start,fin),taille:t1&&t0!==t1?[t0.v,t1.v]:null,taille0:T.length>1?[T[0].v,T[T.length-1].v]:null,poids:this.poids(moisP),poids0:this.poids(P),prevus,faits,pr}},
+  // Départ et arrivée du cycle qui contient le jour d. Départ : mesure la plus proche du début, à 4 semaines près. Arrivée : la dernière, à partir de la semaine 9. Sinon null. Le jour où un cycle suit l'autre compte pour les deux.
+  cycle(d){const s=S(),deb=debutCycle(d),suiv=(s.cycles||[]).find(c=>c>deb&&c<=ymd()),fin=suiv||ymd(),ec=m=>Math.round(Math.abs(dt(m.d)-dt(deb))/864e5),
+      bouts=l=>{l=l.filter(m=>m.d<=fin).sort((a,b)=>a.d<b.d?-1:1);return[l.filter(m=>ec(m)<=28).sort((a,b)=>ec(a)-ec(b))[0]||null,l.filter(m=>m.d>=addD(mondayOf(deb),56)).pop()||null]},
+      P=Ceto.nets(s.poids),[a,b]=bouts(P),moy=(m,i,j)=>m&&{d:m.d,v:Math.round(moyV(P.filter(p=>p.d>=addD(m.d,i)&&p.d<=addD(m.d,j)).map(p=>p.v))*10)/10};
+    return{deb,suiv,l:[...Object.entries(TESTS).map(([k,[n,u]])=>{const[a,b]=bouts((s.tests||[]).filter(t=>t[k]!=null).map(t=>({d:t.d,v:t[k]})));return{n,u:u==='répétitions'?'':' '+u,a,b}}),{n:'Poids',u:' kg',a:moy(a,0,6),b:moy(b,-6,0)}]}},
   // Ce qu'il reste à mesurer avant la fin du mois : [touche, nom].
   manque(m){const l=[];if(!Ceto.nets(S().tour).some(t=>t.d>=addD(this.dernier(m),-9)))l.push(['vtour','ton tour de taille']);if(!(S().tests||[]).some(t=>t.d>=addD(this.dernier(m),-9)))l.push(['cal','un test de force']);return l},
 
