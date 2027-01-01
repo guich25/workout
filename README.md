@@ -33,6 +33,23 @@ Attention : une compilation locale embarque ton `www/profil.js` s'il existe. À 
 
 L'APK `release` sort non signé. Pour qu'une mise à jour s'installe sans perdre les données, elle doit être signée avec la même clé que la précédente. La clé ne va pas dans le dépôt.
 
+## Publier une version
+
+Augmenter `versionCode` et `versionName` (`1.2.3`) dans `android/app/build.gradle`, puis pousser sur `main`. Si les tests et l'essai sur émulateur passent, GitHub Actions signe l'APK et crée la release `v<versionName>`, avec le fichier `workout.apk`. Une version déjà publiée n'est jamais remplacée. Si `versionCode` n'augmente pas, ou si le certificat n'est pas celui de la version 0.16.0, rien n'est publié.
+
+La clé se donne une seule fois, dans l'environnement GitHub `publication`, lisible depuis `main` seulement. Ne pas l'enregistrer dans les secrets du dépôt : toutes les branches pourraient la lire.
+
+```sh
+gh api -X PUT repos/guich25/workout/environments/publication -F 'deployment_branch_policy[protected_branches]=false' -F 'deployment_branch_policy[custom_branch_policies]=true'
+gh api -X POST repos/guich25/workout/environments/publication/deployment-branch-policies -f name=main
+base64 -w0 chemin/de/la/cle | gh secret set SIGNATURE_CLE --env publication -R guich25/workout
+gh secret set SIGNATURE_MOT_DE_PASSE --env publication -R guich25/workout       # demande la valeur
+gh secret set SIGNATURE_MOT_DE_PASSE_CLE --env publication -R guich25/workout   # seulement si la clé a son propre mot de passe
+gh secret set SIGNATURE_ALIAS --env publication -R guich25/workout              # seulement si le fichier contient plusieurs clés
+```
+
+Sans ces secrets, la publication s'arrête avec un avertissement et rien n'est créé. Une fois les secrets enregistrés, relancer l'exécution dans l'onglet Actions.
+
 ## Fichiers
 
 | Fichier | Rôle |

@@ -6,14 +6,22 @@ permissions:
   contents: read
 concurrency:
   group: android-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}   # une publication en cours va à son terme
 jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      publier: ${{ steps.version.outputs.publier }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
+      - name: Version à publier ?
+        id: version
+        run: scripts/publier.sh verifier
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm }
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -66,3 +74,30 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ci-${{ github.ref_name }}
+  # Release publique, une fois par numéro de version. Seul ce job lit les secrets de signature.
+  publication:
+    needs: build
+    if: github.ref == 'refs/heads/main' && needs.build.outputs.publier == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: publication
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/publier.sh
+            /android/app/build.gradle
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: apk, path: apk }
+      - run: scripts/publier.sh apk/release/app-release-unsigned.apk
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SIGNATURE_CLE: ${{ secrets.SIGNATURE_CLE }}
+          SIGNATURE_MOT_DE_PASSE: ${{ secrets.SIGNATURE_MOT_DE_PASSE }}
+          SIGNATURE_ALIAS: ${{ secrets.SIGNATURE_ALIAS }}
+          SIGNATURE_MOT_DE_PASSE_CLE: ${{ secrets.SIGNATURE_MOT_DE_PASSE_CLE }}
