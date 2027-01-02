@@ -1061,7 +1061,7 @@ test('rappels : une action en erreur dans la file ne fait pas perdre les suivant
   a.c.console = { error: (...m) => traces.push(m) }; a.c.actions = [fait(un), { acte: 'done', extra: { d: '2026-12-28', ids: 5 }, quand }, fait(trois)];
   a.x('Native.R = { vider: async () => ({ actions }) }; App.modeChanged = () => { rendu = true; }'); await a.x('Native.vider()');
   const D = a.json('Store.day(ymd()).done'); assert.equal(D[un].at, quand); assert.equal(D[trois]?.at, quand);
-  assert.equal(traces.length, 1); assert.equal(traces[0][1], a.c.actions[1]); assert.equal(a.c.rendu, true);
+  assert.equal(traces.length, 1); assert.equal(a.x('Journal.etat.l[0].ou'), 'Notification, done'); assert.equal(a.c.rendu, true);
 });
 
 test('rappels : une action en erreur dans une notification groupée ne fait pas perdre les autres', async () => {
@@ -1071,7 +1071,7 @@ test('rappels : une action en erreur dans une notification groupée ne fait pas 
   a.x("let premier = true; const edit = Store.edit; Store.edit = function (...l) { if (premier) { premier = false; throw Error('essai'); } return edit.apply(this, l); }; Native.R = { vider: async () => ({ actions }) }; App.modeChanged = () => {}");
   await a.x('Native.vider()'); const D = a.json('Store.day(ymd()).done');
   assert.deepEqual(ids.map(id => D[id]?.at), [undefined, quand, quand]);
-  assert.equal(traces.length, 1); assert.equal(traces[0][1], ids[0]); assert.equal(traces[0][2].message, 'essai');
+  assert.equal(traces.length, 1); assert.equal(a.x('Journal.etat.l[0].ou'), 'Notification, done ' + ids[0]); assert.equal(traces[0][1].message, 'essai');
 });
 
 // File d'une notification du 28 : boutons touchés à l'heure donnée, application visible ou non.

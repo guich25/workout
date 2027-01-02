@@ -88,7 +88,7 @@ public class FichierPlugin extends Plugin {
             }
         } catch (IOException | RuntimeException e) {
             prefs().edit().putBoolean("echec", true).apply();
-            call.reject("Écriture impossible", "ECHEC", new Exception(e));
+            call.reject("Écriture impossible : " + e, "ECHEC", new Exception(e));
             return;
         }
         prefs().edit().putString("uri", u.toString()).putString("nom", nom(u)).putLong("quand", quand).putBoolean("echec", false).remove("entame").apply();

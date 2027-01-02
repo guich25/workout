@@ -7,6 +7,7 @@ Ce que l'application fait, et pourquoi. Relire la partie concernée avant de cha
 - **Sans source, pas de chiffre.** Une valeur tirée d'une étude la cite (`SRC`, `www/data.js`). Une valeur choisie est présentée comme un choix. Une valeur inconnue reste « Inconnu ».
 - **Le passé ne change pas.** Un nouveau réglage, un nouveau cycle ou un nouvel exercice ne réécrit ni les jours passés ni un programme en place.
 - **Rien ne sort de l'appareil sans une action de l'utilisateur**, sauf la synchronisation privée sur claude.ai.
+- **Une erreur ne part jamais toute seule.** Le journal reste sur l'appareil, et c'est l'utilisateur qui copie.
 - **Un avertissement n'est pas un avis médical.**
 
 ## Programme de la semaine avec une IA

@@ -58,6 +58,7 @@ Passer toujours par `Store.edit` et `Store.set` : modifier `Store.state` directe
 | `www/native.js` | Rappels Android, écran allumé, bouton retour |
 | `android/app/src/main/java/` | Rappels avec boutons, voix, fichier de sauvegarde, écran allumé. Voir [Android](android.md) |
 | `www/store.js` | Stockage local, synchronisation privée sur claude.ai. Voir [données](donnees.md) |
+| `www/journal.js` | Journal des erreurs : `Journal.noter(où, erreur)` dans tout `catch` qui cacherait un défaut |
 | `www/app.js`, `www/app.css` | Écrans et styles |
 | `www/ceto.js` | Cycles cétogènes : plafond de glucides, suivi, comparaison, prévision de l'eau |
 | `test/`, `android/app/src/test/` | Voir [tests](tests.md) |

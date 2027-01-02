@@ -14,7 +14,7 @@ Tout est dans `localStorage`, sous la clé `workout.v1` (`www/store.js`) :
 
 Un bloc fait garde l'exercice `x`, les séries `sets`, la charge `kg`, le niveau `lvl`, le ressenti `feel`, la durée `sec`, et la progression d'avant et d'après (`prev`, `nx`) pour pouvoir être décoché.
 
-Certaines données ne quittent pas l'appareil et ne sont pas dans la sauvegarde : les photos (IndexedDB, `workout-photos`) et les réglages créés par `reglage(…)` : agenda, pas, Santé Connect, voix du navigateur, pause de la copie et séance en cours. Les produits scannés restent aussi dans un cache local.
+Certaines données ne quittent pas l'appareil et ne sont pas dans la sauvegarde : les photos (IndexedDB, `workout-photos`) et les réglages créés par `reglage(…)` : agenda, pas, Santé Connect, voix du navigateur, pause de la copie, séance en cours et journal des erreurs. Les produits scannés restent aussi dans un cache local.
 
 ## Ajouter ou changer une donnée
 

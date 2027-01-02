@@ -29,6 +29,7 @@ L'APK `release` sort non signé. Pour qu'une mise à jour s'installe sans perdre
 | `VoixPlugin`, `Parole` | Coach vocal |
 | `TrajetPlugin`, `TrajetService`, `Trajet` | Sorties par GPS |
 | `SantePlugin`, `Sante`, `ConfidentialiteActivity` | Santé Connect |
+| `Journal`, `JournalPlugin` | Garde la panne qui ferme l'application, dans `files/pannes/`, et la remet à la page à l'ouverture suivante |
 | `PasPlugin`, `AgendaPlugin`, `ProduitPlugin`, `CapteurPlugin`, `ScreenPlugin` | Pas, agenda, code-barres, proximité, écran allumé |
 
 Les autorisations sont dans `AndroidManifest.xml`. `allowBackup` y est à `false` : Android ne copie pas ces données de santé dans le compte Google.
@@ -65,4 +66,4 @@ Les pas viennent de la [Recording API](https://developer.android.com/health-and-
 
 - `android/build.gradle` et `android/app/build.gradle` contiennent les versions que Dependabot suit. Celles de `android/variables.gradle` servent aux modules Capacitor et se mettent à jour avec eux.
 - L'application accepte Android 8 et plus (`minSdkVersion` 26).
-- R8 compresse l'application et retire ce qu'il croit inutile. Une classe créée par son nom, souvent dans une bibliothèque, doit garder son constructeur : ajouter la règle dans `android/app/proguard-rules.pro`.
+- R8 compresse l'application et retire ce qu'il croit inutile. Une classe créée par son nom, souvent dans une bibliothèque, doit garder son constructeur : ajouter la règle dans `android/app/proguard-rules.pro`. Les noms et les lignes d'origine sont gardés, pour que le journal des erreurs se lise.

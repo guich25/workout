@@ -34,7 +34,7 @@ public class ProduitPlugin extends Plugin {
                 call.resolve(r);
             })
             .addOnCanceledListener(() -> call.reject("Annulé", "ANNULE"))
-            .addOnFailureListener(e -> call.reject("Lecteur indisponible", "ECHEC", e));
+            .addOnFailureListener(e -> call.reject("Lecteur indisponible : " + e, "ECHEC", e));
     }
 
     @PluginMethod

@@ -27,13 +27,15 @@ const Native={on:!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNa
     if(!this.on)return;
     await new Promise((r,j)=>{const s=document.createElement('script');s.src='vendor/capacitor.js';s.onload=r;s.onerror=j;document.head.append(s)});
     const reg=n=>capacitorExports.registerPlugin(n);
-    this.LN=reg('LocalNotifications');this.Screen=reg('Screen');this.Share=reg('Share');this.R=reg('Rappels');this.VoixP=reg('Voix');this.Fichier=reg('Fichier');this.AgendaP=reg('Agenda');this.ProduitP=reg('Produit');this.CapteurP=reg('Capteur');this.TrajetP=reg('Trajet');this.PasP=reg('Pas');this.SanteP=reg('Sante');const A=reg('App'),B=reg('SystemBars');
+    this.LN=reg('LocalNotifications');this.Screen=reg('Screen');this.Share=reg('Share');this.R=reg('Rappels');this.VoixP=reg('Voix');this.Fichier=reg('Fichier');this.AgendaP=reg('Agenda');this.ProduitP=reg('Produit');this.CapteurP=reg('Capteur');this.TrajetP=reg('Trajet');this.PasP=reg('Pas');this.SanteP=reg('Sante');this.JournalP=reg('Journal');const A=reg('App'),B=reg('SystemBars');
     // La séance et le panneau « Bouger » sont sombres même en thème clair : les icônes du système doivent suivre.
     const pl=document.getElementById('player'),pn=document.getElementById('sheet');let sombre=false;
     const oeil=new MutationObserver(()=>{const s=!pl.hidden&&!/pl-end/.test(pl.className)||pn.open&&pn.className==='plein';if(s!==sombre){sombre=s;B.setStyle({style:s?'DARK':'DEFAULT'}).catch(()=>{});this.Screen.fond({sombre:s}).catch(()=>{})}});for(const q of[pl,pn])oeil.observe(q,{attributes:true,attributeFilter:['class','hidden','open']});
     A.addListener('backButton',()=>{if(!App.back())A.minimizeApp()});
     A.addListener('resume',async()=>{await this.vider();App.render();this.refresh()});
     A.addListener('pause',()=>Sauve.auto());
+    this.version=Journal.v=(await A.getInfo().catch(()=>({}))).version||'';
+    await Journal.reprendre();
     await this.LN.createChannel({id:'planning',name:'Planning du jour',description:'Blocs, eau, créatine et repas',importance:4,vibration:true});
     // Les versions 0.4 et antérieures passaient par le module standard : ses rappels en attente feraient doublon.
     const old=(await this.LN.getPending()).notifications;if(old.length)await this.LN.cancel({notifications:old.map(n=>({id:n.id}))});
@@ -44,10 +46,9 @@ const Native={on:!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNa
     Sauve.etat=await this.Fichier.etat();if(Sauve.etat.choisi&&Sauve.pause.etat.on)Store.alerte='La copie automatique est en pause. Restaure ta sauvegarde, ou choisis un nouveau fichier, dans Réglages, « Mes données ».';
     // L'application a été arrêtée en pleine copie : le fichier est réécrit en entier, sans retarder l'ouverture.
     if(Sauve.etat.interrompue)this.Fichier.reparer().then(e=>{Sauve.etat=e},()=>{Sauve.etat={...Sauve.etat,echec:true}});
-    this.version=(await A.getInfo().catch(()=>({}))).version;
     await this.refresh()},
   // Reprend les actions cochées ou reportées depuis une notification pendant que l'application était fermée.
-  async vider(){try{const{actions}=await this.R.vider();for(const a of actions)try{this.tard[App.geste(a.acte,a.extra||{},a.quand,a.at)?'add':'delete'](JSON.stringify(a.extra))}catch(e){console.error('File',a,e)}if(actions.length)App.modeChanged();this.dire()}catch(e){console.error('File',e)}},
+  async vider(){try{const{actions}=await this.R.vider();for(const a of actions)try{this.tard[App.geste(a.acte,a.extra||{},a.quand,a.at)?'add':'delete'](JSON.stringify(a.extra))}catch(e){Journal.noter('Notification, '+a.acte,e)}if(actions.length)App.modeChanged();this.dire()}catch(e){Journal.noter('Notification',e)}},
   // Reports touchés après minuit : un seul message, quand l'écran est visible. Android a déjà reprogrammé ces rappels : later() les retire.
   tard:new Set(),
   dire(){if(!this.tard.size||document.hidden)return;this.tard.clear();App.toast('« Dans 30 min » touché après minuit : la journée était finie, rien n’a été reporté.');this.later()},
@@ -63,7 +64,7 @@ const Native={on:!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNa
       const today=ymd(),gone=plan(today).filter(s=>s.done||s.skip).map(s=>this.nid(today,s.id)).filter(n=>n%100);if(gone.length)await this.R.retirer({ids:gone});
       const list=this.perm==='granted'?this.build():[];await this.R.programmer({liste:list,jour:this.jour()});
       const c=Math.max(0,list.length-1);if(c!==this.count){this.count=c;App.modeChanged()}}while(this.again)}
-    catch(e){console.error('Rappels',e);this.err=String(e&&e.message||e)}finally{this.busy=false}},
+    catch(e){Journal.noter('Rappels',e);this.err=String(e&&e.message||e)}finally{this.busy=false}},
   test(){return this.LN.schedule({notifications:[{id:99999902,title:'Rappel d’essai',body:'Les rappels fonctionnent sur ce téléphone.',channelId:'planning',isExactNotification:this.exact==='granted',extra:{},schedule:{at:new Date(Date.now()+10000),allowWhileIdle:true}}]})},
   share(text){return this.Share.share({title:'Récap de la semaine',text,dialogTitle:'Envoyer le récap'})},
   // Version publiée sur GitHub, demandée seulement quand on touche le bouton. L'adresse du fichier est construite ici, jamais lue dans la réponse.

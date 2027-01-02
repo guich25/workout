@@ -253,6 +253,12 @@ await voir(() => js('window.__sc'), 6); console.log('lecteur de codes-barres', a
 if (!devant()) { adb('shell', 'input', 'keyevent', '4'); await sleep(2000); }
 if (!devant()) { start(); await sleep(2000); }
 
+// Erreur dans un module Java : l'application se ferme, et le journal la montre à la réouverture, avec sa cause.
+const avantPanne = pid(); await js(`void Native.R.retirer({ ids: ['x'] })`).catch(() => {}); check('application fermée par la panne', await voir(() => pid() !== avantPanne)); await sleep(1500); start(); await attach();
+const panne = await voir(() => js(`Journal.etat.l.find(e => e.ou === 'Application fermée')?.t`)) || '';
+check('panne gardée dans le journal', /^Workout \d.*Android/.test(panne) && /Caused by: org\.json\.JSONException[^]*RappelsPlugin\.java:\d/.test(panne), panne);
+await js(`document.querySelector('[data-t=moi]').click()`); await clic('[data-a=page][data-k=journal]'); await shot('19-journal');
+
 adb('shell', 'am', 'force-stop', PKG);
 // Arrêt en pleine copie : le fichier est coupé et l'écriture notée comme entamée. L'ouverture le réécrit en entier.
 // « run-as » est refusé hors débogage : « su » existe sur l'émulateur. « cat » garde le propriétaire du fichier.
