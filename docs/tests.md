@@ -50,7 +50,7 @@ N'accepter un écart qu'après avoir regardé les images. Un écran qui ne s'ouv
 - **L'essai suit les écrans.** Si un bouton ou un parcours change, chercher son sélecteur (`data-a`, `data-t`…) dans `scripts/smoke.mjs` et l'adapter dans le même commit.
 - **Un essai rouge bloque la publication.** La page de l'exécution nomme le contrôle en échec ; le journal donne le détail, sur les lignes qui commencent par `KO`. « Re-run failed jobs » relance seulement la partie en échec. Les captures sont dans les artefacts `smoke-1`, `smoke-2` et `smoke-mise-a-jour`.
 - **Une panne de GitHub** vue depuis l'émulateur avertit sans bloquer (`scripts/github.mjs`) ; un défaut de l'application fait échouer.
-- Attendre un état avec `until` ou `voir`, pas avec une durée fixe.
+- Attendre un état avec `until` ou `voir`, pas avec une durée fixe. Avant d'écrire une liste d'essai de rappels ou de widget, appeler `figer` : sinon la page peut la remplacer par la sienne.
 - Sur `main`, chaque commit est vérifié en entier, même quand plusieurs arrivent à la suite. Sur une branche, un nouveau push annule l'exécution précédente.
 
 L'émulateur ne remplace pas un vrai téléphone : les positions GPS et les capteurs y sont simulés, et aucun espace en ligne n'y est essayé. Le lecteur de codes-barres de Google y répond « indisponible » : l'essai vérifie seulement que l'application reste ouverte.

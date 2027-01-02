@@ -40,6 +40,8 @@ const calme = () => js(`(async () => {
   const vide = c => { const b = c.getBoundingClientRect(); if (!b.width || b.bottom <= 0 || b.top >= innerHeight || b.right <= 0 || b.left >= innerWidth || !c.checkVisibility()) return false; if (!c.getContext('2d')) return false; temoin.clearRect(0, 0, 32, 32); temoin.drawImage(c, 0, 0, 32, 32); return !temoin.getImageData(0, 0, 32, 32).data.some(Boolean); };
   do await pause(200); while (Date.now() - t0 < 8000 && (document.getAnimations().some(a => a.playState === 'running') || [...zone.querySelectorAll('canvas')].some(vide)));
   await pause(500); return Date.now() - t0; })()`);
+// Liste d'essai de rappels : la page ne doit plus écrire la sienne. Une synchronisation déjà partie finirait après et la remplacerait : on l'attend.
+const figer = async () => { console.log('synchronisation en cours :', await js('window.__sync = Native.sync; Native.sync = async () => {}; Native.busy')); await until('synchronisation finie', () => js('!Native.busy')); };
 // Touche un bouton de la page dès qu'il existe.
 const clic = async sel => { await until(sel, () => js(`!!document.querySelector('${sel}')`), 10); await js(`document.querySelector('${sel}').click()`); };
 // Écran système : texte affiché et touche sur un élément par son libellé.
@@ -185,7 +187,7 @@ adb('shell', 'cmd', 'statusbar', 'collapse'); await voletFerme();
 const rangee = () => !/Essai du bouton/.test(adb('shell', 'dumpsys', 'notification', '--noredact').split('Archive')[0]);
 // Bouton d'une notification : l'action est notée sans que l'application passe au premier plan.
 start(); await sleep(2500);
-await js(`window.__sync = Native.sync; Native.sync = async () => {}; Native.R.programmer({ liste: [{ id: 4242, titre: 'Essai du bouton', corps: 'Boire 500 ml', actes: ['done', 'later'], extra: { d: ymd(), id: 'w0', ids: ['w0'] }, at: Date.now() + 9000 }] })`);
+await figer(); await js(`Native.R.programmer({ liste: [{ id: 4242, titre: 'Essai du bouton', corps: 'Boire 500 ml', actes: ['done', 'later'], extra: { d: ymd(), id: 'w0', ids: ['w0'] }, at: Date.now() + 9000 }] })`);
 adb('shell', 'am', 'force-stop', 'com.android.launcher3'); adb('shell', 'input', 'keyevent', '3');
 await until('notification avec boutons', () => /Essai du bouton/.test(adb('shell', 'dumpsys', 'notification', '--noredact')), 30)
   .then(() => check('notification avec boutons', true), e => check(e.message, false));
@@ -384,7 +386,8 @@ console.log('widget', await js('Native.R.widget({ ajouter: true }).then(r => JSO
 console.log('ajout', await until('bouton Ajouter', () => toucher(AJOUTER), 8).catch(() => false));
 let poses = 0; await voir(async () => (poses = await js('Native.R.widget({}).then(r => r.nombre)')) === 1);
 check('widget posé', poses === 1, String(poses));
-await js(`Native.sync = async () => {}; Native.R.programmer({ liste: [], jour: [{ id: 4343, titre: 'Boire un essai', corps: 'Bouteille 1', actes: ['done', 'later'], extra: { d: addD(ymd(), 1), id: 'w2', ids: ['w2'] }, at: Date.now() + 6e5 }, { id: 4344, titre: 'Action suivante', corps: 'Essai', actes: ['go', 'later'], extra: { d: addD(ymd(), 1), id: 'w3', ids: ['w3'] }, at: dt(addD(ymd(), 1)).setHours(9, 0, 0, 0) }] })`);
+await figer();
+await js(`Native.R.programmer({ liste: [], jour: [{ id: 4343, titre: 'Boire un essai', corps: 'Bouteille 1', actes: ['done', 'later'], extra: { d: addD(ymd(), 1), id: 'w2', ids: ['w2'] }, at: Date.now() + 6e5 }, { id: 4344, titre: 'Action suivante', corps: 'Essai', actes: ['go', 'later'], extra: { d: addD(ymd(), 1), id: 'w3', ids: ['w3'] }, at: dt(addD(ymd(), 1)).setHours(9, 0, 0, 0) }] })`);
 adb('shell', 'input', 'keyevent', '3'); await sleep(3000);
 for (let i = 0; i < 3 && !/Boire un essai/.test(ecran()); i++) { adb('shell', 'input', 'swipe', '900', '1200', '150', '1200', '250'); await sleep(1500); }
 photo('21-widget'); check('widget affiché', /Boire un essai/.test(ecran()));
