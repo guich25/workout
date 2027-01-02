@@ -96,7 +96,7 @@ function blocs(d){const r=Figure.poser(d,prevus(d)),ok=r.filter(x=>possible(x,d)
 function load(mon,ov){const f=()=>{const o={};for(const k in MUS)o[k]=0;for(let i=0;i<7;i++){const d=addD(mon,i);for(const x of blocs(d))if(EXO[x].mus)o[EXO[x].mus]+=rx(x,d).sets}return o};return ov?withOv(mon,ov,f):f()}
 function plan(d){
   const D=Store.day(d),bl=blocs(d),ty=dayType(d),{h:{start:a,lunch:l,end:z},t}=reg(d),out=[];
-  const T=(D.org||{}).t||{},add=(id,time,type,o)=>{const m=D.shift&&D.shift[id],g=m==null?T[id]:null;out.push({id,time:m??g??time,type,fixe:m!=null||g!=null,...(g!=null&&!D.done[id]?{prevu:time,cause:'tard'}:{}),...o})};
+  const T=(D.org||{}).t||{},add=(id,time,type,o)=>{const m=D.shift&&D.shift[id],g=m==null?T[id]:null;out.push({id,time:m??g??time,type,fixe:m!=null||g!=null,...(g!=null&&!D.done[id]?{prevu:((D.org||{}).main||{})[id]??time,cause:'tard'}:{}),...o})};
   const pris=bl.slice(),wk=(i,time,x)=>{const sw=D.swap&&D.swap['b'+i],y=sw?real(sw,d):menage(d,Adapte.autre(d,x),pris);if(!y&&!D.done['b'+i])return;if(y!==x)pris.push(y);add('b'+i,time,'work',{x:y||x,...(y!==x&&!sw?{gene:gene(d,x)||'ad',de:x}:{})})};
   const garde=D.court||Orga.dur(d)?essentiels(d,bl.map((x,i)=>({x,i})),D.court?2:3).map(b=>b.i):bl.map((_,i)=>i),chaque=f=>bl.forEach((x,i)=>{if(garde.includes(i))wk(i,f(i),x)});
   if(!D.court||D.done.kg)add('kg',a-40,'habit',{t:'Pesée au réveil',s:'À jeun, après les toilettes',k:'scale'});

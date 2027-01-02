@@ -396,6 +396,14 @@ test('planning d’origine : sans heure fixée, ou jour déplacé par une ancien
   const c = retardB0(); c.a.x('Store.edit(ymd(), D => { D.org = { t: D.org.t, n: D.org.n }; })'); c.fixer(800); assert.ok(c.passer('15:00:00')); c.annuler(); assert.equal(c.b0().time, 800);
 });
 
+test('bloc déplacé : tous les écrans citent l’heure fixée à la main, sinon l’heure d’origine', () => {
+  const textes = r => { r.a.x('App.render()'); return [r.a.x("Orga.changements(ymd()).join(' ')"), r.a.x("document.querySelector('#view').innerHTML")]; };
+  const dit = (r, h) => { const H = r.a.x(`hm(${h})`), [change, vue] = textes(r); assert.equal(r.b0().prevu, h); assert.ok(change.includes(`au lieu de ${H}, pas fait`), change); assert.ok(vue.includes(`éplacé de ${H}`), H); };
+  const a = retardB0(600); dit(a, 600); assert.ok(a.passer('14:30:00')); dit(a, 600);
+  const c = retardB0(600); c.fixer(800); assert.equal(c.b0().prevu, undefined); assert.ok(c.passer('15:00:00')); dit(c, 800);
+  const b = retardB0(); dit(b, b.origine); assert.ok(b.passer('14:30:00')); dit(b, b.origine);
+});
+
 // Touche « Dans 30 min » puis « Annuler » sur un bloc du jour.
 const reporterPuisAnnuler = (a, id) => {
   const bloc = () => a.json(`plan(ymd()).find(s => s.id === '${id}')`), avant = bloc();
