@@ -202,7 +202,7 @@ const WEEK = [
 ];
 const TYPES = {tele:'Télétravail', bureau:'Au bureau', leger:'Légère', repos:'Repos'};
 /* Rythmes d'une répétition. Quand un exercice revient dans la semaine, il alterne entre les deux rythmes de la phase (ry).
-   desc : descente au moins égale à, ou plus : secondes ajoutées ; tenue : pause au point le plus dur ; eff : temps d'effort multiplié par
+   desc : descente au moins égale à, ou plus : secondes ajoutées ; tenue : pause à mi-répétition ; eff : temps d'effort multiplié par
    k : part des répétitions gardée, car un rythme lent en laisse faire moins ; repos : secondes de repos en plus, sans dépasser 90
    cad : cadence du cardio par rapport à la cadence de base */
 const RYTHMES = {
@@ -210,12 +210,12 @@ const RYTHMES = {
   regulier:{n:'Régulier',k:1,d:'Le rythme de base de l’exercice.'},
   dynamique:{n:'Dynamique',tenue:0,eff:.7,k:1,d:'Descente maîtrisée, puis remontée rapide sans pause.'},
   lent:{n:'Descente lente',plus:2,k:.8,repos:15,d:'Deux secondes de plus à la descente, un peu moins de répétitions.'},
-  pause:{n:'Avec pause',tenue:2,k:.85,repos:15,d:'Deux secondes d’arrêt au point le plus dur.'},
+  pause:{n:'Avec pause',tenue:2,k:.85,repos:15,d:'Deux secondes d’arrêt à mi-répétition, en bas ou en haut selon l’exercice.'},
 };
 const PHASES = [
   {a:1,b:4,n:'Bases',ry:['controle','regulier'],cad:.92,d:'Apprendre les gestes et trouver ton niveau. La semaine 4 est allégée.'},
   {a:5,b:8,n:'Volume',ry:['regulier','dynamique'],cad:1,d:'Une série de plus sur les exercices de force. La semaine 8 est allégée.'},
-  {a:9,b:12,n:'Intensité',ry:['lent','pause'],cad:1.08,d:'Même volume, variantes plus dures. La semaine 12 est allégée et sert de bilan.'},
+  {a:9,b:12,n:'Intensité',ry:['lent','pause'],cad:1.08,d:'Autant de séries, sur des rythmes plus lents : en général, 15 à 20 % de répétitions en moins. La semaine 12 est allégée et sert de bilan.'},
 ];
 
 const FOODS = [['Œufs, 2',13,140],['Poulet cuit, 150 g',45,240],['Thon en boîte, 100 g',26,115],['Skyr, 150 g',15,90],['Fromage blanc, 200 g',15,150],['Whey, 30 g',24,115],['Lentilles cuites, 200 g',18,230],['Tofu ferme, 125 g',17,180]];
@@ -247,7 +247,9 @@ const SRC = [
   {t:'Charges légères',q:'Chez des personnes non entraînées, les charges légères font aussi progresser nettement. Tendance en faveur du lourd, non significative.',u:'Avec une charge fixe, tu progresses en répétitions, en lenteur et en variantes. Si tu as plus lourd, la charge suivante prend le relais en haut de la fourchette.',c:'Méta-analyse charges légères et lourdes, PMID 25530577',l:'https://pubmed.ncbi.nlm.nih.gov/25530577/'},
   {t:'Durée du repos',q:'9 études. Petit avantage probable à se reposer plus de 60 s. Pas de gain net détecté au-delà de 90 s.',u:'Repos réglés entre 60 et 90 s selon l’exercice.',c:'Singer et al., Frontiers in Sports and Active Living, 2024',l:'https://pubmed.ncbi.nlm.nih.gov/39205815/'},
   {t:'Durée d’une répétition',q:'8 études. La prise de muscle est comparable entre 0,5 et 8 s par répétition. Au-delà de 10 s, le résultat semble moins bon.',u:'Tous les rythmes restent à 8 s par répétition au plus. Les varier entretient l’intérêt et l’apprentissage, ce n’est pas une promesse de muscle en plus.',c:'Schoenfeld et al., Sports Medicine, 2015',l:'https://pubmed.ncbi.nlm.nih.gov/25601394/'},
-  {t:'Descente lente, remontée rapide',q:'Revue de la littérature. Pour le muscle, l’association d’une descente plus lente et d’une remontée plus rapide paraît la plus favorable. Un rythme lent fait baisser le nombre de répétitions possibles.',u:'Les rythmes « descente lente » et « avec pause » demandent donc moins de répétitions. Les durées précises et leur ordre dans les phases sont mon choix.',c:'Wilk et al., Sports Medicine, 2021',l:'https://pmc.ncbi.nlm.nih.gov/articles/PMC8310485'},
+  {t:'Rythme et prise de muscle',q:'14 études chez des adultes en bonne santé. Un rythme lent (1,7 à 4,5 s) ou rapide (0,3 à 2 s) donne presque la même prise de muscle.',u:'La descente lente sert à rendre une charge fixe plus difficile, pas à prendre plus de muscle.',c:'Enes et al., J Strength Cond Res, 2025',l:'https://pubmed.ncbi.nlm.nih.gov/42709703/'},
+  {t:'Durée de la descente',q:'9 études, 166 personnes. Pas d’écart clair entre descente courte et longue pour le muscle ou la force, avec des résultats incertains. La descente courte améliore mieux le saut.',u:'Les rythmes alternent, sans en présenter un comme le meilleur.',c:'Amdi et King, Journal of Sports Sciences, 2025',l:'https://pubmed.ncbi.nlm.nih.gov/40692176/'},
+  {t:'Rythme lent et répétitions',q:'Revue de la littérature. Un rythme lent fait baisser le nombre de répétitions possibles. Ses auteurs préfèrent une descente lente et une remontée rapide, mais les deux méta-analyses de 2025 ne confirment pas ce gain de muscle.',u:'Les rythmes « descente lente » et « avec pause » demandent donc moins de répétitions. Les durées précises et leur ordre dans les phases sont mon choix.',c:'Wilk et al., Sports Medicine, 2021',l:'https://pmc.ncbi.nlm.nih.gov/articles/PMC8310485'},
   {t:'Dips et épaule',q:'13 hommes entraînés. En bas des dips aux barres, l’épaule atteint 88 % de son extension maximale. Les auteurs pensent que cela peut surcharger une épaule peu préparée. Aucune blessure ni aucune pause n’a été étudiée.',u:'Aucune pause en bas des dips, par prudence et non sur preuve.',c:'McKenzie et al., Int J Environ Res Public Health, 2022',l:'https://pubmed.ncbi.nlm.nih.gov/36293792/'},
   {t:'Allure des burpees',q:'9 833 étudiants de 18 à 25 ans, le plus de burpees possible en 3 minutes, sans pompe. En moyenne, 56,7 pour les hommes et 48,8 pour les femmes, soit un toutes les 3,2 et 3,7 s.',u:'La démonstration va à 4 s par burpee, un peu moins vite que ce test à fond. Ce chiffre est mon choix.',c:'Podstawski et al., Journal of Human Kinetics, 2019',l:'https://pubmed.ncbi.nlm.nih.gov/31666896/'},
   {t:'Relevés de jambes et bas du dos',q:'14 hommes. Un relevé de jambes tendues, suspendu à une barre, comprime les lombaires d’environ 3 000 N. La vitesse n’a pas été étudiée.',u:'Les relevés de genoux, les relevés de jambes et le superman ne passent jamais en rythme dynamique. C’est une prudence : aucune étude trouvée ne compare les vitesses sur ces gestes.',c:'McGill et al., Journal of Sports Sciences, 2015',l:'https://pubmed.ncbi.nlm.nih.gov/25111163/'},

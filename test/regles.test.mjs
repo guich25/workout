@@ -273,6 +273,12 @@ test('chaise et gainage : la fiche prévient que la tension monte, avec sa sourc
   const a = pret(); for (const x of ['wallsit', 'plank']) assert.match(a.x(`EXO.${x}.err`), /fait monter la tension.*avis médical/, x);
   assert.match(a.x('JSON.stringify(SRC)'), /41252651/); assert.deepEqual(a.json("['wallsit', 'plank'].map(x => [EXO[x].lo, EXO[x].hi, EXO[x].start])"), [[20, 90, 30], [20, 75, 30]]);
 });
+test('rythmes et phases : les textes disent ce que l’application fait, et les études de 2025 sont citées', () => {
+  const a = pret(), e = a.x('JSON.stringify(SRC)'); assert.doesNotMatch(a.x('RYTHMES.pause.d'), /plus dur/); assert.match(a.x('RYTHMES.pause.d'), /mi-répétition/);
+  assert.doesNotMatch(a.x('PHASES[2].d'), /Même volume/); assert.match(a.x('PHASES[2].d'), /15 à 20 % de répétitions en moins/);
+  assert.deepEqual(a.json("PHASES[2].ry.map(k => Math.round(100 - RYTHMES[k].k * 100))").sort(), [15, 20]);
+  assert.match(e, /42709703/); assert.match(e, /40692176/); assert.doesNotMatch(e, /paraît la plus favorable/);
+});
 test('application fermée en pleine séance : reprise le jour même, à la même étape et à la même dose', () => {
   const s = seance('pushup'); s.touche('next'); s.touche('fini'); s.touche('minus'); s.touche('next');
   const av = pas(s.a); s.a.x('Store.set(s => { s.prog.pushup = { lvl: 2, reps: 5, slow: 0 }; s.eq = { calme: true }; }); Store.edit(ymd(), D => { D.court = 1; D.som = 0; })');
