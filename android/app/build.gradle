@@ -36,7 +36,7 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation "com.google.android.gms:play-services-code-scanner:16.1.0"
-    implementation "com.google.android.gms:play-services-fitness:21.2.0"
+    implementation "com.google.android.gms:play-services-fitness:21.3.0"
     implementation project(':capacitor-android')
     testImplementation "junit:junit:$junitVersion"
 }
