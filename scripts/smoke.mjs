@@ -318,6 +318,7 @@ await js(`document.querySelector('[data-t=nutri]').click()`); await clic('[data-
 await js(`{ const i = document.querySelector('#mgq'); i.value = 'lentille verte'; i.dispatchEvent(new Event('input', { bubbles: true })); }`); await shot('40-produits');
 await clic('[data-a=mgvoir][data-k=c20587]'); check('fiche d’un produit notée', await js(`!!document.querySelector('.fip.nA')`)); await shot('41-produit'); await clic('[data-a=mgok]');
 check('produit ajouté au déjeuner', await js(`Store.day(ymd()).food.some(f => f.id === 'c20587' && f.r === 'f1' && f.k === 250)`)); await shot('42-manger');
+check('jauge remplie sur toute sa hauteur', await js(`document.querySelector('.jauge span').offsetHeight`) === 112, await js(`document.querySelector('.jauge span').offsetHeight + ' px, ' + navigator.userAgent.match(/Chrome.[0-9]+/)`));
 await clic('.jauge'); check('déficit affiché', await js(`!!document.querySelector('.grf')`)); await shot('43-deficit'); await js('App.back()');
 
 // Cycle cétogène : lancé, noté, rappel du soir programmé, puis retiré.
