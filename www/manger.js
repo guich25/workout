@@ -65,6 +65,8 @@ const ligne=(p,q)=>({n:p.n,id:p.id,q,u:un(p),g:Math.round(p.p*cent(p,q)*10)/10,k
 // Le repas coché tout seul par son premier aliment se décoche avec le dernier.
 function retirer(i){const d=ymd(),f=(Store.day(d).food||[])[i];if(!f)return;const fait=f.r&&Store.day(d).done[f.r];Store.edit(d,D=>{D.food.splice(i,1);if(fait&&fait.l&&!D.food.some(z=>z.r===f.r))delete D.done[f.r]});
   return()=>Store.edit(d,D=>{(D.food=D.food||[]).splice(i,0,f);if(fait&&!D.done[f.r])D.done[f.r]=fait})}
+// Repas du jour dont des calories manquent : tant qu'il y en a, ni calories restantes ni déficit ne sont annoncés.
+const flou=()=>{const d=ymd(),l=repasDu(d),A=Store.day(d).food||[],F=A.filter(sansKcal).map(f=>repasDe(f,l));return l.filter(s=>F.includes(s)||s.done&&!s.done.l&&!(s.done.k>0)&&!A.some(f=>f.r===s.id)).length};
 const sauf=(D,s)=>s.skip||s.done&&!s.done.l&&s.done.k>0;
 /* Jour complet : petit-déjeuner, déjeuner et dîner notés avec leurs calories, ou passés. La collation est facultative. */
 function complet(d){const D=Store.day(d),F=D.food||[];if(F.some(sansKcal))return false;const l=repasDu(d),vus=new Set(F.map(f=>repasDe(f,l).id));
@@ -79,16 +81,16 @@ const F={q:'',ray:'',r:null,id:'c2070',m:0,n:1,ed:null};
 const cible=()=>{const l=repasDu(ymd());return l.find(s=>s.id===F.r)||proche(l,nowM())};
 function dire(){const T=totals(ymd()),k=kcalT(),g=protT(),rk=k&&k-T.kcal,rp=g&&g-T.prot,prot=rp>0?`${nb(rp)} g de protéines`:'';
   if(!k)return[!g?'Tes repas':prot?`Encore ${prot}`:'Protéines : cible atteinte','Complète ton profil dans Réglages pour calculer tes calories'];
-  const def=deficit();
+  const def=deficit(),n=flou();
+  if(n)return[rk<0?`Au moins ${nb(-rk)} kcal au-dessus de ta cible${prot?`, encore ${prot}`:''}`:prot?`Encore ${prot}`:'Protéines : cible atteinte',`${n} repas sans calories : impossible de dire combien il t’en reste`];
   return[rk>=0?`Encore ${nb(rk)} kcal${prot?` et ${prot}`:', protéines atteintes'}`:`${nb(-rk)} kcal ${def&&-rk<=def?'prises sur ton déficit':'au-dessus de ta cible'}${prot?`, encore ${prot}`:''}`,
     rk>=0?def?`et ton déficit de ${nb(def)} kcal reste entier`:`sur une cible de ${nb(k)} kcal`:def&&-rk<=def?`il en reste ${nb(def+rk)} sur ${nb(def)}`:'Une journée ne défait pas ta semaine.']}
-function barre(){const dep=depense(),T=totals(ymd()),def=deficit(),D=Store.day(ymd()),l=repasDu(ymd()),F=D.food||[];if(!dep)return'';
+function barre(){const dep=depense(),T=totals(ymd()),def=!flou()&&deficit(),D=Store.day(ymd()),l=repasDu(ymd()),F=D.food||[];if(!dep)return'';
   const tot=Math.max(dep,T.kcal),pc=v=>v/tot*100,seg=l.map((s,i)=>[['Matin','Midi','Goûter','Soir'][i],F.filter(f=>repasDe(f,l)===s).reduce((a,f)=>a+(f.k||0),0)+(s.done&&!F.some(f=>f.r===s.id)&&s.done.k||0)]).filter(x=>x[1]);
   return`<button class="jauge" data-a="page" data-k="deficit" aria-label="Déficit tenu : ${nb(T.kcal)} kcal notées sur une dépense estimée à ${nb(dep)}">${seg.map(([n,v])=>`<span style="width:${pc(v)}%">${pc(v)>=12?`<b>${nb(v)}</b><small>${n}</small>`:''}</span>`).join('')}${def?`<span class="def" style="width:${pc(def)}%;right:${pc(tot-dep)}%"><b>${nb(def)}</b><small>déficit</small></span>`:''}</button><p class="jl"><span>${nb(T.kcal)} kcal notées</span><span>dépense estimée ${nb(dep)}</span></p>`}
-function vue(){const d=ymd(),T=totals(d),t=S().t,g=protT(),D=Store.day(d),l=repasDu(d),A=D.food||[],[h,sous]=dire(),cyc=Ceto.etat().phase==='cycle',flou=A.filter(sansKcal).length+l.filter(s=>s.done&&!s.done.l&&!(s.done.k>0)&&!A.some(f=>f.r===s.id)).length;
+function vue(){const d=ymd(),T=totals(d),t=S().t,g=protT(),D=Store.day(d),l=repasDu(d),A=D.food||[],[h,sous]=dire(),cyc=Ceto.etat().phase==='cycle';
   return`<header class="tete mg"><div><h1>${h}</h1><p>${sous}</p></div></header>${barre()}
   ${g?`<div class="mpr"><p><b>Protéines</b><span>${T.prot} sur ${g} g</span></p><div class="bar"><i style="width:${Math.min(100,T.prot/g*100)}%"></i></div></div>`:''}
-  ${flou&&kcalT()?`<p class="hint mfl">${flou} ${flou>1?'saisies':'saisie'} sans calories : il te reste un peu moins que ça.</p>`:''}
   <div class="repas">${l.map(s=>{const L=A.map((f,i)=>[f,i]).filter(([f])=>repasDe(f,l)===s),k=L.reduce((a,[f])=>a+(f.k||0),0);
     return`<section><div class="rt1"><button data-a="slot" data-id="${s.id}" data-d="${d}"><h2>${s.t}</h2><small>${s.skip?'Passé':L.length?`${nb(k)} kcal`:s.done?`${nb(s.done.g||0)} g de protéines`:`vers ${hm(s.time)}`}</small></button><button class="pls" data-a="mgrep" data-r="${s.id}" aria-label="Ajouter au ${s.t.toLowerCase()}">${ico('plus')}</button></div>
     ${L.map(([f,i])=>`<button class="li" data-a="mgli" data-i="${i}">${tuile(f.id&&produit(f.id))}<span>${esc(f.n)}${f.q?`<small>, ${esc(nb(+f.q,1))} ${f.u==='cl'?'cl':'g'}</small>`:''}</span><b>${sansKcal(f)?'?':esc(nb(+f.k))}</b></button>`).join('')}</section>`}).join('').replace(/Ajouter au collation/g,'Ajouter à la collation')}</div>
@@ -120,8 +122,8 @@ const tete=(t,d='')=>`<header class="tete rt"><button class="ib" data-a="retour"
 // Quantité choisie sur la fiche : une mesure du produit, ou directement des grammes ou des centilitres.
 const pas=p=>p.u==='cl'?5:10;
 const choix=p=>{const libre=F.m>=p.m.length,q=libre?F.n*pas(p):p.m[F.m][1]*F.n;return{libre,q}};
-function effet(p,q){const T=totals(ymd()),k=kcalT(),v=kc(p,q),r=k&&v!=null&&k-T.kcal-v;return`${r===null||r===false?'':`Après : ${r>=0?`encore ${nb(r)} kcal`:`${nb(-r)} kcal au-delà de ta cible`}. `}${nb(p.p*cent(p,q),1)} g de protéines${p.s?`, ${nb(p.s*cent(p,q),1)} g de sucres`:''}.`}
-function vProduit(){const p=produit(F.id)||produit('c2070'),z=note(p),but=objectif(),dep=depense(),T=totals(ymd()),{libre,q}=choix(p),def=deficit(),mi=z&&but==='gras'&&produit(MIEUX[p.id]),pc=v=>Math.max(0,Math.min(100,v/dep*100));
+function effet(p,q){const T=totals(ymd()),k=kcalT(),v=kc(p,q),r=k&&v!=null&&k-T.kcal-v;return`${r===null||r===false||r>=0&&flou()?'':`Après : ${r>=0?`encore ${nb(r)} kcal`:`${nb(-r)} kcal au-delà de ta cible`}. `}${nb(p.p*cent(p,q),1)} g de protéines${p.s?`, ${nb(p.s*cent(p,q),1)} g de sucres`:''}.`}
+function vProduit(){const p=produit(F.id)||produit('c2070'),z=note(p),but=objectif(),dep=depense(),T=totals(ymd()),{libre,q}=choix(p),def=!flou()&&deficit(),mi=z&&but==='gras'&&produit(MIEUX[p.id]),pc=v=>Math.max(0,Math.min(100,v/dep*100));
   return`<div class="fip ${z?'n'+z.l:''}"><header><button class="ib" data-a="retour" aria-label="Retour">${ico('back')}</button><button class="lien" data-a="mged">Unités et étiquette</button></header>
   <div class="gr">${z?`<b aria-hidden="true">${z.l}</b>`:''}<div><h1>${esc(p.n)}</h1><p>${z?z.t:but?'Il manque des valeurs pour le noter. Recopie son étiquette.':''}</p></div></div>
   ${z?`<div class="ech" role="img" aria-label="Note ${z.l} sur une échelle de A à E, pour ${OBJ[but]}">${[...'ABCDE'].map(l=>`<i class="${l===z.l?'on':''}">${l}</i>`).join('')}</div><p class="obj">Pour ${OBJ[but]}, ton objectif</p>`:''}</div>

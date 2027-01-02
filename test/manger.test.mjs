@@ -125,3 +125,13 @@ test('titre : calories et protéines restantes, jamais un déficit inventé', ()
   a.x('Store.set(s => { s.t.deficit = 0; })'); assert.doesNotMatch(a.x('Manger.vue()'), /class="def"/);
   a.x('Store.set(s => { s.p.taille = null; })'); a.x('App.essayer()');
 });
+
+test('titre : sans les calories de tous les repas, aucun reste ni déficit annoncé', () => {
+  const a = pret('2026-12-28T20:00:00'), v = () => a.x('Manger.vue()').replace(/[\u202f\u00a0]/g, ' '), fiche = () => a.x("Manger.F.id = 'c13005', Manger.PAGES.produit.v()");
+  const promet = /Encore [\d ]+ kcal|reste entier|il en reste|un peu moins|class="def"/;
+  assert.match(v(), promet); assert.match(fiche(), /Après : encore/);
+  a.x("Store.edit(ymd(), D => { D.done = { f0: { at: 1, g: 28 }, f1: { at: 1, g: 42 }, f2: { at: 1, g: 28, k: 300 } }; })");
+  assert.doesNotMatch(v(), promet); assert.match(v(), /<h1>Encore \d+ g de protéines<\/h1><p>2 repas sans calories/); assert.doesNotMatch(fiche(), /Après :|class="def"/);
+  a.x("Store.edit(ymd(), D => { D.done = {}; D.food = [1, 2].map(at => ({ n: 'x', g: 99, k: null, r: 'f1', at })); })"); assert.match(v(), /<h1>Protéines : cible atteinte<\/h1><p>1 repas sans calories/);
+  a.x("Store.edit(ymd(), D => { D.food.push({ n: 'y', g: 1, k: kcalT() + 100, r: 'f3', at: 3 }); })"); assert.match(v(), /<h1>Au moins 100 kcal au-dessus de ta cible<\/h1><p>1 repas sans calories/); assert.doesNotMatch(v(), promet);
+});
