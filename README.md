@@ -93,7 +93,7 @@ L'application n'appelle aucune API. Elle copie un récap de la semaine et le for
 
 ## Rythme
 
-`RYTHMES` et `PHASES` (`www/data.js`) fixent le tempo des répétitions. Chaque phase alterne deux rythmes d'une séance à l'autre et la semaine allégée revient au rythme contrôlé. `program.js` en tire les durées de descente, de tenue et d'effort, les répétitions et le repos ; le lecteur cale l'animation et les bips dessus. Pour le cardio, c'est la cadence qui change. Une répétition ne dépasse pas 8 secondes. Les durées exactes et l'ordre des phases sont un choix de conception, pas le résultat d'une étude. L'avis exercice par exercice est dans [docs/audit-durees.md](docs/audit-durees.md).
+`RYTHMES` et `PHASES` (`www/data.js`) fixent le tempo des répétitions. Chaque phase alterne deux rythmes d'une séance à l'autre et la semaine allégée revient au rythme contrôlé. `program.js` en tire les durées de descente, de tenue et d'effort, les répétitions et le repos ; le lecteur cale l'animation et les bips dessus. Pour le cardio, c'est la cadence qui change. Une répétition ne dépasse pas 8 secondes. Les durées exactes et l'ordre des phases sont un choix de conception, pas le résultat d'une étude. Un exercice peut refuser un rythme (`sans`, dans `EXO`) : le régulier le remplace. L'avis exercice par exercice et ses sources sont dans [docs/audit-durees.md](docs/audit-durees.md).
 
 ## Cycle de 12 semaines
 
