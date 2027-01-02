@@ -39,11 +39,21 @@ test('note : elle suit l’objectif, et se tait sans les valeurs nécessaires', 
 
 test('ajouter un aliment coche son repas, compte une fois, et tout s’annule', () => {
   const a = pret('2026-12-28T12:40:00'), t = () => a.json('totals(ymd())'), f1 = () => a.json('Store.day(ymd()).done.f1 || null');
-  a.x("Store.edit(ymd(), D => { D.done.f1 = { at: 1, g: 40, k: 600 }; })"); assert.equal(t().prot, 40);
+  a.x("Store.edit(ymd(), D => { D.done.f1 = { at: 1, g: 40 }; })"); assert.equal(t().prot, 40);
   a.x("globalThis.undo = Manger.ajouter([{ n: 'Poulet', id: 'c36018', q: 150, u: 'g', g: 45.2, k: 212 }], 'f1')"); assert.deepEqual([t().prot, t().kcal], [45, 212]);
-  a.x('undo()'); assert.deepEqual([t().prot, t().kcal], [40, 600]);
+  a.x('undo()'); assert.deepEqual([t().prot, t().kcal], [40, 0]);
   a.x("Store.edit(ymd(), D => { D.done = {}; }); Manger.ACT.mgrep({ dataset: { r: 'f1' } }); Manger.ACT.mgplus({ dataset: { k: 'c36018' } })"); assert.equal(f1().l, 1);
   assert.equal(a.json('Store.day(ymd()).food').length, 1); a.x('Manger.ACT.mgret({ dataset: { i: 0 } })'); assert.equal(f1(), null);
+});
+
+test('repas saisi à la main : ses chiffres restent comptés avec l’aliment ajouté, et l’annulation les rend', () => {
+  const a = pret('2026-12-28T12:40:00'), t = () => { const { prot, kcal } = a.json('totals(ymd())'); return [prot, kcal]; }, j = () => a.json('Store.day(ymd())');
+  const saisir = (g, k) => a.x(`Store.edit(ymd(), D => { D.food = []; D.done.f1 = { at: Date.now() - 60000, g: ${g}, k: ${k} }; })`), skyr = () => a.x("globalThis.undo = Manger.ajouter([{ n: 'Skyr', g: 15, k: 90 }], 'f1')");
+  saisir(45, 600); const fait = j().done.f1; skyr(); assert.deepEqual(t(), [60, 690]); assert.match(a.x('Manger.vue()'), /690 kcal<\/small>[^]*Saisi à la main[^]*Skyr/);
+  a.x('undo()'); assert.deepEqual([t(), j().food, j().done.f1], [[45, 600], [], fait]);
+  skyr(); skyr(); assert.deepEqual(t(), [75, 780]); // la saisie n'est reprise qu'une fois
+  for (let i = 0; i < 3; i++) a.x('Manger.ACT.mgret({ dataset: { i: 0 } })'); assert.deepEqual([t(), j().done.f1], [[0, 0], undefined]);
+  saisir(30, 0); skyr(); assert.deepEqual([t(), j().food[0].k], [[45, 90], null]); // calories laissées vides : inconnues
 });
 
 test('annuler un ajout ou un retrait : seul l’aliment bouge, ce qui est coché entre-temps reste', () => {

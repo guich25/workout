@@ -55,10 +55,12 @@ const proche=(l,m)=>l.reduce((a,s)=>Math.abs(s.time-m)<Math.abs(a.time-m)?s:a,l[
 const repasDe=(f,l)=>{const s=l.find(s=>s.id===f.r);if(s)return s;const h=new Date(f.at||Date.now());return proche(l,h.getHours()*60+h.getMinutes())};
 const sansKcal=f=>f.k==null||!f.k&&!f.id; // avant les produits, des calories non saisies étaient enregistrées à 0
 const details=(d,id)=>(Store.day(d).food||[]).filter(f=>f.r===id);
+// Chiffres tapés pour un repas (`k` présent, 0 si laissé vide) : ils deviennent sa première ligne, sinon les aliments les remplaceraient. Son heure `at` reste celle de la saisie : deux appareils donnent la même ligne.
+const saisie=c=>c&&c.k!=null?[{n:'Saisi à la main',g:c.g||0,k:c.k||null,at:c.at}]:[];
 // Ajouter et retirer rendent leur annulation : elle ne touche que ces aliments et leur repas, le reste du jour a pu changer entre-temps.
-function ajouter(l,r){const d=ymd(),{done:{[r]:fait},skip}=Store.day(d),s=repasDu(d).find(z=>z.id===r),at=Date.now();
-  Store.edit(d,D=>{D.food=D.food||[];l.forEach((f,i)=>D.food.push({...f,...(s?{r}:{}),at:at+i}));if(s){if(!D.done[r])D.done[r]={at:dateDe(d,r),l:1};if(D.skip)delete D.skip[r]}});
-  return()=>Store.edit(d,D=>{D.food=(D.food||[]).filter(f=>!(f.at>=at&&f.at<at+l.length));if(!s)return;if(fait)D.done[r]=fait;else delete D.done[r];if(skip&&skip[r])(D.skip=D.skip||{})[r]=skip[r]})}
+function ajouter(l,r){const d=ymd(),{done:{[r]:fait},skip}=Store.day(d),s=repasDu(d).find(z=>z.id===r),at=Date.now(),main=s&&!details(d,r).length?saisie(fait):[];
+  Store.edit(d,D=>{D.food=D.food||[];for(const f of main){D.food.push({...f,r});D.done[r]={at:fait.at,l:1}}l.forEach((f,i)=>D.food.push({...f,...(s?{r}:{}),at:at+i}));if(s){if(!D.done[r])D.done[r]={at:dateDe(d,r),l:1};if(D.skip)delete D.skip[r]}});
+  return()=>Store.edit(d,D=>{D.food=(D.food||[]).filter(f=>!(f.at>=at&&f.at<at+l.length)&&!main.some(m=>f.r===r&&f.at===m.at));if(!s)return;if(fait)D.done[r]=fait;else delete D.done[r];if(skip&&skip[r])(D.skip=D.skip||{})[r]=skip[r]})}
 const ligne=(p,q)=>({n:p.n,id:p.id,q,u:un(p),g:Math.round(p.p*cent(p,q)*10)/10,k:kc(p,q)==null?null:Math.round(kc(p,q))});
 // Le repas coché tout seul par son premier aliment se décoche avec le dernier.
 function retirer(i){const d=ymd(),f=(Store.day(d).food||[])[i];if(!f)return;const fait=f.r&&Store.day(d).done[f.r];Store.edit(d,D=>{D.food.splice(i,1);if(fait&&fait.l&&!D.food.some(z=>z.r===f.r))delete D.done[f.r]});

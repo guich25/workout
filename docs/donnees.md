@@ -14,7 +14,7 @@ Tout est dans `localStorage`, sous la clé `workout.v1` (`www/store.js`) :
 
 Un bloc fait garde l'exercice `x`, les séries `sets`, la charge `kg`, le niveau `lvl`, le ressenti `feel`, la durée `sec`, et la progression d'avant et d'après (`prev`, `nx`) pour pouvoir être décoché.
 
-Un aliment noté (`food`) garde son nom, ses protéines `g` et ses calories `k` tels qu'ils étaient ce jour-là : modifier un produit ne change pas le passé. S'y ajoutent le produit `id`, la quantité `q`, l'unité `u` et le repas `r` ; les saisies anciennes n'ont pas ces champs. `k` vaut `null` quand les calories sont inconnues. Un repas dont les aliments sont notés compte par eux seuls ; `l: 1` dans `done` veut dire que le premier aliment l'a coché.
+Un aliment noté (`food`) garde son nom, ses protéines `g` et ses calories `k` tels qu'ils étaient ce jour-là : modifier un produit ne change pas le passé. S'y ajoutent le produit `id`, la quantité `q`, l'unité `u` et le repas `r` ; les saisies anciennes n'ont pas ces champs. `k` vaut `null` quand les calories sont inconnues. Un repas dont les aliments sont notés compte par eux seuls : ils remplacent l'estimation d'un repas simplement coché (`g` sans `k`). Des chiffres tapés à la main (`g` et `k`) deviennent la première ligne de `food` au premier aliment ajouté, pour rester comptés ; `l: 1` dans `done` veut dire que le premier aliment l'a coché.
 
 `state.prods` contient les produits créés, scannés (`b` + code-barres) ou corrigés (`c` + code Ciqual). Les autres viennent de `www/ciqual.js`.
 
