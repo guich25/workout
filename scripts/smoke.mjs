@@ -1,7 +1,8 @@
 // Essai sur émulateur : pilote la WebView de l'application à publier par le protocole DevTools, ouvert sur les images d'émulateur même hors débogage, et vérifie rappels et stockage.
 import { execFileSync } from 'node:child_process';
 import { ADRESSE, juger } from './github.mjs';
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { perdu } from './perdu.mjs';
 const PKG = 'com.guich25.workout', OUT = 'smoke', PARTIE = process.argv[2];   // « 1 », « 2 » ou « mise-a-jour » : android.yml les lance en même temps ; sans rien, 1 puis 2
 const APK = 'essai.apk', PRECEDENTE = 'precedente.apk';
@@ -89,6 +90,18 @@ else {
   check('données conservées par la mise à jour', !perte.length, perte.length ? 'perdu ou modifié : ' + perte.join(', ') : `${ancienne} vers ${await js('Native.version')}`);
   const erreurs = adb('logcat', '-d').split('\n').filter(l => /Uncaught|FATAL EXCEPTION/.test(l)).join('\n') || await js(`Store.alerte || Native.err || ''`);
   check('application ouverte sans erreur après la mise à jour', !erreurs && await js(`!document.querySelector('#sheet').open && !document.querySelector('.boot')`), erreurs);
+  // Mise à jour depuis l'application : vrai fichier de la dernière version, vraie autorisation, jusqu'à la fenêtre d'installation d'Android. Seule la réponse de l'API est simulée, son quota étant partagé.
+  const empreinte = createHash('sha256').update(readFileSync('workout.apk')).digest('hex');
+  await js(`window.fetch = async () => new Response(JSON.stringify({ tag_name: 'v${ancienne}', assets: [{ name: 'workout.apk', size: 1, digest: 'sha256:${empreinte}' }] })); Native.version = '0.0.1'; document.querySelector('[data-t=moi]').click()`);
+  await clic('[data-a=maj]'); await clic('#maj [data-a=majs]'); await clic('#maj [data-a=majdl]'); await until('explication', () => js(`!!document.querySelector('#maj [data-a=majaut]')`)); await shot('37-autorisation');
+  await clic('#maj [data-a=majaut]'); await voir(() => /settings/i.test(focus())); await sleep(1000); photo('38-reglage-android');
+  toucher(/Allow from this source/i); await sleep(1000); adb('shell', 'input', 'keyevent', '4'); await voir(devant);
+  const vus = new Set(); let large = 0;
+  const arrive = await voir(async () => { const e = await js(`[document.querySelector('#majb')?.style.width, document.querySelector('#majt')?.textContent].join(' ')`); if (!vus.has(e)) { vus.add(e); if (!large && parseFloat(e) > 20) { large = 1; photo('39-telechargement'); } } return /packageinstaller/i.test(focus()); }, 80);
+  console.log('progression', [...vus].slice(0, 12).join(' | '));
+  const question = arrive && await voir(() => /text="(Update|Install)"/i.test(ecran())); photo('40-installation');
+  check('progression affichée', vus.size > 3, vus.size); check('Android demande de confirmer l’installation', question, `${focus()} ${await js(`document.querySelector('#maj')?.textContent`)}`);
+  adb('shell', 'input', 'keyevent', '4'); await voir(devant); check('installation annulée : on peut la rouvrir', devant() && await js(`!!document.querySelector('#maj [data-a=majinst]')`)); await shot('41-rouvrir');
 }
 process.exit(process.exitCode || 0);
 }
@@ -139,10 +152,12 @@ let github; await voir(async () => {
 if (github.verdict === 'panne') console.log('::warning::GitHub ne répond pas à l’émulateur : la vraie réponse n’a pas été relue cette fois.');
 check('GitHub répond à la page', github.verdict !== 'defaut', JSON.stringify(github));
 ws.send(JSON.stringify({ id: ++seq, method: 'Network.disable' }));
-await js(`window.__f = fetch; window.fetch = async () => new Response('{"tag_name":"v99.0.0","assets":[{"name":"workout.apk"}]}'); document.querySelector('[data-a=maj]').click()`); await voir(() => js(`!!document.querySelector('#maj button')`)); await shot('3c-mise-a-jour');
+// Version inventée : la fenêtre s'affiche, le fichier n'existe pas, et l'échec propose de réessayer ou de passer par le navigateur.
+await js(`window.__f = fetch; window.fetch = async () => new Response('{"tag_name":"v99.0.0","assets":[{"name":"workout.apk","digest":"sha256:${'0'.repeat(64)}"}]}'); document.querySelector('[data-a=maj]').click()`); await voir(() => js(`!!document.querySelector('#maj button')`)); await shot('3c-mise-a-jour');
 await js('void (window.fetch = window.__f)'); await viser('#maj button'); await voir(() => js(`!!document.querySelector('#maj [data-a=majok]')`)); await shot('3d-sauvegarde-avant');
-check('sauvegarde proposée avant de télécharger', await js(`!!document.querySelector('#maj [data-a=majok]')`)); adb('logcat', '-c'); await viser('#maj a'); await voir(() => /START u0.*VIEW.*github\.com/.test(adb('logcat', '-d')) && !devant());
-check('téléchargement ouvert hors de l’application', /START u0.*VIEW.*github\.com/.test(adb('logcat', '-d')) && !devant(), adb('logcat', '-d').split('\n').find(l => /START u0/.test(l)));
+check('sauvegarde proposée avant de télécharger', await js(`!!document.querySelector('#maj [data-a=majok]')`)); adb('shell', 'appops', 'set', PKG, 'REQUEST_INSTALL_PACKAGES', 'allow'); await clic('#maj [data-a=majdl]');
+check('échec de la mise à jour expliqué', await voir(() => js(`!!document.querySelector('#maj .err')`), 20)); await shot('3e-echec'); adb('logcat', '-c'); await viser('#maj a'); await voir(() => /START u0.*VIEW.*github\.com/.test(adb('logcat', '-d')) && !devant());
+check('navigateur en secours', /START u0.*VIEW.*github\.com/.test(adb('logcat', '-d')) && !devant(), adb('logcat', '-d').split('\n').find(l => /START u0/.test(l)));
 start(); await voir(devant); check('page restée en place', await js(`!!document.querySelector('#maj a')`)); await js(`document.querySelector('#sheet').close()`);
 await clic('[data-a=page][data-k=rappels]'); await until('page des rappels', () => js(`!!document.querySelector('#nt-b')`), 10); await js(`document.querySelector('#nt-b').closest('section').scrollIntoView()`); await shot('3-rappels');
 check('aucune fenêtre au premier plan', await voir(devant));

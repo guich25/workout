@@ -45,7 +45,7 @@ N'accepter un écart qu'après avoir regardé les images. Un écran qui ne s'ouv
 | Partie | Contenu |
 |---|---|
 | `1` et `2` | `scripts/smoke.mjs` pilote l'application : écrans, rappels, widget, séance, sortie GPS, sauvegarde… |
-| `mise-a-jour` | La dernière version publiée est installée avec des données fictives, puis la nouvelle par-dessus. Toute donnée ou tout rappel perdu fait échouer l'essai |
+| `mise-a-jour` | La dernière version publiée est installée avec des données fictives, puis la nouvelle par-dessus. Toute donnée ou tout rappel perdu fait échouer l'essai. L'application télécharge ensuite la version publiée elle-même, jusqu'à la fenêtre d'installation |
 
 - **L'essai suit les écrans.** Si un bouton ou un parcours change, chercher son sélecteur (`data-a`, `data-t`…) dans `scripts/smoke.mjs` et l'adapter dans le même commit.
 - **Un essai rouge bloque la publication.** La page de l'exécution nomme le contrôle en échec ; le journal donne le détail, sur les lignes qui commencent par `KO`. « Re-run failed jobs » relance seulement la partie en échec. Les captures sont dans les artefacts `smoke-1`, `smoke-2` et `smoke-mise-a-jour`.

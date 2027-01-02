@@ -27,7 +27,7 @@ const Native={on:!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNa
     if(!this.on)return;
     await new Promise((r,j)=>{const s=document.createElement('script');s.src='vendor/capacitor.js';s.onload=r;s.onerror=j;document.head.append(s)});
     const reg=n=>capacitorExports.registerPlugin(n);
-    this.LN=reg('LocalNotifications');this.Screen=reg('Screen');this.Share=reg('Share');this.R=reg('Rappels');this.VoixP=reg('Voix');this.Fichier=reg('Fichier');this.AgendaP=reg('Agenda');this.ProduitP=reg('Produit');this.CapteurP=reg('Capteur');this.TrajetP=reg('Trajet');this.PasP=reg('Pas');this.SanteP=reg('Sante');this.JournalP=reg('Journal');const A=reg('App'),B=reg('SystemBars');
+    this.LN=reg('LocalNotifications');this.Screen=reg('Screen');this.Share=reg('Share');this.R=reg('Rappels');this.VoixP=reg('Voix');this.Fichier=reg('Fichier');this.AgendaP=reg('Agenda');this.ProduitP=reg('Produit');this.CapteurP=reg('Capteur');this.TrajetP=reg('Trajet');this.PasP=reg('Pas');this.SanteP=reg('Sante');this.JournalP=reg('Journal');this.MajP=reg('Maj');const A=reg('App'),B=reg('SystemBars');
     // La séance et le panneau « Bouger » sont sombres même en thème clair : les icônes du système doivent suivre.
     const pl=document.getElementById('player'),pn=document.getElementById('sheet');let sombre=false;
     const oeil=new MutationObserver(()=>{const s=!pl.hidden&&!/pl-end/.test(pl.className)||pn.open&&pn.className==='plein';if(s!==sombre){sombre=s;B.setStyle({style:s?'DARK':'DEFAULT'}).catch(()=>{});this.Screen.fond({sombre:s}).catch(()=>{})}});for(const q of[pl,pn])oeil.observe(q,{attributes:true,attributeFilter:['class','hidden','open']});
@@ -73,9 +73,9 @@ const Native={on:!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNa
     if(r.status===404)return{cas:'aucune'};
     try{o=r.ok&&await r.json()}catch(e){}
     const v=String(o&&o.tag_name).replace(/^v/,''),n=lire(v),m=lire(this.version);
-    if(!n||!m||!Array.isArray(o.assets)||!(a=o.assets.find(a=>a&&a.name==='workout.apk')))return{cas:'illisible'};
+    if(!n||!m||!Array.isArray(o.assets)||!(a=o.assets.find(a=>a&&a.name==='workout.apk'))||!/^sha256:[\da-f]{64}$/.test(a.digest))return{cas:'illisible'};
     const i=n.findIndex((x,k)=>x!==m[k]);
-    return i>=0&&n[i]>m[i]?{cas:'neuve',v,notes:this.notes(o.body),mo:Math.round(a.size/1e6),url:`https://github.com/guich25/workout/releases/download/v${v}/workout.apk`}:{cas:'ajour'}},
+    return i>=0&&n[i]>m[i]?{cas:'neuve',v,notes:this.notes(o.body),mo:Math.round(a.size/1e6),empreinte:a.digest,url:`https://github.com/guich25/workout/releases/download/v${v}/workout.apk`}:{cas:'ajour'}},
   // Notes écrites par scripts/publier.sh : titres « ## » et lignes « - », rendus en texte simple, sans numéro de carte.
   notes:t=>String(t).split(/\r?\n/).filter(l=>/^(##|-) /.test(l)).map(l=>({titre:l[0]==='#',t:l.replace(/^\S+ /,'').replace(/ \(#\d+\)$/,'').replace(/\\([^\w\s])/g,'$1')})),
   awake(on){if(this.Screen)this.Screen.keepOn({on}).catch(()=>{})},

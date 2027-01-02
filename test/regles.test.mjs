@@ -1119,12 +1119,13 @@ test('widget : l’heure enregistrée est celle du rappel Android, même si le b
   assert.equal(await widget('2026-12-28', '10:15')([H('07:00'), H('10:45')], [H('07:05'), H('11:15')]), h(11, 15)); // second report voulu
 });
 
+const EMPREINTE = 'sha256:' + 'ab'.repeat(32);
 // Réponse de GitHub simulée ; `appels` compte les vérifications. Sans numéro de version, c'est la réponse elle-même qui est donnée.
 // `copie` : le fichier de sauvegarde du téléphone ; null, aucun n'est choisi.
 const verifier = async (reponse, installee = '0.16.0', copie = { ecrire: async () => ({ choisi: true, nom: 'moi.json', quand: new Date('2026-12-28T10:00').getTime() }) }) => {
   const a = pret(), appels = []; a.c.AbortSignal = AbortSignal; a.x(`Native.on = true; Native.version = '${installee}'; Store.edit(ymd(), D => { D.done.crea = { at: Date.now() }; })`);
   a.c.copie = copie; a.x('Native.Fichier = copie; Sauve.etat = { choisi: !!copie.ecrire }');
-  a.c.fetch = async (u, o) => { appels.push([u, o]); if (reponse instanceof Error) throw reponse; return typeof reponse === 'string' ? { ok: true, status: 200, json: async () => ({ tag_name: reponse, assets: [{ name: 'workout.apk', size: 62.7e6, browser_download_url: 'https://ailleurs.example/x.apk' }] }) } : reponse; };
+  a.c.fetch = async (u, o) => { appels.push([u, o]); if (reponse instanceof Error) throw reponse; return typeof reponse === 'string' ? { ok: true, status: 200, json: async () => ({ tag_name: reponse, assets: [{ name: 'workout.apk', size: 62.7e6, digest: EMPREINTE, browser_download_url: 'https://ailleurs.example/x.apk' }] }) } : reponse; };
   a.x("location.hash = '#moi'; App.boot()"); assert.equal(appels.length, 0, 'rien ne part sans toucher le bouton');
   const dit = () => a.x("document.querySelector('#maj').innerHTML"), touche = async x => { a.ecoute.click[0]({ target: { closest: () => ({ dataset: { a: x } }) } }); await new Promise(r => setImmediate(r)); return dit(); };
   await touche('maj'); return { a, appels, touche, dit: dit() };
@@ -1132,30 +1133,30 @@ const verifier = async (reponse, installee = '0.16.0', copie = { ecrire: async (
 test('mise à jour : seule une version plus récente se télécharge, depuis le dépôt', async () => {
   for (const [dispo, moi] of [['v0.17.0', '0.16.0'], ['v0.16.0', '0.9.0'], ['v1.0.0', '0.16.9'], ['v0.16.10', '0.16.9']]) {
     const r = await verifier(dispo, moi); assert.ok(r.dit.includes(moi) && r.dit.includes(dispo.slice(1)), r.dit); assert.match(r.dit, /Environ 63 Mo/);
-    assert.ok(r.dit.includes(`href="https://github.com/guich25/workout/releases/download/${dispo}/workout.apk"`)); assert.doesNotMatch(r.dit, /ailleurs/);
+    assert.match(r.dit, /data-a="majdl"/); assert.doesNotMatch(r.dit, /ailleurs/);
     assert.equal(r.appels.length, 1); assert.equal(r.appels[0][0], 'https://api.github.com/repos/guich25/workout/releases/latest'); assert.ok(!JSON.stringify(r.appels[0][1]).includes('uthorization'));
   }
-  for (const [dispo, moi] of [['v0.16.0', '0.16.0'], ['v0.9.0', '0.16.0'], ['v0.16.0', '1.0.0']]) { const r = await verifier(dispo, moi); assert.match(r.dit, /à jour/); assert.doesNotMatch(r.dit, /href/); }
+  for (const [dispo, moi] of [['v0.16.0', '0.16.0'], ['v0.9.0', '0.16.0'], ['v0.16.0', '1.0.0']]) { const r = await verifier(dispo, moi); assert.match(r.dit, /à jour/); assert.doesNotMatch(r.dit, /majdl|majs/); }
 });
 test('mise à jour : les notes de la version se lisent avant le téléchargement, en texte simple', async () => {
-  const avec = body => verifier({ ok: true, status: 200, json: async () => ({ tag_name: 'v0.17.0', body, assets: [{ name: 'workout.apk', size: 62.7e6 }] }) });
+  const avec = body => verifier({ ok: true, status: 200, json: async () => ({ tag_name: 'v0.17.0', body, assets: [{ name: 'workout.apk', size: 62.7e6, digest: EMPREINTE }] }) });
   let r = await avec('## Nouveautés\r\n\r\n- Voir mes \\*progrès\\* (#32)\r\n\r\n## Corrections\n\n- Garder \\<img src=x onerror=alert(1)\\> @\u200bmoi (#31)\n\nÀ installer par-dessus.');
   assert.match(r.dit, /<h3>Nouveautés<\/h3><ul class="cues"><li>Voir mes \*progrès\*<\/li><\/ul><h3>Corrections<\/h3><ul class="cues"><li>Garder &lt;img src=x onerror=alert\(1\)(>|&gt;) @\u200bmoi<\/li><\/ul>/);
-  assert.doesNotMatch(r.dit, /<img|par-dessus\./); assert.ok(r.dit.indexOf('Corrections') < r.dit.indexOf('href='));
-  for (const body of [undefined, null, 12, 'À installer par-dessus la version précédente.']) { r = await avec(body); assert.match(r.dit, /href=/); assert.doesNotMatch(r.dit, /<h3>|<ul/); }
+  assert.doesNotMatch(r.dit, /<img|par-dessus\./); assert.ok(r.dit.indexOf('Corrections') < r.dit.indexOf('majdl'));
+  for (const body of [undefined, null, 12, 'À installer par-dessus la version précédente.']) { r = await avec(body); assert.match(r.dit, /majdl/); assert.doesNotMatch(r.dit, /<h3>|<ul/); }
 });
-const LIEN = 'href="https://github.com/guich25/workout/releases/download/v0.17.0/workout.apk"';
+const LIEN = 'href="https://github.com/guich25/workout/releases/download/v0.17.0/workout.apk"', DIRECT = 'data-a="majdl"';
 test('mise à jour : une sauvegarde automatique à jour est datée, et le téléchargement est direct', async () => {
   const ecrits = [], r = await verifier('v0.17.0', '0.16.0', { ecrire: async o => { ecrits.push(JSON.parse(o.texte)); return { choisi: true, nom: '<moi>.json', quand: new Date('2026-12-28T10:00').getTime() }; } });
   assert.equal(ecrits.length, 1); assert.ok(Object.values(ecrits[0].days).some(d => d.done.crea)); // les dernières données, écrites à la recherche
-  assert.match(r.dit, /Sauvegarde à jour le 28 décembre à 10:00 dans <b>&lt;moi&gt;\.json<\/b>/); assert.ok(r.dit.includes(LIEN)); assert.doesNotMatch(r.dit, /majs/);
+  assert.match(r.dit, /Sauvegarde à jour le 28 décembre à 10:00 dans <b>&lt;moi&gt;\.json<\/b>/); assert.ok(r.dit.includes(DIRECT)); assert.doesNotMatch(r.dit, /majs/);
 });
 test('mise à jour : sans sauvegarde à jour, une seule question avant de télécharger', async () => {
   const choix = async () => ({ choisi: true, nom: 'neuf.json', quand: new Date('2026-12-28T10:05').getTime() });
   for (const copie of [{ choisir: choix }, { choisir: choix, ecrire: async () => { throw new Error('ECHEC'); } }]) {
-    const r = await verifier('v0.17.0', '0.16.0', copie); assert.match(r.dit, /data-a="majs"[^>]*>Télécharger</); assert.doesNotMatch(r.dit, /href|Sauvegarde à jour/);
-    const q = await r.touche('majs'); assert.match(q, /data-a="majok"/); assert.match(q, /Télécharger sans sauvegarder/); assert.ok(q.includes(LIEN));
-    const fini = await r.touche('majok'); assert.match(fini, /Sauvegarde à jour le 28 décembre à 10:05 dans <b>neuf\.json/); assert.ok(fini.includes(LIEN)); assert.doesNotMatch(fini, /sans sauvegarder/);
+    const r = await verifier('v0.17.0', '0.16.0', copie); assert.match(r.dit, /data-a="majs"[^>]*>Mettre à jour</); assert.doesNotMatch(r.dit, /majdl|Sauvegarde à jour/);
+    const q = await r.touche('majs'); assert.match(q, /data-a="majok"/); assert.match(q, /Continuer sans sauvegarder/); assert.ok(q.includes(DIRECT));
+    const fini = await r.touche('majok'); assert.match(fini, /Sauvegarde à jour le 28 décembre à 10:05 dans <b>neuf\.json/); assert.ok(fini.includes(DIRECT)); assert.doesNotMatch(fini, /sans sauvegarder/);
   }
 });
 test('mise à jour : copie automatique en pause, la question est posée et le fichier n’est pas touché', async () => {
@@ -1171,9 +1172,42 @@ test('mise à jour : une sauvegarde qui échoue est dite, une sauvegarde annulé
 test('mise à jour : hors connexion, sans version publiée ou réponse illisible, un message clair', async () => {
   const json = v => ({ ok: true, status: 200, json: async () => v });
   for (const [x, dit] of [[new TypeError('Failed to fetch'), /connexion/], [{ ok: false, status: 404 }, /Aucune version/], [{ ok: false, status: 403 }, /réponse inattendue/], [{ ok: true, status: 200, json: async () => { throw new SyntaxError(); } }, /réponse inattendue/],
-    [json(null), /réponse inattendue/], [json({}), /réponse inattendue/], [json({ tag_name: 'v0.17.0', assets: [] }), /réponse inattendue/], ['v0.17', /réponse inattendue/], ['v9.9.9/../<img>', /réponse inattendue/]]) {
-    const r = await verifier(x); assert.match(r.dit, dit); assert.doesNotMatch(r.dit, /href|img/);
+    [json(null), /réponse inattendue/], [json({}), /réponse inattendue/], [json({ tag_name: 'v0.17.0', assets: [] }), /réponse inattendue/], [json({ tag_name: 'v0.17.0', assets: [{ name: 'workout.apk', size: 1 }] }), /réponse inattendue/], ['v0.17', /réponse inattendue/], ['v9.9.9/../<img>', /réponse inattendue/]]) {
+    const r = await verifier(x); assert.match(r.dit, dit); assert.doesNotMatch(r.dit, /href|img|majdl/);
   }
+});
+// Téléchargement par le module Android, simulé : `avancer` envoie une avance, `finir` et `rater` concluent.
+const telecharger = async (ok = true) => {
+  const r = await verifier('v0.17.0'), faits = [], pas = {}; r.a.c.console = { ...console, error() {} }; let avancer;
+  r.a.c.P = { autorise: async () => ({ ok }), autoriser: async () => { faits.push('autoriser'); ok = pas.accord; }, installer: async () => { faits.push('installer'); }, annuler: async () => { faits.push('annuler'); },
+    addListener: async (_, f) => { avancer = (fait, total) => f({ fait, total }); return { remove() { faits.push('fin'); } }; },
+    telecharger: o => { faits.push({ ...o }); return new Promise((f, j) => { pas.finir = f; pas.rater = code => j(Object.assign(new Error(code), { code })); }); } };
+  r.a.x('Native.MajP = P'); const laisser = () => new Promise(f => setImmediate(f));
+  return { ...r, faits, pas, avancer: (...x) => avancer(...x), finir: async () => { pas.finir(); await laisser(); }, rater: async c => { pas.rater(c); await laisser(); }, vu: () => r.a.x("document.querySelector('#maj').innerHTML") };
+};
+test('mise à jour intégrée : les étapes avancent, puis Android demande de confirmer', async () => {
+  const r = await telecharger(); await r.touche('majdl'); assert.deepEqual(r.faits, [{ version: '0.17.0', empreinte: EMPREINTE }]);
+  for (const t of ['Sauvegarde', 'Téléchargement', 'Vérification', 'Installation']) assert.ok(r.vu().includes(t), t); assert.match(r.vu(), /role="progressbar"/);
+  r.avancer(29e6, 58e6); assert.equal(r.a.x("document.querySelector('#majb').style.width"), '50%'); assert.equal(r.a.x("document.querySelector('#majt').textContent"), '29 sur 58 Mo');
+  await r.finir(); assert.deepEqual(r.faits.slice(1), ['fin', 'installer']); assert.match(r.vu(), /data-a="majinst"/); await r.touche('majinst'); assert.equal(r.faits.filter(f => f === 'installer').length, 2);
+});
+test('mise à jour intégrée : une sauvegarde passée n’est pas cochée comme faite', async () => {
+  const r = await verifier('v0.17.0', '0.16.0', {}); r.a.c.P = { autorise: async () => ({ ok: true }), addListener: async () => ({ remove() {} }), telecharger: () => new Promise(() => {}) }; r.a.x('Native.MajP = P');
+  await r.touche('majs'); assert.match(await r.touche('majdl'), /Sans sauvegarde/);
+});
+test('mise à jour intégrée : l’autorisation d’Android est expliquée avant, et un refus ne télécharge rien', async () => {
+  const r = await telecharger(false); assert.match(await r.touche('majdl'), /autoris[\s\S]*data-a="majaut"/); assert.deepEqual(r.faits, []);
+  r.pas.accord = false; await r.touche('majaut'); assert.deepEqual(r.faits, ['autoriser']); assert.match(r.vu(), /majaut/);
+  r.pas.accord = true; await r.touche('majaut'); await r.touche('rien'); assert.equal(r.faits.at(-1).version, '0.17.0');
+});
+test('mise à jour intégrée : un échec se dit, se note, se réessaie, et le navigateur reste en secours', async () => {
+  for (const [code, dit] of [['RESEAU', /connexion/], ['VERIF', /n’est pas celui/]]) {
+    const r = await telecharger(); await r.touche('majdl'); await r.rater(code); assert.match(r.vu(), dit); assert.ok(r.vu().includes(DIRECT) && r.vu().includes(LIEN)); assert.ok(!r.faits.includes('installer')); assert.equal(r.a.x('Journal.etat.l[0].ou'), 'Mise à jour');
+  }
+});
+test('mise à jour intégrée : fermer la fenêtre arrête le téléchargement, sans ouvrir l’installation plus tard', async () => {
+  const r = await telecharger(); await r.touche('majdl'); r.a.x("{ const q = document.querySelector; document.querySelector = s => s === '#majb' ? null : q.call(document, s); }");
+  r.avancer(1e6, 58e6); assert.ok(r.faits.includes('annuler')); await r.finir(); assert.ok(!r.faits.includes('installer'));
 });
 test('mise à jour : le bouton et la version n’existent que dans l’application Android', () => {
   const a = pret(), page = () => { a.x("location.hash = '#moi'; App.boot()"); return a.x("document.querySelector('#view').innerHTML"); };

@@ -20,6 +20,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(PasPlugin.class);
         registerPlugin(SantePlugin.class);
         registerPlugin(JournalPlugin.class);
+        registerPlugin(MajPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         // Anciennes WebView (< 140) : Capacitor garde des marges sous les barres système, on les teinte comme l'en-tête.
