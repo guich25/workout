@@ -386,7 +386,7 @@ console.log('widget', await js('Native.R.widget({ ajouter: true }).then(r => JSO
 console.log('ajout', await until('bouton Ajouter', () => toucher(AJOUTER), 8).catch(() => false));
 let poses = 0; await voir(async () => (poses = await js('Native.R.widget({}).then(r => r.nombre)')) === 1);
 check('widget posé', poses === 1, String(poses));
-await figer();
+await js(`{ const p = Native.jour; Native.jour = function (...a) { return p.apply(this, a); }; const R = Native.R; Native.R = new Proxy({}, { get: (_, k) => k === 'programmer' ? async o => { if (o.jour.length > 4) await new Promise(f => setTimeout(f, 2000)); return R.programmer(o); } : (...a) => R[k](...a) }); } 0`); await js('void (Native.forcee = Native.sync(), Native.forcee)'); await figer();
 // Deux rappels groupés portent le numéro de l'action du widget : un geste sur elle doit laisser sonner l'autre action.
 await js(`{ const d = addD(ymd(), 1), at = dt(d).setHours(9, 0, 0, 0), groupe = (id, ids) => ({ id, titre: 'Groupe', corps: 'Essai', actes: ['done', 'later'], extra: { d, id: ids[0], ids }, at }), reste = (id, a) => ({ id, titre: 'Reste', corps: 'Essai', actes: ['done', 'later'], extra: { d, id: a, ids: [a] }, at: at + 36e6 });
   Native.R.programmer({ liste: [groupe(4343, ['w2', 'w4']), groupe(4344, ['w3', 'w5'])], jour: [reste(4345, 'w4'), reste(4346, 'w5'), { id: 4343, titre: 'Boire un essai', corps: 'Bouteille 1', actes: ['done', 'later'], extra: { d: addD(ymd(), 1), id: 'w2', ids: ['w2'] }, at: Date.now() + 6e5 }, { id: 4344, titre: 'Action suivante', corps: 'Essai', actes: ['go', 'later'], extra: { d: addD(ymd(), 1), id: 'w3', ids: ['w3'] }, at: dt(addD(ymd(), 1)).setHours(9, 0, 0, 0) }] }) }`);
