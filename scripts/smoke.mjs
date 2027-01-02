@@ -255,9 +255,11 @@ if (!devant()) { start(); await sleep(2000); }
 
 adb('shell', 'am', 'force-stop', PKG);
 // Arrêt en pleine copie : le fichier est coupé et l'écriture notée comme entamée. L'ouverture le réécrit en entier.
-adb('shell', `run-as ${PKG} sed -i 's#<string name="uri">\\(.*\\)</string>#&<string name="entame">\\1</string>#' shared_prefs/sauvegarde.xml`);
+// « run-as » est refusé hors débogage : « su » existe sur l'émulateur. « cat » garde le propriétaire du fichier.
+const PREFS = `/data/data/${PKG}/shared_prefs/sauvegarde.xml`;
+adb('shell', `su 0 sed 's#<string name="uri">\\(.*\\)</string>#&<string name="entame">\\1</string>#' ${PREFS} > /data/local/tmp/prefs.xml && su 0 sh -c 'cat /data/local/tmp/prefs.xml > ${PREFS}'`);
 adb('shell', `printf '{"v":1,' > /sdcard/Download/workout-essai.json`);
-check('copie interrompue simulée', adb('shell', `run-as ${PKG} cat shared_prefs/sauvegarde.xml`).includes('name="entame"') && adb('shell', 'cat /sdcard/Download/workout-essai.json') === '{"v":1,');
+check('copie interrompue simulée', adb('shell', `su 0 cat ${PREFS}`).includes('name="entame"') && adb('shell', 'cat /sdcard/Download/workout-essai.json') === '{"v":1,');
 start(); await attach();
 check('copie interrompue réécrite', await until('réécriture', () => { const o = JSON.parse(adb('shell', 'cat /sdcard/Download/workout-essai.json')); return !!o.state && !!o.days; }, 10).catch(() => false), await js('JSON.stringify(Sauve.etat)'));
 }

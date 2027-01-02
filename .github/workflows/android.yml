@@ -44,7 +44,7 @@ jobs:
         with: { distribution: temurin, java-version: 21, cache: gradle, cache-read-only: "${{ github.ref != 'refs/heads/main' }}" }
       - run: npm ci
       - run: npx cap sync android
-      - run: ./gradlew --no-daemon assembleRelease
+      - run: ./gradlew --no-daemon --parallel assembleRelease
         working-directory: android
       - name: Poids de l'application
         run: node scripts/poids.mjs android/app/build/outputs/apk/release/app-release-unsigned.apk
