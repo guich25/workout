@@ -71,7 +71,9 @@ const Sauve={etat:null,timer:0,pause:reglage('workout-pause',{on:false}),
   telecharger(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([this.texte()],{type:'application/json'}));a.download=this.nom();document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)},
   // Android : le fichier choisi une fois est tenu à jour tout seul.
   bientot(){if(!this.etat||!this.etat.choisi)return;clearTimeout(this.timer);this.timer=setTimeout(()=>this.auto(),8000)},
-  async auto(){clearTimeout(this.timer);if(!Native.Fichier||!this.etat||!this.etat.choisi||this.pause.etat.on||!this.utile())return;try{this.etat=await Native.Fichier.ecrire({texte:this.texte()})}catch(e){this.etat={...this.etat,echec:true}}},
+  async auto(){clearTimeout(this.timer);if(!Native.Fichier||!this.etat||!this.etat.choisi||this.pause.etat.on||!this.utile())return;try{this.etat=await Native.Fichier.ecrire({texte:this.texte()});return true}catch(e){this.etat={...this.etat,echec:true}}},
+  // Écrit les dernières données maintenant ; un espace en ligne trop lent compte comme une copie pas à jour.
+  async ajour(){let t;try{return await Promise.race([this.auto(),new Promise(r=>{t=setTimeout(r,15000)})])}finally{clearTimeout(t)}},
 };
 
 /* ---------- Coach vocal ---------- */

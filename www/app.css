@@ -21,7 +21,7 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;bo
 /* orange : démarrer un effort, et rien d’autre */
 .go{background:var(--ink);color:var(--on);font-weight:720;border-radius:16px;min-height:56px;padding:0 24px}.go:is([data-a=start],[data-a=free],[data-a=ecgo],[data-a=seago],[data-a=sogo],[data-a=zogo],[data-a=cal]),.plq .go,#player .go{background:var(--or);color:var(--oi)}
 .go:hover{filter:brightness(1.08)}.gh{min-height:52px;padding:0 20px;border-radius:16px;font-weight:600;background:var(--soft)}
-.act{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}a.go{display:inline-flex;align-items:center;text-decoration:none}
+.act{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}a:is(.go,.gh){display:inline-flex;align-items:center;text-decoration:none}
 /* mannequin */
 .fig{fill:none;stroke-linecap:round;stroke-linejoin:round;display:block;width:100%;height:100%}
 .sh{fill:#000;opacity:.18}.fa{stroke:#a5a19b}.le{stroke:#3b3d41}.so{stroke:#fff}.to{stroke:#d9a585}.hd{fill:#e3b293}.ne{stroke:#e3b293}.gr{stroke:#8d8b87;stroke-width:5}.pad{stroke:#3b3d41;stroke-width:8}.kb{fill:#55585d}.kh{stroke:#3b3d41;stroke-width:4}.kl{stroke:#fff;stroke-width:2}.rp{stroke:var(--or);stroke-width:3}

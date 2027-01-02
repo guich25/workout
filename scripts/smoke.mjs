@@ -75,7 +75,8 @@ const github = await until('réponse de GitHub', async () => { const r = await j
   console.log('GitHub injoignable', await js(`fetch('https://api.github.com/repos/guich25/workout/releases/latest').then(r => r.status, e => String(e)).then(x => [x, navigator.onLine, typeof AbortSignal.timeout, navigator.userAgent].join(' | '))`), adb('logcat', '-d').split('\n').filter(l => /chromium|net::|Capacitor\/Console/.test(l)).slice(-4).join('\n')); }, 20).catch(() => 'reseau');
 check('GitHub répond à la page', github !== 'reseau', github);
 await js(`window.__f = fetch; window.fetch = async () => new Response('{"tag_name":"v99.0.0","assets":[{"name":"workout.apk"}]}'); document.querySelector('[data-a=maj]').click()`); await sleep(1500); shot('3c-mise-a-jour');
-await js('void (window.fetch = window.__f)'); adb('logcat', '-c'); await viser('#maj a'); await sleep(4000);
+await js('void (window.fetch = window.__f)'); await viser('#maj button'); await sleep(1500); shot('3d-sauvegarde-avant');
+check('sauvegarde proposée avant de télécharger', await js(`!!document.querySelector('#maj [data-a=majok]')`)); adb('logcat', '-c'); await viser('#maj a'); await sleep(4000);
 check('téléchargement ouvert hors de l’application', /START u0.*VIEW.*github\.com/.test(adb('logcat', '-d')) && !devant(), adb('logcat', '-d').split('\n').find(l => /START u0/.test(l)));
 start(); await sleep(2500); check('page restée en place', await js(`!!document.querySelector('#maj a')`)); await js(`document.querySelector('#sheet').close()`);
 await js(`document.querySelector('[data-a=page][data-k=rappels]').click()`); await sleep(800); await js(`document.querySelector('#nt-b').closest('section').scrollIntoView()`); await sleep(800); shot('3-rappels');

@@ -154,7 +154,7 @@ Les répartitions, seuils et gestes d'échauffement sont des choix de l'applicat
 - **Widget** (`ActionWidget.java`) : il lit la liste préparée par la page et se redessine à chaque action, à chaque rappel et toutes les 30 minutes.
 - **Agenda** (`AgendaPlugin.java`) : seules les heures des rendez-vous occupés sont lues. Elles restent dans un cache local, hors sauvegarde, récap et synchronisation. L'heure d'origine de l'action est conservée dans `prevu`.
 - **Code-barres** (`ProduitPlugin.java`) : lecteur des services Google Play, puis recherche dans [Open Food Facts](https://world.openfoodfacts.org) (licence ODbL). Seul le numéro est envoyé. Une valeur absente de la base reste vide.
-- **Mises à jour** (`Native.maj`) : dans Réglages, un bouton compare la version installée à la dernière release GitHub, sans compte, et montre ses notes. Rien n'est demandé tant qu'on ne le touche pas.
+- **Mises à jour** (`Native.maj`) : dans Réglages, un bouton compare la version installée à la dernière release GitHub, sans compte, et montre ses notes. Avant de télécharger, la sauvegarde automatique est réécrite ; sans sauvegarde à jour, l'application propose d'en enregistrer une. Rien n'est demandé tant qu'on ne le touche pas.
 - **Capteurs** (`CapteurPlugin.java`, `CAPTE`) : comptage expérimental. Les seuils sont des choix, réglés sur des signaux simulés et jamais sur un vrai téléphone. Le compte est proposé, il ne remplace pas celui de la séance.
 
 ## Corps 3D
