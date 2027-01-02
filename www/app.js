@@ -231,7 +231,7 @@ const figQuand=p=>p?`Prochaine fois : ${p}.`:'Aucun jour ne lui convient dans le
 const TETE=`<h3>Avant la tête en bas</h3><ul class="cues"><li><b>Prépare.</b> Un mur solide, un sol qui ne glisse pas, rien autour de toi. Pour les pompes, un coussin ferme sous la tête.</li><li><b>Monte.</b> Pars en planche, les pieds contre le mur. Marche avec les pieds vers le haut et rapproche les mains, ventre vers le mur.</li><li><b>Redescends.</b> Fais l’inverse, pas à pas, tant qu’il te reste de la force.</li><li><b>Si tu bascules.</b> Tourne-toi sur le côté et pose un pied, puis l’autre. Ne te laisse pas tomber sur la tête.</li></ul>
   <div class="err"><p><b>Évite cette figure</b> sans l’avis d’un médecin en cas de tension élevée, de problème de cœur, de glaucome ou d’une autre maladie des yeux, de vertiges, de grossesse, ou de douleur au cou, à l’épaule, au coude ou au poignet.</p></div>`;
 function figSheet(k){const q=FIGURES[k],n=Figure.etape(k),on=S().fig===k,x=q.l[Math.min(n,q.l.length-1)][0],no=q.l.find(e=>!possible(e[0])),stop=q.inv&&S().medic;
-  open(`<div class="spic">${FIG.tag(rx(x).pose,0,'anim')}</div><h2>${q.n}</h2><p>Une étape est validée quand tu fais trois séries propres dans la même séance, sans la noter « difficile » ni « pas terminé ». Une étape réussie valide aussi les précédentes.</p>
+  open(`<div class="spic">${FIG.tag(rx(x).pose,0,'anim')}</div><h2>${q.n}</h2><p>Une étape est validée quand tu fais trois séries propres dans la même séance, puis réponds « Facile » ou « Juste bien ». Cocher le bloc ne suffit pas. Une étape réussie valide aussi les précédentes.</p>
   <ol class="etp">${q.l.map((e,i)=>`<li class="${i<n?'ok':i===n?'la':''}"><i>${i<n?ico('check'):i+1}</i><span>${Figure.texte(e)}</span></li>`).join('')}</ol>
   ${on&&n<q.l.length?`<p>${figQuand(Figure.prochain())}</p>`:''}${no?`<p class="hint">${EXO[no[0]].n} n’est pas possible avec le matériel de ce lieu ou est exclu : cette étape ne sera pas programmée.</p>`:''}${q.inv?TETE:''}<p class="hint">L’ordre et les seuils sont mon choix, pas ceux d’une étude. Avance seulement si le geste reste propre.</p>
   ${stop&&n<q.l.length?'<p><b>Ton bilan signale un point de santé.</b> Cette figure attend l’accord de ton médecin.</p>':''}
@@ -441,7 +441,7 @@ function check(d,id){
   const s=plan(d).find(z=>z.id===id);if(!s||d>today)return;
   if(s.done){const old=clone(s.done);const lies=Object.entries(Store.day(d).done).filter(([,v])=>v.par===id);undo(d,id);toast('Décoché.',()=>{Store.edit(d,D=>{D.done[id]=old;Object.assign(D.done,Object.fromEntries(lies))});if(old.feel)Store.set(z=>{z.prog[old.x]=old.nx})});return}
   if(id==='kg')return slotSheet(d,id);
-  const av=Figure.suivi();cocher(d,s);toast(`${s.t} : coché.${Figure.gagne(av)}`,()=>undo(d,id))}
+  cocher(d,s);toast(`${s.t} : coché.`,()=>undo(d,id))}
 function weigh(d,v){Store.set(s=>{s.poids=s.poids.filter(z=>z.d!==d);s.poids.push({d,v});s.poids.sort((a,b)=>a.d<b.d?-1:1)});Store.edit(d,D=>{D.done.kg={at:dateDe(d,'kg')};if(D.skip)delete D.skip.kg});toast(`${kg(v)} kg enregistrés.`)}
 const lancer=(d,s)=>s.type==='seance'?Guide.open(s.p,d,s.id):Player.open(d,s.id,s.x);
 const ACT={

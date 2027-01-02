@@ -62,7 +62,7 @@ const Parcours={
 };
 
 /* ---------- Figures ---------- */
-// Chaque étape est validée par trois séries propres du nombre demandé. L'ordre et les seuils sont un choix de l'application. inv : tête en bas.
+// Chaque étape est validée par trois séries propres du nombre demandé, jugées « Facile » ou « Juste bien ». L'ordre et les seuils sont un choix de l'application. inv : tête en bas.
 const FIGURES={
   traction:{n:'Traction stricte',g:'tirage',l:[['hang',0,30],['pullup',0,5],['pullup',1,5],['pullup',2,5],['pullup',2,8]]},
   archer:{n:'Pompe archer',g:'poussee',l:[['pushup',0,12],['pushup',1,12],['declin',0,12],['archer',0,8]]},
@@ -73,7 +73,7 @@ const FIGURES={
 };
 const Figure={
   MAX:3,LEGERE:1, // séances par semaine, et en semaine allégée
-  reussi:([x,l,n],w)=>!w.tps&&w.x===x&&w.lvl>=l&&!lutte(w.feel)&&(w.sets||[]).filter(v=>v>=n).length>=3,
+  reussi:([x,l,n],w)=>!w.tps&&w.x===x&&w.lvl>=l&&!!w.feel&&!lutte(w.feel)&&(w.sets||[]).filter(v=>v>=n).length>=3,
   // av : seulement ce qui était fait avant ce jour. Une étape validée ne change donc ni les jours passés, ni la journée en cours.
   fait(e,av){return allWork().some(w=>(!av||w.d<av)&&this.reussi(e,w))},
   // Une étape réussie valide celles d'avant.
@@ -119,7 +119,6 @@ const Figure={
   // Après une séance de x, notée w, de dose r : étape validée, ou ce qu'il manque. avant : `suivi()` pris juste avant d'enregistrer.
   suivi(){const k=S().fig;return k&&FIGURES[k]?{k,n:this.etape(k)}:null},
   suite(avant,x,w,r){if(!avant)return null;const{k,n}=avant,m=this.etape(k),e=FIGURES[k].l[n];if(m>n)return{ok:1,k,n:m};return e&&e[0]===x?{k,n,manque:this.manque(e,w,r)}:null},
-  gagne(avant){const s=this.suite(avant);return s?` Étape ${s.n} sur ${FIGURES[s.k].l.length} validée.`:''},
   manque([x,l,n],w,r){const e=EXO[x],u=e.kind==='hold'?' s':' répétitions',b=w.sets.filter(v=>v>=n).length;
     if(w.lvl<l)return`Cette étape se valide avec la variante « ${e.lvls[l].toLowerCase()} ».`;
     if(b>=3)return'Tes trois séries y sont. Il reste à les refaire sans lutter.';

@@ -1607,6 +1607,15 @@ test('figure : une étape validée garde la journée en cours, la suivante arriv
   for (const [s, f] of [[[10, 10], 'good'], [[10, 10, 10], 'tough'], [[10, 10, 10], 'partial']]) { faire(a, '2026-12-28', 'pike', 0, s, f); assert.equal(a.x("Figure.etape('mains')"), 0, f); assert.equal(a.x("blocs('2026-12-30')[0]"), 'pike'); a.x("undo(ymd(), 'b0')"); }
 });
 
+test('figure : cocher le bloc ne valide pas l’étape, répondre « Facile » ou « Juste bien » la valide', () => {
+  const a = figures('2027-01-04T07:00:00'); a.x("Store.set(s => { s.start = '2026-12-28'; }); Figure.commencer('mains'); Store.set(s => { s.prog.pike = { lvl: 0, reps: 12, slow: 0 }; }); App.boot()");
+  const coche = () => a.ecoute.click[0]({ target: { closest: () => ({ dataset: { a: 'chk', d: a.x('ymd()'), id: 'b0' } }) } }), fait = () => a.json('Store.day(ymd()).done.b0 || null');
+  coche(); assert.deepEqual([fait().x, fait().sets, fait().feel], ['pike', [11, 11, 11], null]); assert.equal(a.x("Figure.etape('mains')"), 0); assert.equal(a.x("blocs('2027-01-06')[0]"), 'pike');
+  assert.doesNotMatch(a.x("document.querySelector('#toast').innerHTML"), /validée/);
+  a.ecoute.click[0]({ target: { closest: () => ({ dataset: { a: 'fig', k: 'mains' } }) } }); assert.match(a.x("document.querySelector('#sheet').innerHTML"), /« Facile » ou « Juste bien »[\s\S]*Cocher le bloc ne suffit pas/);
+  coche(); for (const f of ['easy', 'good']) { faire(a, '2027-01-04', 'pike', 0, [12, 12, 12], f); assert.equal(a.x("Figure.etape('mains')"), 1, f); a.x("undo(ymd(), 'b0')"); }
+});
+
 test('figure : une étape plus dure du même exercice règle sa variante, et l’annulation la rend', () => {
   const a = figures(); a.x("Store.set(s => { s.h.start = 480; }); Figure.commencer('traction')"); a.avancer('2026-12-29T09:00:00');
   a.x("saveWork('2026-12-28', 'x', 'hang', [30, 30, 30], 'good', 60)"); assert.equal(a.x("blocs('2026-12-29')[0]"), 'pullup');
@@ -1630,9 +1639,12 @@ test('figure : une étape manquée revient à son prochain jour, pas le lendemai
 
 test('figure : la fin de séance montre l’étape validée et la suivante, ou ce qu’il manque', () => {
   // Première semaine : deux séries seulement. La suivante en prévoit trois. fait : répétitions corrigées, série par série.
-  const fin = (jour, fait, feel, dose = 12) => {
+  const debut = (jour, dose = 12) => {
     const a = figures(jour + 'T07:00:00'); a.x(`Store.set(s => { s.start = '2026-12-28'; s.startAt = +dt(s.start); s.chauf = false; }); Figure.commencer('mains'); Store.set(s => { s.prog.pike = { lvl: 0, reps: ${dose}, slow: 0 }; }); App.toast = t => { globalThis.dit = t; }; Player.open(ymd(), 'b0', blocs(ymd())[0])`);
-    const s = branche(a), bouton = i => s.el.ecoute.click({ target: { closest: q => q === '[data-p]' ? { dataset: { p: 'plus', i: String(i) }, setAttribute() {} } : null } });
+    return branche(a);
+  };
+  const fin = (jour, fait, feel, dose) => {
+    const s = debut(jour, dose), bouton = i => s.el.ecoute.click({ target: { closest: q => q === '[data-p]' ? { dataset: { p: 'plus', i: String(i) }, setAttribute() {} } : null } });
     s.finir(); fait.forEach((n, i) => { while (n--) bouton(i); }); repond(s, feel); return s;
   };
   const ok = fin('2027-01-04', [10, 10, 11], 'good'); assert.match(ok.el.innerHTML, /Étape 1 validée[\s\S]*Étape suivante[\s\S]*Pompes piquées, pieds surélevés[\s\S]*Prochaine fois : mercredi 6 janvier/);
@@ -1641,6 +1653,10 @@ test('figure : la fin de séance montre l’étape validée et la suivante, ou c
   assert.match(fin('2027-01-04', [10, 10, 10], 'tough').el.innerHTML, /Pas encore validée[\s\S]*sans lutter/);
   assert.match(fin('2027-01-04', [5, 5, 5], 'good', 6).el.innerHTML, /Aucune série à 10 répétitions\. La dose du jour est de \d/);
   assert.match(fin('2026-12-28', [10, 10], 'good').el.innerHTML, /La dose du jour n’en prévoit que 2/);
+  // Séance écourtée : trois séries au bon nombre, sans ressenti. Elle est gardée, l'étape attend.
+  const arret = debut('2027-01-04'); for (const p of ['next', 'fini', 'next', 'fini', 'next']) arret.touche(p);
+  arret.a.x('Player._skip(Player.active.r.one * 10.2)'); arret.touche('close'); arret.touche('garder'); assert.ok(!arret.ouvert());
+  assert.deepEqual(arret.a.json("[Store.day(ymd()).done.b0.sets.filter(n => n >= 10).length, Store.day(ymd()).done.b0.feel, Figure.etape('mains')]"), [3, null, 0]); assert.doesNotMatch(arret.a.c.dit, /validée/);
   // Une séance sans rapport avec la figure se ferme comme avant.
   const a = figures(); a.x("Figure.commencer('mains'); Store.set(s => { s.chauf = false; }); App.toast = t => { globalThis.dit = t; }; Player.open(ymd(), 'x1', 'plank')"); const s = branche(a); s.finir(); repond(s, 'good'); assert.ok(!s.ouvert());
 });

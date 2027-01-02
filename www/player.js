@@ -153,7 +153,7 @@ const Player=(()=>{
     const b=ev.target.closest('[data-p]');if(!b||!P)return;const a=b.dataset.p,s=!P.end&&cur();
     if(P.apres)return a==='suite'?P.apres():close();
     if(a==='reprendre'||P.choix&&a==='close'){P.choix=0;P.run=a==='reprendre';P.last=performance.now();if(P.cap&&s.set!=null)Capteur.actif=P.run;return draw()}
-    if(a==='garder'){const av=Figure.suivi();enregistrer(P,Date.now());close();App.toast(`Enregistré. La prochaine séance ne change pas.${Figure.gagne(av)}`);return}
+    if(a==='garder'){enregistrer(P,Date.now());close();App.toast('Enregistré. La prochaine séance ne change pas.');return}
     if(a==='quitter')return close();
     if(a==='close'&&!P.end&&compter(P).some(v=>v>0)){P.choix=1;return draw()}
     if(a==='close'){if(P.i===0||s.ch||Date.now()-P.ask<4000)return close();P.ask=Date.now();P.run=false;if(!P.end)draw();App.toast('Touche encore la croix pour quitter sans enregistrer.');return}
