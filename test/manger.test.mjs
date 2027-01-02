@@ -90,6 +90,14 @@ test('code-barres : produit complet ajouté, sinon étiquette à recopier', () =
   a.x("Manger.scanne('96385074', { n: 'Sans valeurs', k: null, g: 3 })"); assert.equal(a.x("S().prods.b96385074"), undefined); assert.equal(a.x('Manger.F.ed.id'), 'b96385074');
 });
 
+test('code-barres : une huile vendue en litres va en épicerie, par 1 cl, notée comme un aliment', () => {
+  const a = pret(), scan = (c, o) => { a.x(`Manger.scanne('${c}', ${JSON.stringify({ u: 'cl', s: 0, f: 0, ...o })})`); return a.json(`Manger.produit('b${c}')`); }, note = c => a.x(`Manger.note(Manger.produit('b${c}'), 'gras').l`);
+  const huile = scan('1', { n: 'Huile d’olive', k: 824, g: 0 }); assert.deepEqual([huile.r, huile.u, huile.m], ['e', 'cl', [['', 1]]]); assert.equal(note('1'), a.x("Manger.note(Manger.produit('c17270'), 'gras').l"));
+  a.x('Manger.ACT.mgok()'); assert.equal(a.json('Store.day(ymd()).food')[0].k, 82);
+  assert.deepEqual(scan('2', { n: 'Huile', k: 824, g: 0, q: 15 }).m, [['Portion', 1.5]]);
+  for (const [c, n, k, g, s] of [['3', 'Jus de raisin', 68, 0.2, 16], ['4', 'Soda', 42, 0, 10.6], ['5', 'Lait entier', 65, 3.3, 4.8]]) { const p = scan(c, { n, k, g, s }); assert.deepEqual([p.r, p.u, p.m], ['b', 'cl', [['', 20]]], n); }
+});
+
 test('un produit abîmé ou hostile, venu d’une sauvegarde, ne casse rien', () => {
   const a = pret(); a.x(`Store.set(s => { s.prods = { px: { n: '<img src=x>', k: '<b>', p: -3, m: 'non' }, py: { u: 'cl' } }; }); Store.edit(ymd(), D => { D.food = [{ n: '<i>', id: 'px', q: '<b>', k: '<u>', g: 2, at: 1 }, { n: 'x', id: '__proto__', g: 1 }]; })`);
   assert.deepEqual([a.json("Manger.produit('px')").k, a.json("Manger.produit('px')").m], [null, [['', 100]]]); a.x('App.essayer()'); assert.doesNotMatch(a.x('Manger.vue()'), /<img src=x|<u>|<b><\/b>,/);

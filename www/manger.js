@@ -32,8 +32,10 @@ const kcal=v=>v==null?'calories inconnues':`${nb(v)} kcal`;
 // Critères et seuils choisis par l'application, d'après les études de la fiche « Densité des aliments », « Boissons sucrées », « Fruit entier ou jus », « Protéines et graisse » et « Fibres ». Ce n'est pas le Nutri-Score.
 function objectif(){const b=S().bilan||{};if((S().p.age||99)<18||(b.sante||[]).includes('enceinte'))return null;return deficit()>0?'gras':b.but==='muscle'?'muscle':'forme'}
 const OBJ={gras:'perdre du gras',muscle:'prendre du muscle',forme:'rester en forme'};
+// Un liquide à plus de 300 kcal pour 100 ml (une huile) n'est pas une boisson. Seuil choisi par l'application : jus, sodas et laits restent loin dessous.
+const DENSE=300;
 function note(p,but=objectif()){
-  if(!but||p.k==null||p.p==null)return null;const liq=p.u==='cl',d=p.k>5?p.p/p.k*100:0,R=[],plus=(v,t,x)=>R.push([v,t,x]),g=v=>v==null?'inconnu':`${nb(v,1)} g`;
+  if(!but||p.k==null||p.p==null)return null;const liq=p.u==='cl'&&!(p.r==='e'&&p.k>DENSE),d=p.k>5?p.p/p.k*100:0,R=[],plus=(v,t,x)=>R.push([v,t,x]),g=v=>v==null?'inconnu':`${nb(v,1)} g`;
   if(p.r==='b'&&p.k>20&&p.s==null)return null;
   if(p.k<=5&&liq)plus(1,'Presque sans calories',kcal(p.k));
   else{
@@ -188,7 +190,7 @@ const FORMS={fmg:()=>{const e=lire(),n=e.n.trim(),o={n,r:e.r,u:e.u,m:e.m};if(!n)
   Store.set(s=>{(s.prods=s.prods||{})[e.id]=o});F.id=e.id;F.m=0;F.n=1;F.ed=null;App.page('produit',1);App.toast('Produit enregistré.')}};
 // Produit trouvé par son code-barres : il entre dans la bibliothèque, ou son étiquette reste à recopier.
 function scanne(c,o,aide){const id='b'+c;if(produit(id)){F.id=id;F.m=0;F.n=1;return App.page('produit')}
-  const u=o.u==='cl'?'cl':'g',p={n:[o.n,o.m].filter(Boolean).join(', ').slice(0,60),r:u==='cl'?'b':'e',u,k:o.k??null,p:o.g??null,s:o.s??null,f:o.f??null,m:[[o.q?'Portion':'',o.q?u==='cl'?o.q/10:o.q:u==='cl'?20:100]]};
+  const u=o.u==='cl'?'cl':'g',dense=o.k>DENSE,p={n:[o.n,o.m].filter(Boolean).join(', ').slice(0,60),r:u==='cl'&&!dense?'b':'e',u,k:o.k??null,p:o.g??null,s:o.s??null,f:o.f??null,m:[[o.q?'Portion':'',o.q?u==='cl'?o.q/10:o.q:u==='cl'?dense?1:20:100]]};
   if(aide||p.k==null||p.p==null||!p.n){editer({id,...p});F.ed.aide=aide||'Open Food Facts ne donne pas toutes les valeurs de ce produit. Recopie l’étiquette.';return App.render()}
   Store.set(s=>{(s.prods=s.prods||{})[id]=p});F.id=id;F.m=0;F.n=1;App.page('produit')}
 const input=t=>{if(t.id==='mgq'){F.q=t.value;$('mgl').innerHTML=liste()}};
