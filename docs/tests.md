@@ -44,7 +44,7 @@ N'accepter un écart qu'après avoir regardé les images. Un écran qui ne s'ouv
 
 | Partie | Contenu |
 |---|---|
-| `1` et `2` | `scripts/smoke.mjs` pilote l'application de débogage : écrans, rappels, widget, séance, sortie GPS, sauvegarde… |
+| `1` et `2` | `scripts/smoke.mjs` pilote l'application de débogage, compressée par R8 comme la version publiée : écrans, rappels, widget, séance, sortie GPS, sauvegarde… |
 | `mise-a-jour` | La dernière version publiée est installée avec des données fictives, puis la nouvelle par-dessus. Toute donnée ou tout rappel perdu fait échouer l'essai |
 
 - **L'essai suit les écrans.** Si un bouton ou un parcours change, chercher son sélecteur (`data-a`, `data-t`…) dans `scripts/smoke.mjs` et l'adapter dans le même commit.
@@ -53,4 +53,4 @@ N'accepter un écart qu'après avoir regardé les images. Un écran qui ne s'ouv
 - Attendre un état avec `until` ou `voir`, pas avec une durée fixe.
 - Sur `main`, une seule exécution attend à la fois : un push rapide annule celle qui attendait. Vérifier celle du dernier commit.
 
-L'émulateur ne remplace pas un vrai téléphone : les positions GPS et les capteurs y sont simulés, et aucun espace en ligne n'y est essayé.
+L'émulateur ne remplace pas un vrai téléphone : les positions GPS et les capteurs y sont simulés, et aucun espace en ligne n'y est essayé. Le lecteur de codes-barres de Google y répond « indisponible » : l'essai vérifie seulement que l'application reste ouverte.
