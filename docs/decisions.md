@@ -61,7 +61,7 @@ Ces valeurs servent aux recettes. Les produits de l'onglet Manger viennent de la
 - **Perdre du gras** : densité des aliments solides et protéines d'abord. Une boisson sucrée perd trois points, un jus un seul, car les essais ne montrent pas de prise de poids avec le jus pur. Les fibres ne valent qu'un point, leur effet est petit.
 - **Prendre du muscle** : les protéines. Les calories n'ajoutent ni n'enlèvent rien : aucun essai trouvé ne montre qu'un aliment dense aide.
 - **Aucune note** avant 18 ans, pendant une grossesse, ou s'il manque une valeur nécessaire.
-- **Déficit tenu** : la balance garde une fourchette d'au moins ± 350 kcal par jour, l'incertitude publiée pour 28 pesées quotidiennes. Un jour compte si les trois repas principaux sont notés avec leurs calories, ou passés.
+- **Déficit tenu** : la balance garde une fourchette d'au moins ± 350 kcal par jour, l'incertitude publiée pour 28 pesées quotidiennes. Un jour compte si les trois repas principaux sont notés avec leurs calories, ou passés. Il garde l'activité réglée ce jour-là, mais suit le dernier poids connu.
 - **Calories du jour inconnues** : dès qu'un repas du jour n'a pas toutes ses calories, l'onglet Manger n'annonce plus ni calories restantes ni déficit. Il dit combien de repas sont concernés, et garde les protéines.
 
 ## Séances

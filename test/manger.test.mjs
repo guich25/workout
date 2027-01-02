@@ -119,6 +119,17 @@ test('déficit : seuls les jours complets comptent, et la balance garde sa fourc
   assert.ok(Math.abs(c.v - 385) < 1); assert.ok(c.haut - c.v > 349.9 && c.v - c.bas > 349.9); a.x('App.essayer()');
 });
 
+test('déficit : changer l’activité ne réécrit pas les jours passés', () => {
+  const a = pret('2026-12-28T09:00:00'), v = () => a.json('Manger.bilan().J').slice(-3).map(j => j.v), aliments = "D.food = ['f0', 'f1', 'f3'].map(r => ({ n: 'x', id: 'c9104', g: 10, k: 600, r, at: 1 }));";
+  a.x(`Store.set(s => { s.start = '2026-11-02'; }); for (let i = 1; i < 4; i++) Store.edit(addD(ymd(), -i), D => { ${aliments} })`);
+  const avant = v(), dep = act => Math.round(a.x('bmr()') * act - 1800); assert.deepEqual(avant, Array(3).fill(dep(1.5)));
+  a.x('Store.set(s => { s.t.act = 1.3; })'); assert.deepEqual(v(), avant); a.x(`Store.edit(ymd(), D => { ${aliments} })`);
+  a.avancer('2026-12-29T09:00:00'); assert.deepEqual(v(), [dep(1.5), dep(1.5), dep(1.3)]);
+  // Sauvegarde d'une version précédente : aucun réglage passé noté.
+  const b = pret('2026-12-29T09:00:00'); b.c.r = { state: { ...a.json('S()'), avant: undefined }, days: a.json('Store.days') }; b.x('Sauve.restaurer(r)');
+  assert.deepEqual(b.json('Manger.bilan().J').slice(-3).map(j => j.v), Array(3).fill(dep(1.3))); assert.match(b.x('Manger.PAGES.deficit.v()'), /class="grf"/);
+});
+
 test('titre : calories et protéines restantes, jamais un déficit inventé', () => {
   const a = pret(); assert.match(a.x('Manger.vue()'), /<h1>Encore [\d\s\u202f]+ kcal et \d+ g de protéines<\/h1>/);
   const k = a.x('kcalT()'); a.x(`Store.edit(ymd(), D => { D.food = [{ n: 'x', id: 'c9104', g: 200, k: ${k} + 100, r: 'f1', at: 1 }]; })`); assert.match(a.x('Manger.vue()'), /<h1>100 kcal prises sur ton déficit<\/h1>/);
