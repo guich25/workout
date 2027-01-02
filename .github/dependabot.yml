@@ -11,6 +11,7 @@ updates:
   - package-ecosystem: gradle
     directory: /android
     schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 0 }   # le délai par défaut écarte les versions sans date : Google n'en donne pas, et le module Android ne serait jamais proposé
     groups:
       mineures: { update-types: [minor, patch] }
   - package-ecosystem: github-actions
