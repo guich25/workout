@@ -1359,6 +1359,15 @@ test('voix du coach : la française naturelle d’abord, et le choix est gardé'
   a.x('Voix.choix = ""'); await a.x('Voix.lire()'); assert.equal(a.x('Voix.choix'), 'Basique');
 });
 
+test('ton du coach : le test fait entendre les quatre phrases et garde le ton choisi', async () => {
+  const a = pret(), dit = []; a.c.speechSynthesis = { getVoices: () => [{ name: 'Denise', lang: 'fr-FR', voiceURI: 'd' }], cancel() { dit.length = 0; }, speak: u => dit.push(u.t) };
+  a.c.SpeechSynthesisUtterance = class { constructor(t) { this.t = t; } };
+  await a.x("App.tester('direct')"); assert.equal(a.x('S().ton'), 'direct'); assert.deepEqual(dit, a.json('Object.keys(QUAND).map(k => TONS.direct[k])'));
+  await a.x("App.tester('doux')"); assert.deepEqual(dit, a.json('Object.keys(QUAND).map(k => TONS.doux[k])')); // le ton d'avant est coupé
+  for (const k of a.json("Object.keys(TONS.sobre).filter(k => k !== 'n' && k !== 'd')")) assert.ok(a.json('QUAND')[k], k);
+  dit.length = 0; a.x('Store.set(s => { s.voix = false; })'); await a.x("App.tester('sobre')"); assert.deepEqual(dit, []); assert.match(a.x("document.querySelector('#sheet').innerHTML"), /coupé/);
+});
+
 test('variante : nommée quand elle change l’exercice, celle du jour où il a été fait', () => {
   const a = pret('2026-12-29T10:40:00'), n = (x, l) => a.json(`variante(EXO.${x}, ${l})`);
   assert.deepEqual(n('pullup', 0), { n: 'Tractions négatives', d: 'Monte avec un appui' }); assert.equal(n('rope', 1).n, 'Corde à sauter'); assert.equal(n('squat', 0).n, 'Squats'); assert.equal(n('mob', 0).n, 'Mobilité');

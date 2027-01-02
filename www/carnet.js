@@ -92,3 +92,5 @@ const TONS={
   direct:{n:'Direct',d:'Un ton de vestiaire, sans détour.',dix:'Dix secondes. Tu tiens.',der:'Dernière. Propre',fin:'Terminé. C’est dans la poche.',bloc:'Bloc plié.'},
 };
 const ton=k=>(TONS[S().ton]||TONS.sobre)[k];
+// Les seuls moments où le ton change ce que dit le coach.
+const QUAND={dix:'À dix secondes de la fin d’un effort',der:'À la dernière répétition',bloc:'Entre deux blocs enchaînés',fin:'À la fin de la séance'};
