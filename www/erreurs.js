@@ -29,6 +29,7 @@ const FAUTE=(()=>{
     thruster:{e:[{C:[.16,.36,.055],ae:[.6,-.2,1],ad:[0,1,0]},{C:[.09,.47,.055],ae:[.6,-.2,1],ad:[0,1,0]},{}],z:['del'],d:'Les bras poussent avant les jambes'},
     inch:{e:[{},{},{},{p:[.17,.375],t:67,c:-30}],z:['lom'],d:'Le bassin tombe en planche'},
     pike:{e:[{p:[.02,.52],t:92,f:[-.72,.15,.12]},{p:[.08,.36],t:92,f:[-.72,.15,.12]}],z:['pec'],d:'Le dos s’aplatit, c’est une pompe classique'},
+    hspu:{e:[{p:[.414,1.05],t:180,c:-34,h:-8,F:[18,1,2]},{p:[.492,.84],t:175,c:-34,h:-6,F:[18,1,2]}],z:['lom'],d:'Le dos se creuse',az:10},
     floorp:{e:{ad:[-1,.25,0],an:[.2,1,0]},z:['poi.r'],d:'Le poignet se casse vers l’arrière'},
     halo:{e:{c:-38,t:-8,h:0,p:[.05,.92]},z:['lom'],d:'Le dos se cambre',az:-18},
     superman:{e:[{},{h:-62}],z:['nuq'],d:'La nuque se casse vers l’arrière'},

@@ -16,7 +16,7 @@ const Orga={
   occupes:W=>W.map(s=>{const t=s.done&&s.done.at?new Date(s.done.at):null,a=t?t.getHours()*60+t.getMinutes()-duree(s):s.time;return[a,a+duree(s)]}),
 
   // À chaque affichage du jour. N'écrit que s'il y a quelque chose à changer.
-  passe(){const d=ymd();if(!this.pret())return;Preuve.figer();if(S().auto===false)return;const D=Store.day(d);
+  passe(){const d=ymd();if(!this.pret())return;Preuve.figer();Figure.passer();if(S().auto===false)return;const D=Store.day(d);
     if(D.dodo&&D.som==null)Store.edit(d,x=>{x.som=this.NUIT.filter(m=>x.dodo>=m).length});
     if(!this.actif(d))return;if(S().orgJ!==d)this.matin(d);this.retard(d)},
   // Premier passage du jour : les blocs de force manqués les deux jours d'avant reviennent, trois au plus.
@@ -29,9 +29,9 @@ const Orga={
       if(t==null||t>=fin&&soir>=this.SOIR){non.push({d,id:s.id,x:s.x,rep:s.rep});continue}
       o.t[s.id]=t;o.n[s.id]=k+1;pris.push([t,t+duree(s)]);if(t>=fin)soir++}
     Store.edit(d,D=>{D.org=o;for(const{id}of L)if(D.shift&&D.shift[id]!=null){(o.main=o.main||{})[id]=D.shift[id];delete D.shift[id]}});this.reporter(non,addD(d,1),9)},
-  // Reporte sur les jours suivants : un bloc de plus par jour au maximum, et jamais deux fois le même muscle dans la journée.
+  // Reporte sur les jours suivants : un bloc de plus par jour au maximum, et jamais deux fois le même muscle dans la journée. L'étape d'une figure a déjà ses jours : la reporter la mettrait deux jours de suite.
   reporter(l,de,max){if(!l.length)return;const fait=Eclair.dernier(),mus=new Set(),ou={};let n=0;
-    for(const s of l.sort((a,b)=>(fait[EXO[a.x].mus]||0)-(fait[EXO[b.x].mus]||0))){const m=EXO[s.x].mus;ou[s.d+s.id]=0;if(!m||s.rep||mus.has(m)||n>=max)continue;
+    for(const s of l.sort((a,b)=>(fait[EXO[a.x].mus]||0)-(fait[EXO[b.x].mus]||0))){const m=EXO[s.x].mus;ou[s.d+s.id]=0;if(!m||s.rep||mus.has(m)||n>=max||Figure.du(s.d)===s.x)continue;
       for(let j=de;j<=addD(s.d,this.LOIN);j=addD(j,1)){const ty=dayType(j),W=plan(j).filter(z=>z.type==='work');
         if(ty!=='tele'&&ty!=='leger'||!this.actif(j)||W.length>MAXB[ty]||W.some(z=>z.rep||EXO[z.x].mus===m))continue;
         Store.edit(j,D=>{D.rep=[...(D.rep||[]),{x:s.x,d:s.d,id:s.id}]});ou[s.d+s.id]=j;mus.add(m);n++;break}}

@@ -9,7 +9,7 @@ Tout est dans `localStorage`, sous la clé `workout.v1` (`www/store.js`) :
 | Partie | Contenu |
 |---|---|
 | `state` | Profil `p`, réglages, pesées `poids`, tours de taille `tour`, mensurations `mens`, tests de niveau `tests`, progression par exercice `prog`, produits à manger `prods`, cycles… La liste complète et les valeurs de départ sont dans `newState` |
-| `days` | Un objet par jour (`2027-01-02`). `done` contient les actions faites, par identifiant : `b0` un bloc, `w0` l'eau, `f0` un repas, `crea` la créatine. S'y ajoutent `eau`, `food`, `act` (activités), `skip` (passées), `shift` (déplacées), etc. |
+| `days` | Un objet par jour (`2027-01-02`). `done` contient les actions faites, par identifiant : `b0` un bloc, `w0` l'eau, `f0` un repas, `crea` la créatine. S'y ajoutent `eau`, `food`, `act` (activités), `skip` (passées), `shift` (déplacées), `fig` (étape de figure de ce jour, `0` pour aucune, écrite au premier bloc fait), etc. |
 | `synced`, `flou` | État de la synchronisation |
 
 Un bloc fait garde l'exercice `x`, les séries `sets`, la charge `kg`, le niveau `lvl`, le ressenti `feel`, la durée `sec`, et la progression d'avant et d'après (`prev`, `nx`) pour pouvoir être décoché.

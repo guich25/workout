@@ -1472,3 +1472,114 @@ test('muscles du jour : deux blocs voisins n’ont pas le même nom, et le corps
   assert.equal(a.x("Muscle.dos(['pullup'])"), true); assert.equal(a.x("Muscle.dos(['pushup'])"), false);
   for (const x of a.json('Object.keys(EXO)')) assert.ok(a.x(`Muscle.fini('${x}')`).length > 10, x);
 });
+
+/* Figures : 2026-12-28 est un lundi, première semaine du programme. */
+const figures = (h = '2026-12-28T07:00:00', o) => { const a = pret(h, o); a.x('Orga.passe()'); return a; };
+const SEMAINE = (n = 7, de = 0) => `[...Array(${n})].map((_, i) => blocs(addD('2026-12-28', i + ${de})))`;
+const places = (a, n = 7, de = 0) => a.json(`[...Array(${n})].map((_, i) => addD('2026-12-28', i + ${de})).filter(d => Figure.du(d))`);
+const faire = (a, d, x, lvl, sets, feel = 'good') => a.x(`Store.set(s => { s.prog['${x}'] = { lvl: ${lvl}, reps: ${Math.max(...sets)}, slow: 0 }; }); saveWork('${d}', 'b' + blocs('${d}').indexOf('${x}'), '${x}', ${JSON.stringify(sets)}, '${feel}', 60)`);
+
+test('figure : l’étape remplace un bloc du même groupe, ouvre la journée et ne l’allonge pas', () => {
+  for (const k of ['traction', 'archer', 'pistol', 'poirier', 'mains', 'equerre']) {
+    const a = figures(), avant = a.json(SEMAINE()); a.x(`Figure.commencer('${k}')`);
+    const apres = a.json(SEMAINE()), P = places(a), x = a.x('Figure.courante().x'), g = a.x('EXO[Figure.courante().x].g');
+    assert.ok(P.length >= 2 && P.length <= 3, k);
+    apres.forEach((l, i) => {
+      assert.equal(l.length, avant[i].length, k); if (!P.includes(a.x(`addD('2026-12-28', ${i})`))) return assert.deepEqual(l, avant[i], k);
+      assert.equal(l[0], x, k); const sorti = avant[i].filter(y => !l.includes(y)); assert.ok(sorti.length <= 1 && sorti.every(y => a.x(`EXO['${y}'].g`) === g), k);
+    });
+  }
+});
+
+test('figure : jamais deux jours de suite, trois fois par semaine au plus, une seule en semaine allégée', () => {
+  for (const types of ["s.types.map(() => 'tele')", "['bureau', 'tele', 'tele', 'tele', 'tele', 'tele', 'tele']", "['tele', 'tele', 'repos', 'tele', 'tele', 'leger', 'repos']"]) {
+    const a = figures(); a.x(`Store.set(s => { s.types = ${types}; s.parc = [{ d: ymd(), k: 'corps', nb: 5 }]; }); Figure.commencer('mains')`);
+    const P = places(a, 28); assert.ok(P.length > 3);
+    P.forEach((d, i) => assert.ok(!i || a.x(`addD('${P[i - 1]}', 1)`) < d, `${types} ${d}`));
+    for (let w = 0; w < 4; w++) assert.ok(places(a, 7, 7 * w).length <= (w === 3 ? 1 : 3)); assert.equal(places(a, 7, 21).length, 1);
+  }
+});
+
+test('figure : lieu, gêne, matériel, exclusion, journée courte et point de santé écartent l’étape', () => {
+  const place = r => { const a = figures(); a.x(`Figure.commencer('mains'); ${r}`); return places(a); };
+  const libre = ['2026-12-28', '2026-12-30', '2027-01-01'];
+  assert.deepEqual(place(''), libre);
+  for (const z of ['epaule', 'poignet']) assert.deepEqual(place(`Store.set(s => { s.fragile = ['${z}']; })`), [], z);
+  assert.deepEqual(place("Store.set(s => { s.medic = 1; })"), []); assert.deepEqual(place("Store.set(s => { s.hors = ['pike']; })"), []);
+  // Un jour écarté ne compte pas : le premier jour possible ensuite prend l'étape.
+  assert.deepEqual(place("Store.edit('2026-12-28', D => { D.mal = ['poignet']; })"), libre.slice(1));
+  assert.deepEqual(place("Store.edit('2026-12-28', D => { D.court = true; })"), libre.slice(1));
+  // Sans kettlebell ni barre, rien ne change pour une étape au poids du corps ; sans barre, la traction disparaît.
+  const b = figures(); b.x("Figure.commencer('traction')"); assert.ok(places(b).length); b.x("Store.set(s => { s.eq.bar = false; })"); assert.deepEqual(places(b), []);
+  // Peu de place autour de soi : pas de pompes sur les mains.
+  const c = figures(); assert.deepEqual(c.json("['atr', 'hspu'].map(x => [Adapte.va(ymd(), x), (Store.edit(ymd(), D => { D.ad = { place: true }; }), Adapte.va(ymd(), x)), (Store.edit(ymd(), D => { delete D.ad; }), 1)])"), [[true, false, 1], [true, false, 1]]);
+  assert.deepEqual(c.json("['epaule', 'poignet'].map(z => ['declin', 'archer', 'pikeup', 'atr', 'hspu'].every(x => GENE[z].includes(x)))"), [true, true]);
+});
+
+test('figure : les jours annoncés avant de confirmer sont ceux qui arrivent, sans rien enregistrer', () => {
+  const a = figures(), etat = () => a.json('[Store.state, Store.days, Store.v]'), e = etat(), s = a.json(SEMAINE()), J = a.json("Figure.essai('mains')");
+  assert.deepEqual(etat(), e); assert.deepEqual(a.json(SEMAINE()), s);
+  a.x("Figure.commencer('mains')"); assert.deepEqual(J.map(j => j[0]), places(a)); J.forEach(([d, x]) => assert.ok(!a.json(`blocs('${d}')`).includes(x)));
+});
+
+test('figure : les jours passés et la journée commencée ne bougent pas quand on commence, change ou arrête', () => {
+  const a = figures(); a.avancer('2026-12-30T10:00:00'); a.x("saveWork(ymd(), 'b1', blocs(ymd())[1], [10, 10, 10], 'good', 60)");
+  const avant = a.json(SEMAINE(3)); a.x("Figure.commencer('mains')");
+  assert.deepEqual(a.json(SEMAINE(3)), avant); assert.deepEqual(places(a), ['2026-12-31'].filter(d => places(a).includes(d)).concat('2027-01-01'));
+  a.avancer('2027-01-01T09:00:00'); faire(a, '2027-01-01', 'pike', 0, [10, 10, 10]);
+  const vendredi = a.json(SEMAINE(5)); assert.equal(vendredi[4][0], 'pike');
+  a.x("Figure.commencer('equerre')"); assert.deepEqual(a.json(SEMAINE(5)), vendredi);
+  a.x('Figure.arreter()'); assert.deepEqual(a.json(SEMAINE(5)), vendredi);
+});
+
+test('figure : arrêter rend les exercices habituels et garde les étapes', () => {
+  const a = figures(), avant = a.json(SEMAINE(7, 7)); a.x("Figure.commencer('mains')"); faire(a, '2026-12-28', 'pike', 0, [10, 10, 10]);
+  assert.notDeepEqual(a.json(SEMAINE(7, 7)), avant); a.x('Figure.arreter()');
+  assert.deepEqual(a.json(SEMAINE(7, 7)), avant); assert.equal(a.x("Figure.etape('mains')"), 1);
+});
+
+test('figure : une étape validée garde la journée en cours, la suivante arrive au prochain jour', () => {
+  const a = figures(); a.x("Figure.commencer('mains')"); const jour = a.json('blocs(ymd())'); faire(a, '2026-12-28', 'pike', 0, [10, 10, 10]);
+  assert.deepEqual(a.json('blocs(ymd())'), jour); assert.equal(a.x("blocs('2026-12-30')[0]"), 'pikeup');
+  a.x("undo(ymd(), 'b0')"); assert.equal(a.x("blocs('2026-12-30')[0]"), 'pike'); assert.equal(a.x('Store.day(ymd()).fig'), undefined);
+  // Pas terminé ou deux séries : rien n'avance.
+  for (const [s, f] of [[[10, 10], 'good'], [[10, 10, 10], 'tough'], [[10, 10, 10], 'partial']]) { faire(a, '2026-12-28', 'pike', 0, s, f); assert.equal(a.x("Figure.etape('mains')"), 0, f); assert.equal(a.x("blocs('2026-12-30')[0]"), 'pike'); a.x("undo(ymd(), 'b0')"); }
+});
+
+test('figure : une étape plus dure du même exercice règle sa variante, et l’annulation la rend', () => {
+  const a = figures(); a.x("Store.set(s => { s.h.start = 480; }); Figure.commencer('traction')"); a.avancer('2026-12-29T09:00:00');
+  a.x("saveWork('2026-12-28', 'x', 'hang', [30, 30, 30], 'good', 60)"); assert.equal(a.x("blocs('2026-12-29')[0]"), 'pullup');
+  faire(a, '2026-12-29', 'pullup', 0, [5, 5, 5]); assert.equal(a.x("prog('pullup').lvl"), 1); a.x("undo('2026-12-29', 'b0')"); assert.equal(a.x("prog('pullup').lvl"), 0);
+});
+
+test('figure : une ancienne sauvegarde garde ses jours passés et suit la nouvelle règle dès aujourd’hui', () => {
+  // Version précédente : ni `figR`, ni étape gardée dans la journée. L'étape prenait le lundi, le mercredi et le vendredi.
+  const a = pret('2026-12-28T07:00:00'); a.x("Store.set(s => { s.fig = 'poirier'; s.figD = ymd(); })"); a.avancer('2026-12-31T07:00:00');
+  const avant = a.json(SEMAINE(3)), b = app('2026-12-31T07:00:00', { memoire: a.disque }); assert.deepEqual(avant[0], ['rope', 'pushup', 'goblet', 'dips', 'plank']);
+  b.x('Orga.passe()'); assert.deepEqual(b.json(SEMAINE(3)), avant); assert.equal(b.x('S().figR'), '2026-12-31'); assert.equal(b.x('Figure.courante().k'), 'poirier'); assert.ok(places(b, 7, 3).length);
+  // Journée déjà commencée : la règle attend demain.
+  a.avancer('2027-01-01T09:00:00'); a.x("saveWork(ymd(), 'b0', blocs(ymd())[0], [10], 'good', 60)"); const l = a.json('blocs(ymd())'), c = app('2027-01-01T10:00:00', { memoire: a.disque }); c.x('Orga.passe()');
+  assert.deepEqual(c.json('blocs(ymd())'), l); assert.equal(c.x('S().figR'), '2027-01-02');
+});
+
+test('figure : une étape manquée revient à son prochain jour, pas le lendemain', () => {
+  const a = figures(); a.x("Figure.commencer('mains')"); a.avancer('2026-12-29T07:00:00'); a.x('Orga.passe()');
+  assert.ok(a.x("plan(ymd()).some(s => s.rep)")); assert.ok(!a.x("plan(ymd()).some(s => s.x === 'pike')")); assert.equal(a.x("blocs('2026-12-30')[0]"), 'pike');
+});
+
+test('figure : la fin de séance montre l’étape validée et la suivante, ou ce qu’il manque', () => {
+  // Première semaine : deux séries seulement. La suivante en prévoit trois. fait : répétitions corrigées, série par série.
+  const fin = (jour, fait, feel, dose = 12) => {
+    const a = figures(jour + 'T07:00:00'); a.x(`Store.set(s => { s.start = '2026-12-28'; s.startAt = +dt(s.start); s.chauf = false; }); Figure.commencer('mains'); Store.set(s => { s.prog.pike = { lvl: 0, reps: ${dose}, slow: 0 }; }); App.toast = t => { globalThis.dit = t; }; Player.open(ymd(), 'b0', blocs(ymd())[0])`);
+    const s = branche(a), bouton = i => s.el.ecoute.click({ target: { closest: q => q === '[data-p]' ? { dataset: { p: 'plus', i: String(i) }, setAttribute() {} } : null } });
+    s.finir(); fait.forEach((n, i) => { while (n--) bouton(i); }); repond(s, feel); return s;
+  };
+  const ok = fin('2027-01-04', [10, 10, 11], 'good'); assert.match(ok.el.innerHTML, /Étape 1 validée[\s\S]*Étape suivante[\s\S]*Pompes piquées, pieds surélevés[\s\S]*Prochaine fois : mercredi 6 janvier/);
+  assert.equal(ok.a.x("Figure.etape('mains')"), 1); assert.match(ok.a.x("App.figPal('mains', Figure.etape('mains'))"), /1 étape sur 5/); ok.touche('suite'); assert.ok(!ok.ouvert());
+  assert.match(fin('2027-01-04', [10, 8, 7], 'good').el.innerHTML, /Pas encore validée[\s\S]*1 série sur 3 à 10 répétitions\. Il en manque 2/);
+  assert.match(fin('2027-01-04', [10, 10, 10], 'tough').el.innerHTML, /Pas encore validée[\s\S]*sans lutter/);
+  assert.match(fin('2027-01-04', [5, 5, 5], 'good', 6).el.innerHTML, /Aucune série à 10 répétitions\. La dose du jour est de \d/);
+  assert.match(fin('2026-12-28', [10, 10], 'good').el.innerHTML, /La dose du jour n’en prévoit que 2/);
+  // Une séance sans rapport avec la figure se ferme comme avant.
+  const a = figures(); a.x("Figure.commencer('mains'); Store.set(s => { s.chauf = false; }); App.toast = t => { globalThis.dit = t; }; Player.open(ymd(), 'x1', 'plank')"); const s = branche(a); s.finir(); repond(s, 'good'); assert.ok(!s.ouvert());
+});

@@ -2,7 +2,7 @@
 const S=()=>Store.state;
 // Réglages qui décident du contenu d'un jour. Quand l'un change, sa valeur d'avant est notée dans `avant` et reste celle des jours passés : { au: dernier jour concerné, s: { réglage: valeur } }.
 // Ceux qui ont plusieurs champs sont suivis champ par champ (« t.eau »). `parc` n'y est pas : il porte déjà ses dates.
-const DATES=['types','hors','lieux','fragile','fig','figD','auto','defi','exos'],CHAMPS=['p','t','h','eq','sem'];
+const DATES=['types','hors','lieux','fragile','fig','figD','auto','defi','exos','medic'],CHAMPS=['p','t','h','eq','sem'];
 function noterAvant(a,s){const au=addD(ymd(),-1);if(au<a.start)return;
   const o={},note=(k,x,y)=>{if(JSON.stringify(x)!==JSON.stringify(y))o[k]=x??null};
   for(const k of DATES)note(k,a[k],s[k]);
@@ -82,14 +82,17 @@ const tempoText=r=>(r.ry?r.ry.n.toLowerCase()+' : ':'')+r.ph.map(p=>`${p[0].toLo
 // Ce qui se lance dans une journée : un bloc, ou une séance au temps entière.
 const effort=s=>s.type==='work'||s.type==='seance';
 const dayType=d=>Store.day(d).type||reg(d).types[wd(d)];
-// Liste des blocs d'un jour : proposition validée si elle existe, sinon semaine type.
-function blocs(d){
-  const k=wd(d),ty=dayType(d),V=ovOf(d),l=V&&V.j&&V.j[k],P=Parcours.semaine(d),w=P[ty==='tele'?(k<5?k:(k-5)*2):k<5?k:0],reps=a=>a.filter(x=>EXO[x].kind==='reps').slice(0,2);
+// Blocs choisis avec l'IA pour un jour, s'il y en a.
+const iaDu=d=>{const V=ovOf(d);return V&&V.j&&V.j[wd(d)]||null};
+// Blocs d'un jour avant la figure et le matériel : proposition validée si elle existe, sinon semaine type.
+function prevus(d){
+  const k=wd(d),ty=dayType(d),l=iaDu(d),P=Parcours.semaine(d),w=P[ty==='tele'?(k<5?k:(k-5)*2):k<5?k:0],reps=a=>a.filter(x=>EXO[x].kind==='reps').slice(0,2);
   let r;
   if(ty==='tele')r=l||w;else if(ty==='bureau')r=l?(l.length<=2?l:reps(l)):reps(w);else r=l&&l.length<=2?l:ty==='leger'?P[5]:P[6];
-  if(!l&&ty==='tele')r=Figure.poser(d,r);
-  // Un exercice impossible ce jour-là laisse sa place à un autre qui n'est pas déjà au programme.
-  r=l||ty!=='tele'?r.slice(0,5):Bilan.reduire(r,Parcours.nb(d));const ok=r.filter(x=>possible(x,d)),out=[];for(const x of r){const y=ok.includes(x)?x:real(x,d,[...ok,...out]);if(!out.includes(y))out.push(y)}return out}
+  if(!l&&ty==='tele'&&Figure.ancien(d))r=Figure.poserAncien(d,r);
+  return l||ty!=='tele'?r.slice(0,5):Bilan.reduire(r,Parcours.nb(d))}
+// Un exercice impossible ce jour-là laisse sa place à un autre qui n'est pas déjà au programme.
+function blocs(d){const r=Figure.poser(d,prevus(d)),ok=r.filter(x=>possible(x,d)),out=[];for(const x of r){const y=ok.includes(x)?x:real(x,d,[...ok,...out]);if(!out.includes(y))out.push(y)}return out}
 function load(mon,ov){const f=()=>{const o={};for(const k in MUS)o[k]=0;for(let i=0;i<7;i++){const d=addD(mon,i);for(const x of blocs(d))if(EXO[x].mus)o[EXO[x].mus]+=rx(x,d).sets}return o};return ov?withOv(mon,ov,f):f()}
 function plan(d){
   const D=Store.day(d),bl=blocs(d),ty=dayType(d),{h:{start:a,lunch:l,end:z},t}=reg(d),out=[];
@@ -111,7 +114,7 @@ function plan(d){
   for(const id in D.add||{})if(D.add[id].sea){const f=D.done[id],p=AuTemps.de(D.add[id].sea);if(p||f)add(id,D.add[id].time,'seance',{p,plus:1,fixe:true,t:f?f.n:p.n,s:p?AuTemps.resume(p):'',r:{sec:f?f.sec:AuTemps.duree(p)}})}
     else add(id,D.add[id].time,'work',{x:real(D.add[id].x,d),plus:1,fixe:true,series:D.add[id].s});
   for(const s of out){s.done=D.done[s.id];s.skip=!!(D.skip&&D.skip[s.id]);s.rpt=!s.done&&(D.rpt||{})[s.id];
-    if(s.type==='work'){const x=s.done&&s.done.x||s.x;if(x!==s.x)delete s.gene;s.x=x;s.r=rx(x,d);if(s.series)s.r=Eclair.coupe(s.r,1e6,s.series)||s.r;s.t=variante(EXO[x],s.done?s.done.lvl:s.r.lvl).n;s.s=`${s.r.defi?'Défi : ':''}${rxText(s.r)}, ${mins(s.r.sec)} min`}
+    if(s.type==='work'){const x=s.done&&s.done.x||s.x;if(x!==s.x)delete s.gene;s.x=x;s.r=rx(x,d);if(s.series)s.r=Eclair.coupe(s.r,1e6,s.series)||s.r;s.t=variante(EXO[x],s.done?s.done.lvl:s.r.lvl).n;s.s=`${s.r.defi?'Défi : ':s.id[0]==='b'&&Figure.du(d)===x?'Figure : ':''}${rxText(s.r)}, ${mins(s.r.sec)} min`}
   }
   if(d>=ymd())Agenda.decaler(d,out);
   for(const s of out)s.pre=!s.done&&dt(d).setHours(0,s.time,0,0)<S().startAt-6e5;
@@ -142,13 +145,14 @@ function nextProg(x,sets,feel,from){
 }
 // r : dose réellement suivie, quand la séance a commencé avant un changement de réglage.
 function saveWork(d,id,x,sets,feel,sec,at=dateDe(d,id),r=rx(x,d)){
-  const prev=clone(prog(x)),nx=feel?nextProg(x,sets,feel,r.reps?{lvl:r.lvl,reps:r.base||r.reps,but:r.reps,kg:r.kg}:{lvl:r.lvl}):prev;
-  Store.edit(d,D=>{D.done[id]={at,x,sets,kg:r.kg,lvl:r.lvl,ry:r.cle||null,side:r.side||1,feel:feel||null,sec:Math.round(sec||r.sec),prev,nx};if(D.skip)delete D.skip[id]});
+  const prev=clone(prog(x)),nx=feel?Figure.monter(x,{x,sets,feel,lvl:r.lvl},nextProg(x,sets,feel,r.reps?{lvl:r.lvl,reps:r.base||r.reps,but:r.reps,kg:r.kg}:{lvl:r.lvl})):prev,fig=S().fig&&id[0]==='b'&&!Figure.ancien(d)?Figure.du(d)||0:null;
+  Store.edit(d,D=>{if(fig!=null)D.fig=fig;D.done[id]={at,x,sets,kg:r.kg,lvl:r.lvl,ry:r.cle||null,side:r.side||1,feel:feel||null,sec:Math.round(sec||r.sec),prev,nx};if(D.skip)delete D.skip[id]});
   if(feel)Store.set(s=>{s.prog[x]=nx});
   return nx;
 }
 // par : exercice fait dans une séance au temps, qui part avec elle.
 function undo(d,id){const x=Store.day(d).done[id];Store.edit(d,D=>{delete D.done[id];for(const k in D.done)if(D.done[k].par===id)delete D.done[k]});
+  if(Store.day(d).fig!=null&&!Figure.touche(d))Store.edit(d,D=>{delete D.fig});
   if(x&&x.feel&&JSON.stringify(prog(x.x))===JSON.stringify(x.nx))Store.set(s=>{s.prog[x.x]=x.prev})}
 
 function weekSets(d){const m=mondayOf(d),o={};for(const k in MUS)o[k]={p:0,f:0};

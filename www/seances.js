@@ -3,7 +3,7 @@
 /* ---------- Matériel, lieux et exercices exclus ---------- */
 const LIEU0={bar:true,dipbars:true,armrest:true,kb:true,rope:true,banc:true};
 // Les gestes qui demandent de la place autour de soi.
-const PLACE=['rope','swing','inch','burpee','jack','high','climb','slunge','skier','popsquat','sprint'];
+const PLACE=['rope','swing','inch','burpee','jack','high','climb','slunge','skier','popsquat','sprint','atr','hspu'];
 for(const x in EXO)if(EXO[x].need==='rope'&&x!=='rope')PLACE.push(x);
 const Lieu={
   // Lieu d'un jour : choisi pour ce jour, sinon celui réglé pour ce type de journée, sinon le premier.
@@ -62,25 +62,73 @@ const Parcours={
 };
 
 /* ---------- Figures ---------- */
-// Chaque étape est validée par trois séries propres du nombre demandé. L'ordre et les seuils sont un choix de l'application.
+// Chaque étape est validée par trois séries propres du nombre demandé. L'ordre et les seuils sont un choix de l'application. inv : tête en bas.
 const FIGURES={
   traction:{n:'Traction stricte',g:'tirage',l:[['hang',0,30],['pullup',0,5],['pullup',1,5],['pullup',2,5],['pullup',2,8]]},
   archer:{n:'Pompe archer',g:'poussee',l:[['pushup',0,12],['pushup',1,12],['declin',0,12],['archer',0,8]]},
   pistol:{n:'Pistol squat',g:'jambes',l:[['goblet',0,15],['bulg',0,12],['pistolc',0,10],['pistol',0,5]]},
-  poirier:{n:'Équilibre au mur',g:'poussee',l:[['pushup',1,12],['pike',0,10],['pikeup',0,8],['atr',0,30]]},
+  poirier:{n:'Équilibre au mur',g:'poussee',inv:1,l:[['pushup',1,12],['pike',0,10],['pikeup',0,8],['atr',0,30]]},
+  mains:{n:'Pompes sur les mains contre un mur',g:'poussee',inv:1,l:[['pike',0,10],['pikeup',0,8],['atr',0,30],['hspu',0,3],['hspu',0,8]]},
   equerre:{n:'Tenue en équerre',g:'abdos',l:[['knee',0,12],['lsitg',0,20],['lsitg',0,30],['lsit',0,15]]},
 };
 const Figure={
-  fait:([x,l,n])=>allWork().some(w=>!w.tps&&w.x===x&&w.lvl>=l&&!lutte(w.feel)&&(w.sets||[]).filter(v=>v>=n).length>=3),
+  MAX:3,LEGERE:1, // séances par semaine, et en semaine allégée
+  reussi:([x,l,n],w)=>!w.tps&&w.x===x&&w.lvl>=l&&!lutte(w.feel)&&(w.sets||[]).filter(v=>v>=n).length>=3,
+  // av : seulement ce qui était fait avant ce jour. Une étape validée ne change donc ni les jours passés, ni la journée en cours.
+  fait(e,av){return allWork().some(w=>(!av||w.d<av)&&this.reussi(e,w))},
   // Une étape réussie valide celles d'avant.
-  etape(k){const l=FIGURES[k].l;for(let i=l.length-1;i>=0;i--)if(this.fait(l[i]))return i+1;return 0},
-  courante(k=S().fig){if(!k||!FIGURES[k])return null;const c=k+'/'+Store.v;if(this.c===c)return this.m;const i=this.etape(k),e=FIGURES[k].l[i];this.c=c;return this.m=e?{k,i,x:e[0],lvl:e[1],but:e[2]}:null},
-  // Trois jours par semaine, l'étape prend la place d'un bloc du même groupe.
-  poser(d,l){const R=reg(d),c=this.courante(R.fig);if(!c||d<(R.figD||'')||![0,2,4].includes(wd(d))||l.includes(c.x)||real(c.x,d)!==c.x)return l;
+  etape(k,av){return this.garde(`${k} ${av}`,()=>{const l=FIGURES[k].l;for(let i=l.length-1;i>=0;i--)if(this.fait(l[i],av))return i+1;return 0})},
+  courante(k=S().fig,av){if(!k||!FIGURES[k])return null;const i=this.etape(k,av),e=FIGURES[k].l[i];return e?{k,i,x:e[0],lvl:e[1],but:e[2]}:null},
+  // Calculs gardés jusqu'au prochain enregistrement.
+  garde(cle,f){const m=this.m,j=ymd();if(!m||m.v!==Store.v||m.t!==TRY||m.j!==j)this.m={v:Store.v,t:TRY,j,o:{}};const o=this.m.o;return cle in o?o[cle]:o[cle]=f()},
+
+  /* Placement : le premier jour possible de la semaine, puis jamais deux jours de suite. Un jour ne dépend que de lui et des jours d'avant : changer demain ne déplace rien hier. */
+  // Exercice de l'étape placée le jour d, ou null. `D.fig` : réponse gardée dès le premier bloc fait, 0 pour « aucune ».
+  du(d){return this.garde(d,()=>{const D=Store.day(d),R=reg(d);if(D.fig!=null)return D.fig||null;if(!R.fig||d<(R.figD||''))return null;
+    const c=this.courante(R.fig,d),l=prevus(d),V=iaDu(d);if(!c)return null;
+    if(V||this.ancien(d))return l.includes(c.x)?c.x:null;
+    if(D.court||Orga.dur(d)||R.medic&&FIGURES[c.k].inv||!possible(c.x,d)||gene(d,c.x)||!Adapte.va(d,c.x)||!l.some(x=>EXO[x].g===EXO[c.x].g)||this.du(addD(d,-1)))return null;
+    let n=0;for(let j=mondayOf(d);j<d;j=addD(j,1))if(this.du(j))n++;return n<((weekNo(d)-1)%4===3?this.LEGERE:this.MAX)?c.x:null})},
+  // L'étape prend la place d'un bloc du même groupe, du même muscle si possible, et passe en premier. Une semaine adaptée garde son ordre.
+  poser(d,l){const x=this.du(d);if(!x||iaDu(d)||this.ancien(d))return l;
+    const g=l.filter(y=>EXO[y].g===EXO[x].g),y=g.find(y=>y===x)||g.find(y=>EXO[y].mus===EXO[x].mus)||g[0];return y?[x,...l.filter(z=>z!==y)]:l},
+  // Jusqu'à la version 0.18, l'étape revenait toujours lundi, mercredi et vendredi : les jours d'avant `figR` gardent cette règle.
+  ancien:d=>!!reg(d).fig&&d<(S().figR||'9'),
+  poserAncien(d,l){const R=reg(d),c=this.courante(R.fig,d);if(!c||d<(R.figD||'')||![0,2,4].includes(wd(d))||l.includes(c.x)||real(c.x,d)!==c.x)return l;
     const i=l.findIndex(x=>EXO[x].g===FIGURES[c.k].g),r=[...l];if(i>=0)r[i]=c.x;else if(r.length>1)r[r.length-1]=c.x;else r.push(c.x);return r},
+  passer(){if(S().fig&&!S().figR){const d=ymd();Store.set(s=>{s.figR=this.touche(d)?addD(d,1):d})}},
+  // Jour dont un bloc est fait, passé, déplacé ou remplacé : ses blocs sont désignés par leur rang, la liste ne doit plus bouger.
+  touche(d){const D=Store.day(d);return[D.done,D.skip,D.shift,D.swap,(D.org||{}).t].some(o=>Object.keys(o||{}).some(k=>/^b\d/.test(k)))},
+  // Jours à figer avant de commencer une figure : { jour: étape en place, ou 0 }. Les autres se recalculent.
+  figer(){const o={},t=ymd();for(const d in Store.days)if(d>=t)o[d]=this.touche(d)?this.du(d)||0:null;return o},
+
+  // Après la fin du travail, la figure commence demain.
+  debut:()=>addD(ymd(),nowM()>S().h.end?1:0),
+  commencer(k){const f=this.figer(),d=this.debut();for(const j in f)if((Store.day(j).fig??null)!==f[j])Store.edit(j,D=>{if(f[j]==null)delete D.fig;else D.fig=f[j]});
+    Store.set(s=>{s.fig=k;s.figD=d;s.figR=s.figR||ymd()});this.regler()},
+  // La journée commencée se termine comme prévu ; les étapes validées viennent de l'historique, elles restent.
+  arreter(){const t=ymd();for(const d in Store.days)if(d>=t&&Store.day(d).fig!=null&&!(d===t&&Object.keys(Store.day(d).done).some(k=>/^b\d/.test(k))))Store.edit(d,D=>{delete D.fig});Store.set(s=>{s.fig=null})},
+  // Ce que donnerait la figure k, sans rien enregistrer : [jour, exercice remplacé] sur sept jours.
+  essai(k){const o=Store.state,v=Store.v,J=Store.days,d=ymd(),avant=i=>blocs(addD(d,i)),A=[0,1,2,3,4,5,6].map(avant),f=this.figer();
+    Store.days={...J};for(const j in f){Store.days[j]={...J[j]};if(f[j]==null)delete Store.days[j].fig;else Store.days[j].fig=f[j]}
+    Store.state={...o,fig:k,figD:this.debut(),figR:o.figR||d};Store.v=(v||0)+1e6;try{return this.jours().map(j=>{const i=Math.round((dt(j)-dt(d))/864e5),B=avant(i);return[j,A[i].find(x=>!B.includes(x))||null]})}finally{Store.state=o;Store.v=v;Store.days=J}},
+  jours(de=ymd(),n=7){return Array.from({length:n},(_,i)=>addD(de,i)).filter(d=>this.du(d)&&!Store.day(d).done['b0'])},
+  // Prochain jour où la figure revient, en toutes lettres.
+  prochain(){const c=this.courante(),d=c&&this.jours(ymd(),14).find(j=>this.du(j)===c.x);return d?d===ymd()?'aujourd’hui':d===addD(ymd(),1)?'demain':fr(d,{weekday:'long',day:'numeric',month:'long'}):null},
+
+  // Après une séance de x, notée w, de dose r : étape validée, ou ce qu'il manque. avant : `suivi()` pris juste avant d'enregistrer.
+  suivi(){const k=S().fig;return k&&FIGURES[k]?{k,n:this.etape(k)}:null},
+  suite(avant,x,w,r){if(!avant)return null;const{k,n}=avant,m=this.etape(k),e=FIGURES[k].l[n];if(m>n)return{ok:1,k,n:m};return e&&e[0]===x?{k,n,manque:this.manque(e,w,r)}:null},
+  gagne(avant){const s=this.suite(avant);return s?` Étape ${s.n} sur ${FIGURES[s.k].l.length} validée.`:''},
+  manque([x,l,n],w,r){const e=EXO[x],u=e.kind==='hold'?' s':' répétitions',b=w.sets.filter(v=>v>=n).length;
+    if(w.lvl<l)return`Cette étape se valide avec la variante « ${e.lvls[l].toLowerCase()} ».`;
+    if(b>=3)return'Tes trois séries y sont. Il reste à les refaire sans lutter.';
+    return`${b?`${b} série${b>1?'s':''} sur 3`:'Aucune série'} à ${n}${u}${e.side?' par côté':''}. ${r.sets<3?`La dose du jour n’en prévoit que ${r.sets} : l’étape se valide avec trois.`:r.reps<n?`La dose du jour est de ${r.reps} : elle monte quand une séance se passe bien.`:`Il en manque ${3-b}.`}`},
   texte([x,l,n]){const e=EXO[x];return`${e.n}${e.lvls.length>1&&e.lvls[l]!==e.n?`, ${e.lvls[l].replace(/ \(.*/,'').toLowerCase()}`:''} : 3 × ${n}${e.kind==='hold'?' s':''}${e.side?' par côté':''}`},
   // Choisir une figure règle le niveau de l'exercice de l'étape en cours.
   regler(){const c=this.courante();if(!c)return;const p=prog(c.x);if(p.lvl!==c.lvl)Store.set(s=>{s.prog[c.x]={lvl:c.lvl,reps:EXO[c.x].lo,slow:0}})},
+  // Étape réussie : si la suivante est une variante plus dure du même exercice, la progression y passe.
+  monter(x,w,nx){const c=w.feel&&this.courante(),s=c&&c.x===x&&this.reussi([x,c.lvl,c.but],w)&&FIGURES[c.k].l[c.i+1];return s&&s[0]===x&&nx.lvl<s[1]?{...nx,lvl:s[1],reps:EXO[x].lo,slow:0}:nx},
 };
 
 /* ---------- Séances contre la montre ---------- */

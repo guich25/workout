@@ -139,13 +139,21 @@ const Player=(()=>{
       ${flow?'<button class="go" data-feel="good">Enregistrer</button>':P.non?`<h3>Qu’as-tu vraiment fait ?</h3><div class="corr">${series()}</div><button class="go" data-feel="partial">Enregistrer</button>`:`<h3>Comment c’était ?</h3><div class="feels">${REPONSES.map(f=>`<button ${f[0]==='partial'?'data-p="non"':`data-feel="${f[0]}"`}><b>${f[1]}</b><span>${f[r.on?4:e.kind==='hold'?3:2]}</span></button>`).join('')}</div>`}
       <p class="note1">${flow?'':P.non?'<button data-p="non">Changer de réponse</button>':'Ta réponse enregistre, sauf « Pas terminé ».'}${suivant?` Ensuite : ${EXO[suivant.x].n.toLowerCase()}.`:''}</p></div>`;
     Muscle.peindre(el,neuf?600:0)}
+  // Après l'exercice d'une figure : l'étape validée et la suivante, ou ce qu'il manque. Tout est déjà enregistré.
+  function figure(F,dit,nx){const l=FIGURES[F.k].l,e=l[F.n],p=e&&Figure.prochain(),quand=p?` Prochaine fois : ${p}.`:'';
+    el.innerHTML=`<header><button class="ib" data-p="close" aria-label="Fermer">${ico('x')}</button><div><strong>${FIGURES[F.k].n}</strong><span>${F.n} étape${F.n>1?'s':''} sur ${l.length}</span></div></header>
+      <div class="stage">${FIG.tag(rx(e?e[0]:P.x).pose,0)}</div><div class="fin"><h2 class="gros">${!F.ok?'Pas encore validée':e?`Étape ${F.n} validée`:'Figure acquise'}</h2>${App.figPal(F.k,F.n)}
+      ${F.ok?`<p>${Figure.texte(l[F.n-1])}.</p>${e?`<h3>Étape suivante</h3><p>${Figure.texte(e)}.${quand}</p>`:'<p>Toutes les étapes sont faites. Ta semaine reprend ses exercices habituels.</p>'}`:`<p>${Figure.texte(e)}.</p><h3>Ce qu’il manque</h3><p>${F.manque}${quand}</p>`}
+      <button class="${nx?'go':'gh'}" data-p="suite">${nx?'Bloc suivant':'Terminé'}</button><p class="note1">${F.ok?'Enregistré.':dit}</p></div>`;FIG.stills();el.querySelector('[data-p=suite]')?.focus()}
   el.addEventListener('click',ev=>{
     const f=ev.target.closest('[data-feel]');
-    if(f&&P){const q=P,b=Charge.prog(q.x,q.r.kg),n=saveWork(q.d,q.id,q.x,q.log,f.dataset.feel,q.spent,Date.now(),q.r),nx=(q.o.suite||[])[0];close();if(nx)open(nx.d,nx.id,nx.x,null,{series:nx.series,suite:q.o.suite.slice(1),enchaine:1,pause:pauseEntre(q.r,nx.x)});
-      const e=EXO[q.x];App.toast((ovOf(q.d)||{}).ex?.[q.x]?'Enregistré. Ton IA le verra dans le prochain récap.':e.kind==='flow'?'Mobilité enregistrée.':f.dataset.feel==='tough'?'Enregistré. Prochaine fois : même dose.':n.kg!==b.kg?`Enregistré. Prochaine fois : ${num(n.kg)} kg, ${n.reps} ${e.kind==='hold'?'s':'répétitions'}.`:n.lvl>b.lvl?`Niveau supérieur : ${e.lvls[n.lvl]}.`:n.reps>b.reps?`Enregistré. Prochaine fois : ${n.reps} ${e.kind==='hold'?'s':'répétitions'}.`:n.slow>(b.slow||0)?'Enregistré. Prochaine fois : descente plus lente.':n.reps<b.reps||n.lvl<b.lvl||(n.moins||0)>(b.moins||0)?'Enregistré. La prochaine séance sera allégée.':'Enregistré.');return}
+    if(f&&P){const q=P,av=Figure.suivi(),b=Charge.prog(q.x,q.r.kg),n=saveWork(q.d,q.id,q.x,q.log,f.dataset.feel,q.spent,Date.now(),q.r),nx=(q.o.suite||[])[0],F=Figure.suite(av,q.x,Store.day(q.d).done[q.id],q.r),e=EXO[q.x],apres=()=>{close();if(nx)open(nx.d,nx.id,nx.x,null,{series:nx.series,suite:q.o.suite.slice(1),enchaine:1,pause:pauseEntre(q.r,nx.x)})};
+      const dit=(ovOf(q.d)||{}).ex?.[q.x]?'Enregistré. Ton IA le verra dans le prochain récap.':e.kind==='flow'?'Mobilité enregistrée.':f.dataset.feel==='tough'?'Enregistré. Prochaine fois : même dose.':n.kg!==b.kg?`Enregistré. Prochaine fois : ${num(n.kg)} kg, ${n.reps} ${e.kind==='hold'?'s':'répétitions'}.`:n.lvl>b.lvl?`Niveau supérieur : ${e.lvls[n.lvl]}.`:n.reps>b.reps?`Enregistré. Prochaine fois : ${n.reps} ${e.kind==='hold'?'s':'répétitions'}.`:n.slow>(b.slow||0)?'Enregistré. Prochaine fois : descente plus lente.':n.reps<b.reps||n.lvl<b.lvl||(n.moins||0)>(b.moins||0)?'Enregistré. La prochaine séance sera allégée.':'Enregistré.';
+      if(F){P.apres=apres;figure(F,dit,nx)}else{apres();App.toast(dit)}return}
     const b=ev.target.closest('[data-p]');if(!b||!P)return;const a=b.dataset.p,s=!P.end&&cur();
+    if(P.apres)return a==='suite'?P.apres():close();
     if(a==='reprendre'||P.choix&&a==='close'){P.choix=0;P.run=a==='reprendre';P.last=performance.now();if(P.cap&&s.set!=null)Capteur.actif=P.run;return draw()}
-    if(a==='garder'){enregistrer(P,Date.now());close();App.toast('Enregistré. La prochaine séance ne change pas.');return}
+    if(a==='garder'){const av=Figure.suivi();enregistrer(P,Date.now());close();App.toast(`Enregistré. La prochaine séance ne change pas.${Figure.gagne(av)}`);return}
     if(a==='quitter')return close();
     if(a==='close'&&!P.end&&compter(P).some(v=>v>0)){P.choix=1;return draw()}
     if(a==='close'){if(P.i===0||s.ch||Date.now()-P.ask<4000)return close();P.ask=Date.now();P.run=false;if(!P.end)draw();App.toast('Touche encore la croix pour quitter sans enregistrer.');return}
