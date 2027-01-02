@@ -1,8 +1,10 @@
 // Essai sur émulateur : pilote la WebView de l'application de débogage par le protocole DevTools et vérifie rappels et stockage.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
 import { ADRESSE, juger } from './github.mjs';
-const PKG = 'com.guich25.workout', OUT = 'smoke', PARTIE = process.argv[2];   // « 1 » ou « 2 » : android.yml les lance en même temps ; sans rien, tout à la suite
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { perdu } from './perdu.mjs';
+const PKG = 'com.guich25.workout', OUT = 'smoke', PARTIE = process.argv[2];   // « 1 », « 2 » ou « mise-a-jour » : android.yml les lance en même temps ; sans rien, 1 puis 2
+const APK = 'android/app/build/outputs/apk/debug/app-debug.apk', PRECEDENTE = 'precedente.apk';
 mkdirSync(OUT, { recursive: true });
 const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 1 << 26 });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -64,6 +66,30 @@ adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1');
 adb('shell', 'am', 'broadcast', '-a', 'android.intent.action.CLOSE_SYSTEM_DIALOGS');
 await voir(() => /launcher/i.test(focus()), 20);
 console.log(adb('shell', 'dumpsys', 'webviewupdate').split('\n').find(l => /Current WebView/.test(l)));
+
+// Nouvelle version installée par-dessus la dernière publiée, que android.yml télécharge et signe avec la clé d'essai. Données inventées.
+if (PARTIE === 'mise-a-jour') {
+if (!existsSync(PRECEDENTE)) console.log('Aucune version précédente : la mise à jour n’est pas essayée.');
+else {
+  adb('uninstall', PKG); adb('install', PRECEDENTE); autoriser(); start(); await attach();
+  const [j, hier, avantHier] = JSON.parse(await js('JSON.stringify([0, -1, -2].map(n => addD(ymd(), n)))')), bloc = (x, sets) => ({ at: Date.now() - 864e5, x, lvl: 1, sets, side: 1, feel: 'good' });
+  const avant = {
+    etat: { bilan: true, p: { sexe: 'f', age: 41, taille: 168, poids: 66, cible: 62 }, poids: [{ d: avantHier, v: 66 }, { d: hier, v: 65.8 }, { d: j, v: 65.5 }], tests: [{ d: avantHier, pushup: 12, plank: 45 }], h: { start: 500, lunch: 740, end: 1100 }, pause: 45, voix: false },
+    jours: { [avantHier]: { done: { b1: bloc('pushup', [10, 9]) } }, [hier]: { done: { b1: bloc('goblet', [12, 12]), w0: { at: Date.now() - 864e5 } } } } };
+  await js(`{ const a = ${JSON.stringify(avant)}; Store.set(s => { Object.assign(s, a.etat); }); for (const d in a.jours) Store.edit(d, D => { Object.assign(D, a.jours[d]); }); }`);
+  await until('rappels de la version précédente', () => js('Native.count > 20 && !Native.busy'), 20).catch(() => {});
+  const ancienne = await js('Native.version'); await sleep(7000); // le stockage de la WebView écrit sur le disque avec retard
+  adb('shell', 'input', 'keyevent', '3'); await voir(() => !devant()); const programmes = alarmes(); check('rappels programmés dans la version précédente', programmes > 20, programmes);
+  adb('install', '-r', APK); await sleep(6000);
+  const gardes = alarmes(); check('rappels conservés par la mise à jour', gardes > 20, `${programmes} avant, ${gardes} après`);
+  adb('logcat', '-c'); start(); await attach(); await shot('36-mise-a-jour');
+  const perte = perdu(avant, JSON.parse(await js('JSON.stringify({ etat: S(), jours: Store.days })')));
+  check('données conservées par la mise à jour', !perte.length, perte.length ? 'perdu ou modifié : ' + perte.join(', ') : `${ancienne} vers ${await js('Native.version')}`);
+  const erreurs = adb('logcat', '-d').split('\n').filter(l => /Uncaught|FATAL EXCEPTION/.test(l)).join('\n') || await js(`Store.alerte || Native.err || ''`);
+  check('application ouverte sans erreur après la mise à jour', !erreurs && await js(`!document.querySelector('#sheet').open && !document.querySelector('.boot')`), erreurs);
+}
+process.exit(process.exitCode || 0);
+}
 
 // Partie 1.
 if (PARTIE !== '2') {
@@ -334,7 +360,7 @@ adb('shell', 'am', 'force-stop', PKG); start(); await attach(); await until('rap
 
 // Mise à jour de l'application : les rappels sont reprogrammés sans l'ouvrir.
 adb('shell', 'input', 'keyevent', '3'); await voir(() => !devant()); const coupees = alarmes();
-adb('install', '-r', 'android/app/build/outputs/apk/debug/app-debug.apk'); await sleep(6000);
+adb('install', '-r', APK); await sleep(6000);
 check('rappels repris après une mise à jour', alarmes() > 20, `${coupees} avant, ${alarmes()} après`);
 }
 process.exit(process.exitCode || 0);

@@ -47,7 +47,7 @@ jobs:
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      matrix: { partie: [1, 2] }   # deux émulateurs se partagent les contrôles
+      matrix: { partie: [1, 2, mise-a-jour] }   # trois émulateurs se partagent les contrôles
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
@@ -61,6 +61,17 @@ jobs:
       - run: npx cap sync android
       - run: ./gradlew --no-daemon assembleDebug
         working-directory: android
+      - name: Dernière version publiée, signée avec la clé d'essai
+        if: matrix.partie == 'mise-a-jour'
+        run: |
+          tag=$(gh release list --exclude-drafts --limit 1000 --json tagName,isLatest --jq '.[] | select(.isLatest).tagName')
+          [[ $tag ]] || { echo "::warning::Aucune version publiée : la mise à jour n'est pas essayée."; exit 0; }
+          gh release download "$tag" --pattern workout.apk
+          outils=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 | grep -E '/[0-9.]+$' | sort -V | tail -1)
+          "$outils/apksigner" sign --ks "$(find ~ -maxdepth 4 -name debug.keystore -print -quit)" --ks-pass pass:android --out precedente.apk workout.apk
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
       - name: Autoriser KVM pour l'émulateur
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
