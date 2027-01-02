@@ -244,8 +244,10 @@ for (const sel of ['[data-t=plan]', '[data-a=page][data-k=biblio]', '[data-a=bib
 const produit = await js(`Produit.chercher('3017624010701').then(o => JSON.stringify(o), e => 'erreur ' + (e.code || e.message))`);
 check('produit trouvé dans Open Food Facts', /"g":\d/.test(produit) && /"k":\d/.test(produit), produit);
 console.log('produit absent', await js(`Produit.chercher('00000000').then(o => JSON.stringify(o), e => 'erreur ' + (e.code || e.message))`));
+const pid = () => adb('shell', `pidof ${PKG} || true`).trim(), avantLecteur = pid();
 await js(`window.__sc = null; Native.ProduitP.scanner().then(r => { window.__sc = 'lu ' + r.code; }, e => { window.__sc = (e.code || '') + ' ' + e.message; }); 1`);
-await voir(() => js('window.__sc'), 6); photo('18-lecteur'); console.log('lecteur de codes-barres', await js('window.__sc'));
+await sleep(3000); photo('18-lecteur'); check('application ouverte après le lecteur de codes-barres', pid() === avantLecteur, adb('logcat', '-d', '-s', 'AndroidRuntime:E').split('\n').filter(l => /FATAL|Caused by/.test(l)).join('\n'));
+await voir(() => js('window.__sc'), 6); console.log('lecteur de codes-barres', await js('window.__sc'));
 if (!devant()) { adb('shell', 'input', 'keyevent', '4'); await sleep(2000); }
 if (!devant()) { start(); await sleep(2000); }
 
