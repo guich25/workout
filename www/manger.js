@@ -97,10 +97,12 @@ function vue(){const d=ymd(),T=totals(d),t=S().t,g=protT(),D=Store.day(d),l=repa
 function classer(){const n={};for(let i=0;i<30;i++)for(const f of Store.day(addD(ymd(),-i)).food||[])if(f.id)n[f.id]=(n[f.id]||0)+1;
   const ids=[...new Set([...Object.keys(n).sort((a,b)=>n[b]-n[a]),...Object.keys(miens()),'skyr','whey',...Object.keys(COURANTS)])];return ids.map(produit).filter(Boolean)}
 const MAXI=80;
-function trouver(){const mots=plat(F.q).split(/\s+/).filter(Boolean),ok=t=>mots.every(m=>t.includes(m)),c=classer(),L=c.filter(p=>ok(plat(p.n)+' '+(base()&&NOMS[p.id]||'')));
+// Un pluriel tapé trouve aussi le singulier. Les mots courts (pois, noix, maïs) gardent leur dernière lettre.
+const cherche=()=>plat(F.q).split(/\s+/).filter(Boolean).map(m=>m.length>4?m.replace(/[sx]$/,''):m);
+function trouver(){const mots=cherche(),ok=t=>mots.every(m=>t.includes(m)),c=classer(),L=c.filter(p=>ok(plat(p.n)+' '+(base()&&NOMS[p.id]||'')));
   if(mots.join('').length>1){const vus=new Set(c.map(p=>p.id)),R=Object.keys(base()).filter(id=>!vus.has(id)&&ok(NOMS[id]));R.sort((a,b)=>NOMS[b].startsWith(mots[0])-NOMS[a].startsWith(mots[0])||NOMS[a].length-NOMS[b].length);L.push(...R.map(produit))}
   return F.ray&&F.ray!=='fav'?L.filter(p=>p.r===F.ray||F.ray==='b'&&p.r==='a'):L}
-function liste(){const fav=(S().fav||[]).map((f,i)=>[f,i]).filter(([f])=>plat(String(f.n)).includes(plat(F.q))),voirFav=F.ray==='fav'||!F.ray&&!F.q,L=F.ray==='fav'?[]:trouver();
+function liste(){const fav=(S().fav||[]).map((f,i)=>[f,i]).filter(([f])=>cherche().every(m=>plat(String(f.n)).includes(m))),voirFav=F.ray==='fav'||!F.ray&&!F.q,L=F.ray==='fav'?[]:trouver();
   return`${voirFav?fav.map(([f,i])=>`<li><div class="op"><i class="nt g fv" aria-hidden="true">${ico('star')}</i><span><b>${esc(f.n)}</b><small>${esc(nb(+f.g,1))} g de protéines${f.k?`, ${esc(nb(+f.k))} kcal`:''}</small></span></div><button class="pls" data-a="mgfav" data-i="${i}" aria-label="Ajouter ${esc(f.n)}">${ico('plus')}</button></li>`).join(''):''}${L.slice(0,MAXI).map(p=>`<li><button class="op" data-a="mgvoir" data-k="${esc(p.id)}">${tuile(p,'g')}<span><b>${esc(p.n)}</b><small>${esc(mesure(p,p.m[0]))}, ${kcal(kc(p,p.m[0][1]))}</small></span></button><button class="pls" data-a="mgplus" data-k="${esc(p.id)}" aria-label="Ajouter ${esc(p.n)}, ${esc(mesure(p,p.m[0]))}" ${p.p==null?'disabled':''}>${ico('plus')}</button></li>`).join('')}
   ${L.length>MAXI?`<li class="fin1">${nb(L.length-MAXI)} autres produits : précise ta recherche.</li>`:!L.length&&F.ray!=='fav'?'<li class="fin1">Aucun produit de ce nom. Scanne son code-barres, ou recopie son étiquette.</li>':''}`}
 function vProduits(){const s=cible(),R=[['','Tous'],...(S().fav||[]).length?[['fav','Favoris']]:[],...Object.entries(RAYON).filter(([k])=>k!=='a')];

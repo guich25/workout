@@ -19,6 +19,14 @@ test('recherche : accents, apostrophe et œ sans importance', () => {
   assert.equal(q("jus d'orange")[0], 'c2070'); assert.equal(q('oeuf dur')[0], 'c22010'); assert.ok(q('creme brulee').length); assert.deepEqual(q('zzzz'), []);
 });
 
+test('recherche : un aliment se trouve au singulier comme au pluriel', () => {
+  const a = pret(), q = t => a.json(`(Manger.F.q = ${JSON.stringify(t)}, Manger.trouver().slice(0, 3).map(p => p.n))`);
+  const premier = { bananes: 'Banane', avocats: 'Avocat', oranges: 'Orange', kiwis: 'Kiwi', oeufs: 'Œuf dur', 'œufs': 'Œuf dur', noix: 'Noix' };
+  for (const k in premier) assert.equal(q(k)[0], premier[k], k);
+  for (const [k, r] of [['yaourts', /^Yaourt nature/], ['concombres', /^Concombre/], ['pois', /^Pois /], ['ananas', /^Ananas/], ['maïs', /^Maïs/]]) assert.match(q(k)[0] || '', r, k);
+  a.x("Store.set(s => { s.fav = [{ n: 'Banane et skyr', g: 16, k: 200 }]; }); Manger.F.ray = 'fav'; Manger.F.q = 'bananes'"); assert.match(a.x('Manger.PAGES.produits.v()'), /Banane et skyr/);
+});
+
 test('note : elle suit l’objectif, et se tait sans les valeurs nécessaires', () => {
   const a = pret(), n = (id, but) => a.json(`(Manger.note(Manger.produit('${id}'), '${but}') || {}).l || null`);
   const gras = { c36018: 'A', c20587: 'A', skyr: 'A', c13034: 'B', c15000: 'C', c2070: 'D', c17270: 'D', c31074: 'D', c5214: 'D', c18018: 'E', c18060: 'B' };
