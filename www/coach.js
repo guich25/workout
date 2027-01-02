@@ -6,7 +6,7 @@ const Coach={
   FORMAT:'workout-semaine-1',
   // Bornes acceptées pour un exercice. Tout ce qui en sort est refusé.
   lim(x){const e=EXO[x],n=e.lvls.length-1;if(e.kind==='flow')return null;if(e.kind==='interval')return{niveau:[0,n]};
-    return{niveau:[0,n],series:[1,x==='swing'?8:6],repetitions:e.kind==='hold'?[10,Math.max(90,e.hi)]:[1,e.hi],repos:[30,180],...(this.rythme(x)?{rythme:['auto',...Object.keys(RYTHMES)]}:{})}},
+    return{niveau:[0,n],series:[1,x==='swing'?8:6],repetitions:e.kind==='hold'?[10,Math.max(90,e.hi)]:[1,e.hi],repos:[30,180],...(this.rythme(x)?{rythme:['auto',...Object.keys(RYTHMES).filter(k=>!EXO[x].sans?.includes(k))]}:{})}},
   // Exercices dont le tempo peut changer : une descente freinée, sans saut.
   rythme:x=>EXO[x].kind==='reps'&&EXO[x].ecc!=null&&!EXO[x].bruit&&EXO[x].ph.length<4,
   // Programme prévu pour une semaine, au format attendu en réponse.
@@ -36,7 +36,7 @@ const Coach={
       L.push('','MESURES',`Poids moyen de la semaine : ${c?kg(c)+' kg':'non mesuré'}. Semaine précédente : ${b?kg(b)+' kg':'non mesuré'}.`,`Tour de taille : ${t.length?t.map(v=>`${kg(v.v)} cm le ${fr(v.d,{day:'numeric',month:'long'})}`).join(', puis '):'non mesuré'}.`)}
     L.push('','MON COMMENTAIRE',(o.note||'').trim()||'Aucun commentaire.');
     const B=this.base(mon),ids=Object.keys(EXO).filter(x=>real(x)===x&&(!EXO[x].avance||EXO[x].perso||(Figure.courante()||{}).x===x));
-    L.push('','EXERCICES AUTORISÉS (identifiant : nom, muscles, niveaux du plus facile au plus dur, bornes)',...ids.map(x=>{const e=EXO[x],l=this.lim(x);return`- ${x} : ${e.n}, ${`${GRP[e.g].toLowerCase()}${e.mus?`, compte pour ${MUS[e.mus].toLowerCase()}`:''}${e.bruit?', avec sauts':''}`}. ${l?e.lvls.map((v,i)=>`${i} = ${v}`).join(' ; ')+(l.series?`. series ${l.series.join(' à ')}, repetitions ${l.repetitions.join(' à ')}${e.kind==='hold'?' (en secondes)':e.side?' (par côté)':''}, repos ${l.repos.join(' à ')} s`:'')+(e.kb?`. Charge prévue : ${num(rx(x,mon).kg)} kg`:''):'Rien à régler'}.`}),
+    L.push('','EXERCICES AUTORISÉS (identifiant : nom, muscles, niveaux du plus facile au plus dur, bornes)',...ids.map(x=>{const e=EXO[x],l=this.lim(x);return`- ${x} : ${e.n}, ${`${GRP[e.g].toLowerCase()}${e.mus?`, compte pour ${MUS[e.mus].toLowerCase()}`:''}${e.bruit?', avec sauts':''}`}. ${l?e.lvls.map((v,i)=>`${i} = ${v}`).join(' ; ')+(l.series?`. series ${l.series.join(' à ')}, repetitions ${l.repetitions.join(' à ')}${e.kind==='hold'?' (en secondes)':e.side?' (par côté)':''}, repos ${l.repos.join(' à ')} s${e.sans?`, sans le rythme ${e.sans.join(' ni ')}`:''}`:'')+(e.kb?`. Charge prévue : ${num(rx(x,mon).kg)} kg`:''):'Rien à régler'}.`}),
       '','RYTHMES (champ "rythme", seulement là où il figure dans l’exemple)','- auto : le programme choisit et alterne selon la phase.',...Object.entries(RYTHMES).map(([k,v])=>`- ${k} : ${v.d}`),'',
       `Matériel : ${Bilan.materiel().join(', ')||'aucun'}, tapis.`,
       '','TYPE DE CHAQUE JOUR DE LA SEMAINE À PLANIFIER (nombre de blocs maximum)',...JOURS.map((j,i)=>{const t=dayType(addD(mon,i));return`- ${j} : ${TYPES[t].toLowerCase()}, ${MAXB[t]} au maximum`}),

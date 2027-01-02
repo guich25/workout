@@ -46,7 +46,7 @@ function rythme(x,d,easy,w){const e=EXO[x];if(!e.ph||e.ecc==null||e.bruit||e.kin
   let n=0;const m=mondayOf(d);for(let c=m;c<d;c=addD(c,1))if(blocs(c).includes(x))n++;return phaseOf(w).ry[n%2]}
 function tempo(e,cle,slow=0){
   const T=RYTHMES[cle],ph=e.ph.map((p,i)=>({p:[...p],r:i===e.ecc?'desc':p[2]===p[3]?'tenue':'eff'}));if(!T)return e.ph.map((p,i)=>i===e.ecc?[p[0],Math.max(p[1],Math.min(p[1]+slow,p[1]+8-e.ph.reduce((a,q)=>a+q[1],0))),p[2],p[3]]:p);
-  if(T.tenue&&!ph.some(q=>q.r==='tenue')){const z=ph[0].p[3];ph.splice(1,0,{p:['Tiens',T.tenue,z,z],r:'tenue'})}
+  if(T.tenue&&!e.sans?.includes('pause')&&!ph.some(q=>q.r==='tenue')){const z=ph[0].p[3];ph.splice(1,0,{p:['Tiens',T.tenue,z,z],r:'tenue'})}
   for(const q of ph){const p=q.p;if(q.r==='desc')p[1]=Math.max(p[1],T.desc||0)+(T.plus||0)+slow;
     if(q.r==='tenue'&&T.tenue!=null)p[1]=T.tenue?Math.max(p[1],T.tenue):0;if(q.r==='eff')p[1]=Math.max(p[1]*(T.eff||1),T.effMin||.5)}
   const l=ph.filter(q=>q.p[1]>0),tot=l.reduce((a,q)=>a+q.p[1],0),de=l.find(q=>q.r==='desc');if(tot>8&&de)de.p[1]=Math.max(2,de.p[1]-(tot-8));
@@ -63,7 +63,7 @@ function rx0(x,d,kg){
   if(e.kind==='flow')return{...r,sets:e.flow.length,sec:e.flow.reduce((a,f)=>a+f[2]+5,0)};
   let sets=e.sets+(pi>0&&EXTRA.includes(x)?1:0);if(easy||w===1)sets=Math.max(2,e.sets-1);if(F)sets=easy?F.sets-1:F.sets;sets=allege(d,o.series??sets);const rest=o.repos??(F?90:e.rest);
   if(e.kind==='hold'){const sd=e.side?2:1;s.reps=Math.max(5,s.reps);const t=F?F.reps:s.reps;return{...r,sets,reps:t,defi:!!F,base:s.reps,rest,side:sd,sec:sets*sd*t+sets*(sd-1)*10+(sets-1)*rest}};
-  const cle=o.rythme||(F?'regulier':rythme(x,d,easy,w)),T=RYTHMES[cle],ph=tempo(e,cle,s.slow||0),reps=o.repetitions!=null?s.reps:(F?F.reps:T?Math.max(Math.min(e.lo,s.reps),Math.round(s.reps*T.k)):s.reps),pause=o.repos??(T&&T.repos?Math.max(rest,Math.min(90,rest+T.repos)):rest),one=ph.reduce((a,p)=>a+p[1],0),sd=e.side?2:1;
+  const ry=o.rythme||(F?'regulier':rythme(x,d,easy,w)),cle=e.sans?.includes(ry)?'regulier':ry,T=RYTHMES[cle],ph=tempo(e,cle,s.slow||0),reps=o.repetitions!=null?s.reps:(F?F.reps:T?Math.max(Math.min(e.lo,s.reps),Math.round(s.reps*T.k)):s.reps),pause=o.repos??(T&&T.repos?Math.max(rest,Math.min(90,rest+T.repos)):rest),one=ph.reduce((a,p)=>a+p[1],0),sd=e.side?2:1;
   return{...r,cle,ry:T,sets,reps,defi:!!F,base:s.reps,rest:pause,ph,one,side:sd,sec:sets*sd*reps*one+(sets*(sd-1))*10+(sets-1)*pause};
 }
 // Nom de la variante quand elle change l'exercice (« Tractions négatives »), et sa précision entre parenthèses.

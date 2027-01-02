@@ -3,7 +3,8 @@ const MUS = {pec:'Pectoraux et triceps', dos:'Dos et biceps', jam:'Cuisses', fes
 
 /* ph : phases d'une répétition [consigne, secondes, position départ, position fin]
    ecc : index de la phase de descente (celle que l'on ralentit pour progresser)
-   lvls : variantes, de la plus facile à la plus dure */
+   lvls : variantes, de la plus facile à la plus dure
+   sans : rythmes jamais proposés, le régulier les remplace ; « pause » retire aussi celle du contrôlé (docs/audit-durees.md) */
 const EXO = {
   rope:{n:'Corde à sauter',kind:'interval',pose:'rope',need:'rope',lvls:['30 s / 30 s','40 s / 20 s','45 s / 15 s','50 s / 10 s'],
     iv:[[30,30],[40,20],[45,15],[50,10]],rounds:10,bpm:110,
@@ -23,7 +24,7 @@ const EXO = {
   pushup:{n:'Pompes',mus:'pec',kind:'reps',pose:'pushup',sets:3,lo:6,hi:20,start:10,rest:90,ecc:0,lvls:['Pompes sur les genoux','Pompes'],poses:['pushupK','pushup'],lvl0:1,
     ph:[['Descends',2,0,1],['Tiens',.5,1,1],['Pousse',1,1,0]],
     cue:['Corps aligné de la tête aux talons','Coudes à environ 45° du buste','Poitrine à quelques centimètres du tapis'],err:'Laisser tomber le bassin en fin de série.'},
-  dips:{n:'Dips',mus:'pec',kind:'reps',pose:'dips',need:'dipbars',alt:'pushup',sets:3,lo:4,hi:15,start:5,rest:90,ecc:0,lvls:['Dips négatifs (remonte avec les pieds)','Dips à la chaise romaine'],
+  dips:{n:'Dips',mus:'pec',kind:'reps',pose:'dips',need:'dipbars',alt:'pushup',sets:3,lo:4,hi:15,start:5,rest:90,ecc:0,sans:['pause'],lvls:['Dips négatifs (remonte avec les pieds)','Dips à la chaise romaine'],
     ph:[['Descends',3,0,1],['Pousse',1,1,0]],
     cue:['Épaules basses, loin des oreilles','Descends jusqu’à avoir le bras parallèle au sol','Buste légèrement penché vers l’avant'],err:'Descendre trop bas et forcer sur l’épaule.'},
   press:{n:'Développé kettlebell',mus:'epa',kind:'reps',pose:'press',kb:1,sets:3,lo:5,hi:15,start:6,rest:90,side:1,ecc:2,lvls:['Développé à un bras'],
@@ -205,7 +206,7 @@ const TYPES = {tele:'Télétravail', bureau:'Au bureau', leger:'Légère', repos
    k : part des répétitions gardée, car un rythme lent en laisse faire moins ; repos : secondes de repos en plus, sans dépasser 90
    cad : cadence du cardio par rapport à la cadence de base */
 const RYTHMES = {
-  controle:{n:'Contrôlé',desc:3,tenue:1,effMin:1.5,k:.9,d:'Descente de 3 s et courte pause, pour poser le geste.'},
+  controle:{n:'Contrôlé',desc:3,tenue:1,effMin:1.5,k:.9,d:'Descente d’au moins 3 s, le plus souvent suivie d’une courte pause, pour poser le geste.'},
   regulier:{n:'Régulier',k:1,d:'Le rythme de base de l’exercice.'},
   dynamique:{n:'Dynamique',tenue:0,eff:.7,k:1,d:'Descente maîtrisée, puis remontée rapide sans pause.'},
   lent:{n:'Descente lente',plus:2,k:.8,repos:15,d:'Deux secondes de plus à la descente, un peu moins de répétitions.'},
@@ -247,6 +248,7 @@ const SRC = [
   {t:'Durée du repos',q:'9 études. Petit avantage probable à se reposer plus de 60 s. Pas de gain net détecté au-delà de 90 s.',u:'Repos réglés entre 60 et 90 s selon l’exercice.',c:'Singer et al., Frontiers in Sports and Active Living, 2024',l:'https://pubmed.ncbi.nlm.nih.gov/39205815/'},
   {t:'Durée d’une répétition',q:'8 études. La prise de muscle est comparable entre 0,5 et 8 s par répétition. Au-delà de 10 s, le résultat semble moins bon.',u:'Tous les rythmes restent à 8 s par répétition au plus. Les varier entretient l’intérêt et l’apprentissage, ce n’est pas une promesse de muscle en plus.',c:'Schoenfeld et al., Sports Medicine, 2015',l:'https://pubmed.ncbi.nlm.nih.gov/25601394/'},
   {t:'Descente lente, remontée rapide',q:'Revue de la littérature. Pour le muscle, l’association d’une descente plus lente et d’une remontée plus rapide paraît la plus favorable. Un rythme lent fait baisser le nombre de répétitions possibles.',u:'Les rythmes « descente lente » et « avec pause » demandent donc moins de répétitions. Les durées précises et leur ordre dans les phases sont mon choix.',c:'Wilk et al., Sports Medicine, 2021',l:'https://pmc.ncbi.nlm.nih.gov/articles/PMC8310485'},
+  {t:'Dips et épaule',q:'13 hommes entraînés. En bas des dips aux barres, l’épaule atteint 88 % de son extension maximale. Les auteurs pensent que cela peut surcharger une épaule peu préparée. Aucune blessure ni aucune pause n’a été étudiée.',u:'Aucune pause en bas des dips, par prudence et non sur preuve.',c:'McKenzie et al., Int J Environ Res Public Health, 2022',l:'https://pubmed.ncbi.nlm.nih.gov/36293792/'},
   {t:'Swing kettlebell',q:'21 hommes, 6 semaines. Force au demi-squat en hausse d’environ 10 %, détente verticale d’environ 20 %, comme avec des squats sautés.',u:'Le swing ouvre deux journées par semaine.',c:'Essai swing et squat sauté, PMID 22580981',l:'https://pubmed.ncbi.nlm.nih.gov/22580981/'},
   {t:'Corde à sauter',q:'40 étudiants, 8 semaines. La corde seule n’a pas fait baisser le poids de façon significative. Les groupes en restriction calorique ont perdu environ 1 kg de masse grasse.',u:'La corde sert le cardio. La perte de poids passe d’abord par le déficit calorique.',c:'Tang et al., Nutrients, 2021',l:'https://pmc.ncbi.nlm.nih.gov/articles/PMC8467906/'},
   {t:'Protéines',q:'49 études, 1 863 participants. Au-delà d’environ 1,6 g/kg/jour (intervalle de 1,0 à 2,2), pas de gain musculaire supplémentaire visible.',u:'Cible par défaut de 1,8 g/kg, dans cet intervalle, pour garder une marge en déficit.',c:'Morton et al., British Journal of Sports Medicine, 2018',l:'https://pubmed.ncbi.nlm.nih.gov/28698222/'},

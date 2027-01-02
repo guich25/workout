@@ -222,6 +222,34 @@ test('séries partielles : la série en cours compte dès une répétition, un s
   c.touche('next'); c.a.x('Player._skip(Player.active.r.one * 3.2)'); c.touche('close'); c.touche('garder'); assert.deepEqual(jour(c.a).sets, [3]);
   const m = seance('mob'); m.touche('next'); m.a.x('Player._skip(12)'); m.touche('next'); m.touche('close'); m.touche('garder'); assert.deepEqual(jour(m.a).sets, [12]);
 });
+// Dose d'un exercice dans un rythme imposé, comme le fait une semaine adaptée.
+const auRythme = (a, x, ry, d = 'ymd()') => a.json(`withOv(mondayOf(${d}), { ex: { ${x}: { rythme: '${ry}' } } }, () => rx('${x}', ${d}))`);
+test('dips : jamais de pause en bas, et le programme enregistré ne bouge pas', () => {
+  const a = pret(); a.x("Store.set(s => { s.prog.dips = { lvl: 1, reps: 10, slow: 1 }; })"); const prog = a.json('S().prog');
+  for (const ry of ['controle', 'regulier', 'dynamique', 'lent', 'pause']) assert.ok(auRythme(a, 'dips', ry).ph.every(p => p[2] !== p[3]), ry);
+  assert.deepEqual(auRythme(a, 'dips', 'controle').ph, [['Descends', 4, 0, 1], ['Pousse', 1.5, 1, 0]]);
+  const p = auRythme(a, 'dips', 'pause'), r = auRythme(a, 'dips', 'regulier'); assert.equal(p.cle, 'regulier'); assert.deepEqual([p.ph, p.reps, p.rest], [r.ph, r.reps, r.rest]);
+  // Douze semaines du programme, et non une semaine adaptée.
+  const J = a.json("Array.from({ length: 84 }, (_, i) => addD(S().start, i)).filter(d => blocs(d).includes('dips')).map(d => rx('dips', d))"); assert.ok(J.length > 12);
+  for (const q of J) { assert.notEqual(q.cle, 'pause'); assert.ok(!q.ph.some(p => p[0] === 'Tiens')); }
+  assert.ok(auRythme(a, 'pikeup', 'pause').ph.some(p => p[0] === 'Tiens' && p[1] === 2), 'les autres exercices gardent leur pause');
+  assert.doesNotMatch(auRythme(a, 'dips', 'controle').ry.d, /3 s et courte pause/, 'la fiche n’annonce pas une pause qui n’existe pas');
+  assert.match(a.x('JSON.stringify(SRC)'), /36293792/);
+  assert.deepEqual(a.json('S().prog'), prog);
+});
+test('dips : l’IA sait quels rythmes éviter, et une ancienne semaine adaptée avec une pause reste lisible', () => {
+  const a = pret(), lun = '2027-01-04', m = `'${lun}'`;
+  assert.match(a.x(`Coach.recap('2026-12-28', ${m})`), /- dips : .*sans le rythme pause/);
+  const base = a.json(`Coach.base(${m})`), lire = ry => { a.c.t = JSON.stringify({ ...base, exercices: { dips: { rythme: ry } } }); return a.json(`Coach.read(t, ${m})`); };
+  assert.match(lire('pause').err.join(), /rythme inconnu/); assert.equal(lire('controle').err, undefined);
+  a.x(`Store.set(s => { s.sem[${m}] = { ex: { dips: { rythme: 'pause' } } }; })`); assert.equal(a.x(`rx('dips', ${m}).cle`), 'regulier');
+});
+test('dips commencés avec une pause, avant la mise à jour : la séance reprend telle quelle', () => {
+  const s = seance('dips'); s.touche('next'); s.touche('fini'); const k = 'workout.seance', g = JSON.parse(s.a.disque[k]);
+  Object.assign(g.s.r, { cle: 'pause', reps: 4, one: 6, ph: [['Descends', 3, 0, 1], ['Tiens', 2, 1, 1], ['Pousse', 1, 1, 0]] }); s.a.disque[k] = JSON.stringify(g);
+  const b = couper(s, '2026-12-28T09:20:00'); b.a.x('Player.reprendre()'); const r = pas(b.a).r; assert.deepEqual([r.cle, r.reps, r.ph.length], ['pause', 4, 3]);
+  b.finir(); ressenti(b, 'good'); assert.equal(jour(b.a).ry, 'pause');
+});
 test('application fermée en pleine séance : reprise le jour même, à la même étape et à la même dose', () => {
   const s = seance('pushup'); s.touche('next'); s.touche('fini'); s.touche('minus'); s.touche('next');
   const av = pas(s.a); s.a.x('Store.set(s => { s.prog.pushup = { lvl: 2, reps: 5, slow: 0 }; s.eq = { calme: true }; }); Store.edit(ymd(), D => { D.court = 1; D.som = 0; })');
