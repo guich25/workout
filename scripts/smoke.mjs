@@ -387,12 +387,14 @@ console.log('ajout', await until('bouton Ajouter', () => toucher(AJOUTER), 8).ca
 let poses = 0; await voir(async () => (poses = await js('Native.R.widget({}).then(r => r.nombre)')) === 1);
 check('widget posé', poses === 1, String(poses));
 await figer();
-await js(`Native.R.programmer({ liste: [], jour: [{ id: 4343, titre: 'Boire un essai', corps: 'Bouteille 1', actes: ['done', 'later'], extra: { d: addD(ymd(), 1), id: 'w2', ids: ['w2'] }, at: Date.now() + 6e5 }, { id: 4344, titre: 'Action suivante', corps: 'Essai', actes: ['go', 'later'], extra: { d: addD(ymd(), 1), id: 'w3', ids: ['w3'] }, at: dt(addD(ymd(), 1)).setHours(9, 0, 0, 0) }] })`);
-adb('shell', 'input', 'keyevent', '3'); await sleep(3000);
+// Deux rappels groupés portent le numéro de l'action du widget : un geste sur elle doit laisser sonner l'autre action.
+await js(`{ const d = addD(ymd(), 1), at = dt(d).setHours(9, 0, 0, 0), groupe = (id, ids) => ({ id, titre: 'Groupe', corps: 'Essai', actes: ['done', 'later'], extra: { d, id: ids[0], ids }, at }), reste = (id, a) => ({ id, titre: 'Reste', corps: 'Essai', actes: ['done', 'later'], extra: { d, id: a, ids: [a] }, at: at + 36e6 });
+  Native.R.programmer({ liste: [groupe(4343, ['w2', 'w4']), groupe(4344, ['w3', 'w5'])], jour: [reste(4345, 'w4'), reste(4346, 'w5'), { id: 4343, titre: 'Boire un essai', corps: 'Bouteille 1', actes: ['done', 'later'], extra: { d: addD(ymd(), 1), id: 'w2', ids: ['w2'] }, at: Date.now() + 6e5 }, { id: 4344, titre: 'Action suivante', corps: 'Essai', actes: ['go', 'later'], extra: { d: addD(ymd(), 1), id: 'w3', ids: ['w3'] }, at: dt(addD(ymd(), 1)).setHours(9, 0, 0, 0) }] }) }`);
+adb('shell', 'input', 'keyevent', '3'); await sleep(3000); const groupes = alarmes();
 for (let i = 0; i < 3 && !/Boire un essai/.test(ecran()); i++) { adb('shell', 'input', 'swipe', '900', '1200', '150', '1200', '250'); await sleep(1500); }
 photo('21-widget'); check('widget affiché', /Boire un essai/.test(ecran()));
-console.log('coché', toucher(/est fait/i)); check('widget passé à la suite', await voir(() => /Action suivante/.test(ecran()))); photo('22-widget-apres');
-console.log('reporté', toucher(/30 min/i)); check('action de demain reportée de 9 h à 9 h 30 sur le widget', await voir(() => /Demain à 09:30/.test(ecran()))); check('application restée derrière', !devant());
+console.log('coché', toucher(/est fait/i)); check('widget passé à la suite', await voir(() => /Action suivante/.test(ecran()))); photo('22-widget-apres'); check('l’autre action du rappel garde son alarme', groupes >= 2 && alarmes() === groupes, `${groupes} puis ${alarmes()}`);
+console.log('reporté', toucher(/30 min/i)); check('action de demain reportée de 9 h à 9 h 30 sur le widget', await voir(() => /Demain à 09:30/.test(ecran()))); check('rappel reporté en plus de l’autre action', alarmes() === groupes + 1, `${groupes} puis ${alarmes()}`); check('application restée derrière', !devant());
 start(); check('action du widget reprise', await voir(() => js(`!!Store.day(addD(ymd(), 1)).done.w2`))); check('report du widget repris à la même heure', await voir(() => js(`(Store.day(addD(ymd(), 1)).shift || {}).w3 === 570`)), await js(`JSON.stringify(Store.day(addD(ymd(), 1)).shift)`));
 adb('shell', 'am', 'force-stop', PKG); start(); await attach(); await until('rappels programmés', () => js('Native.count > 20 && !Native.busy'), 20).catch(e => check(e.message, false));
 

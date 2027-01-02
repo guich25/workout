@@ -10,9 +10,13 @@ import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
+import android.service.notification.StatusBarNotification;
 import java.time.Instant;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -101,6 +105,54 @@ final class Alarmes {
         return fin > now ? Math.min(plus, fin) : plus;
     }
 
+    /**
+     * Actions qu'un rappel doit encore annoncer après un geste. Un rappel en regroupe plusieurs, le widget n'en montre qu'une.
+     * Un rappel d'une seule action se reconnaît à son numéro : les pauses d'une journée ont toutes le même nom.
+     */
+    static List<String> restants(int id, List<String> ids, int geste, List<String> traites) {
+        if (id != geste && ids.size() == 1) return ids;
+        List<String> n = new ArrayList<>(ids);
+        n.removeAll(traites);
+        return n;
+    }
+
+    /** Actions d'un rappel, ou liste vide s'il n'en porte pas (récap, glucides). */
+    private static List<String> ids(JSONObject r) {
+        JSONObject x = r.optJSONObject("extra");
+        JSONArray a = x == null ? null : x.optJSONArray("ids");
+        List<String> n = new ArrayList<>();
+        for (int i = 0; a != null && i < a.length(); i++) n.add(a.optString(i));
+        return n;
+    }
+
+    private static String date(JSONObject r) {
+        JSONObject x = r.optJSONObject("extra");
+        return x == null ? "" : x.optString("d");
+    }
+
+    /** Le même rappel sans les actions déjà traitées, avec les textes et le numéro de celles qui restent : voir build() dans www/native.js. */
+    static JSONObject reduire(JSONObject r, List<String> reste, JSONArray jour) throws JSONException {
+        List<JSONObject> l = new ArrayList<>();
+        for (int i = 0; i < jour.length(); i++) {
+            JSONObject o = jour.getJSONObject(i);
+            if (!date(o).equals(date(r)) || !reste.contains(o.getJSONObject("extra").optString("id"))) continue;
+            if (o.getInt("id") == r.getInt("id")) l.add(0, o);   // l'action principale reste devant
+            else l.add(o);
+        }
+        if (l.isEmpty()) return r;
+        JSONObject tete = l.get(0);
+        List<String> aussi = new ArrayList<>();
+        for (JSONObject o : l.subList(1, l.size())) aussi.add(o.getString("titre").toLowerCase(Locale.FRENCH));
+        JSONArray actes = new JSONArray();
+        if ((tete.optJSONArray("actes") + "").contains("\"go\"")) actes.put("go");
+        if (!reste.equals(List.of("kg"))) actes.put("done");   // un poids se saisit, il ne se coche pas
+        return new JSONObject(tete.toString())
+            .put("corps", tete.getString("corps") + (aussi.isEmpty() ? "" : ". Et aussi : " + String.join(", ", aussi)))
+            .put("actes", actes.put("later"))
+            .put("extra", new JSONObject(tete.getJSONObject("extra").toString()).put("ids", new JSONArray(reste)))
+            .put("at", r.getLong("at"));
+    }
+
     /** Met l'action en file pour la page web et range la notification. */
     static synchronized void noter(Context c, JSONObject r, String acte) throws JSONException {
         long now = System.currentTimeMillis(), at = report(now, r.optLong("at"), ZoneId.systemDefault());
@@ -110,15 +162,35 @@ final class Alarmes {
         if (acte.equals("later")) geste.put("at", at);
         file.put(geste);
         JSONArray l = lire(c, "liste"), n = new JSONArray();
-        for (int i = 0; i < l.length(); i++) if (l.getJSONObject(i).getInt("id") != id) n.put(l.getJSONObject(i));
-        manager(c).cancel(intention(c, r));
+        List<Integer> affiches = new ArrayList<>();
+        for (StatusBarNotification s : c.getSystemService(NotificationManager.class).getActiveNotifications()) affiches.add(s.getId());
+        retirer(c, r);
+        for (int i = 0; i < l.length(); i++) {
+            JSONObject e = l.getJSONObject(i);
+            List<String> avant = ids(e), reste = date(e).equals(date(r)) ? restants(e.getInt("id"), avant, id, ids(r)) : avant;
+            if (e.getInt("id") != id && reste.size() == avant.size()) {
+                n.put(e);
+                continue;
+            }
+            retirer(c, e);
+            if (reste.isEmpty()) continue;
+            JSONObject reduit = reduire(e, reste, lire(c, "jour"));
+            n.put(reduit);
+            if (e.getLong("at") > now) poser(c, reduit);
+            else if (affiches.contains(e.getInt("id"))) afficher(c, reduit);
+        }
         if (acte.equals("later")) {
             JSONObject plus = new JSONObject(r.toString()).put("at", at);
             n.put(plus);
             poser(c, plus);
         }
         prefs(c).edit().putString("file", file.toString()).putString("liste", n.toString()).putString("jour", suite(c, r, acte, at).toString()).commit();
-        c.getSystemService(NotificationManager.class).cancel(id);
+    }
+
+    /** Annule l'alarme d'un rappel et range sa notification. */
+    private static void retirer(Context c, JSONObject r) throws JSONException {
+        manager(c).cancel(intention(c, r));
+        c.getSystemService(NotificationManager.class).cancel(r.getInt("id"));
     }
 
     /** Liste du widget après une action : faite, elle disparaît ; reportée, elle revient à l'heure du report. */

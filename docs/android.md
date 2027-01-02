@@ -36,7 +36,7 @@ Les autorisations sont dans `AndroidManifest.xml`. `allowBackup` y est à `false
 
 ## Rappels
 
-`Alarmes.java` garde la liste des rappels et les réveils. « C'est fait » et « Dans 30 min » sont notés sans ouvrir l'application, dans une file que la page relit à son ouverture. Les réveils sont remis en place après un redémarrage du téléphone ou une mise à jour.
+`Alarmes.java` garde la liste des rappels et les réveils. « C'est fait » et « Dans 30 min » sont notés sans ouvrir l'application, dans une file que la page relit à son ouverture. Les réveils sont remis en place après un redémarrage du téléphone ou une mise à jour. Une notification peut regrouper plusieurs actions et ses boutons valent pour toutes ; le widget n'en montre qu'une, et le rappel des autres reste à son heure.
 
 Ils sont programmés 7 jours à l'avance et renouvelés à chaque ouverture ou modification. Un geste fait depuis une notification passe par `App.geste`, comme dans la page.
 

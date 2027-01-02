@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.List;
 import org.junit.Test;
 
 /** « Dans 30 min » : la page applique la même règle aux gestes notés sans heure, voir geste() dans www/app.js. */
@@ -35,5 +36,24 @@ public class AlarmesTest {
         assertEquals(a(0, 23, 55), Alarmes.report(a(0, 23, 40), a(0, 23, 15), ZONE));
         // 23 h 55 déjà passé : le rappel sonne quand même, après minuit.
         assertEquals(a(1, 0, 27), Alarmes.report(a(0, 23, 57), a(0, 23, 40), ZONE));
+    }
+
+    /** Le widget montre une action, un rappel en regroupe plusieurs sous le numéro de la principale (ici 7). */
+    @Test
+    public void unGesteDuWidgetLaisseLesAutresActionsDuRappel() {
+        assertEquals(List.of("w0"), Alarmes.restants(7, List.of("crea", "w0"), 7, List.of("crea")));
+        assertEquals(List.of("crea", "f1"), Alarmes.restants(7, List.of("crea", "w0", "f1"), 8, List.of("w0")));
+    }
+
+    @Test
+    public void unBoutonDeLaNotificationVautPourToutLeRappel() {
+        assertEquals(List.of(), Alarmes.restants(7, List.of("crea", "w0"), 7, List.of("crea", "w0")));
+    }
+
+    /** Toutes les pauses d'une journée portent le même nom : seul le numéro les distingue. */
+    @Test
+    public void unePauseNEffacePasLesSuivantes() {
+        assertEquals(List.of("pause"), Alarmes.restants(22, List.of("pause"), 21, List.of("pause")));
+        assertEquals(List.of(), Alarmes.restants(21, List.of("pause"), 21, List.of("pause")));
     }
 }
