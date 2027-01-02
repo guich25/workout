@@ -55,12 +55,14 @@ const proche=(l,m)=>l.reduce((a,s)=>Math.abs(s.time-m)<Math.abs(a.time-m)?s:a,l[
 const repasDe=(f,l)=>{const s=l.find(s=>s.id===f.r);if(s)return s;const h=new Date(f.at||Date.now());return proche(l,h.getHours()*60+h.getMinutes())};
 const sansKcal=f=>f.k==null||!f.k&&!f.id; // avant les produits, des calories non saisies étaient enregistrées à 0
 const details=(d,id)=>(Store.day(d).food||[]).filter(f=>f.r===id);
-function ajouter(l,r){const d=ymd(),o=clone(Store.day(d)),s=repasDu(d).find(z=>z.id===r),at=Date.now();
+// Ajouter et retirer rendent leur annulation : elle ne touche que ces aliments et leur repas, le reste du jour a pu changer entre-temps.
+function ajouter(l,r){const d=ymd(),{done:{[r]:fait},skip}=Store.day(d),s=repasDu(d).find(z=>z.id===r),at=Date.now();
   Store.edit(d,D=>{D.food=D.food||[];l.forEach((f,i)=>D.food.push({...f,...(s?{r}:{}),at:at+i}));if(s){if(!D.done[r])D.done[r]={at:dateDe(d,r),l:1};if(D.skip)delete D.skip[r]}});
-  return()=>Store.edit(d,D=>{for(const k in D)delete D[k];Object.assign(D,o)})}
+  return()=>Store.edit(d,D=>{D.food=(D.food||[]).filter(f=>!(f.at>=at&&f.at<at+l.length));if(!s)return;if(fait)D.done[r]=fait;else delete D.done[r];if(skip&&skip[r])(D.skip=D.skip||{})[r]=skip[r]})}
 const ligne=(p,q)=>({n:p.n,id:p.id,q,u:un(p),g:Math.round(p.p*cent(p,q)*10)/10,k:kc(p,q)==null?null:Math.round(kc(p,q))});
 // Le repas coché tout seul par son premier aliment se décoche avec le dernier.
-function retirer(i){const d=ymd();Store.edit(d,D=>{const[f]=D.food.splice(i,1);if(f&&f.r&&D.done[f.r]&&D.done[f.r].l&&!D.food.some(z=>z.r===f.r))delete D.done[f.r]})}
+function retirer(i){const d=ymd(),f=(Store.day(d).food||[])[i];if(!f)return;const fait=f.r&&Store.day(d).done[f.r];Store.edit(d,D=>{D.food.splice(i,1);if(fait&&fait.l&&!D.food.some(z=>z.r===f.r))delete D.done[f.r]});
+  return()=>Store.edit(d,D=>{(D.food=D.food||[]).splice(i,0,f);if(fait&&!D.done[f.r])D.done[f.r]=fait})}
 const sauf=(D,s)=>s.skip||s.done&&!s.done.l&&s.done.k>0;
 /* Jour complet : petit-déjeuner, déjeuner et dîner notés avec leurs calories, ou passés. La collation est facultative. */
 function complet(d){const D=Store.day(d),F=D.food||[];if(F.some(sansKcal))return false;const l=repasDu(d),vus=new Set(F.map(f=>repasDe(f,l).id));
@@ -167,7 +169,7 @@ const ACT={
   mgm:b=>{const p=produit(F.id),i=+b.dataset.k;F.m=i;F.n=i<p.m.length?1:Math.max(1,Math.round(p.m[0][1]/pas(p)));App.render()},
   mgn:b=>{const p=produit(F.id),{libre}=choix(p),t=libre?1:.5,n=F.n+t*b.dataset.k,max=3000/(libre?pas(p):p.m[F.m][1]);F.n=Math.max(t,Math.min(Math.max(t,max),n));App.render()},
   mgok:()=>{const p=produit(F.id),{q}=choix(p),l=ligne(p,q),s=cible();App.racine();ajoute([l],s.id,`${p.n} ajouté ${au(s)}, ${kcal(l.k)}`)},
-  mgli:b=>fiche(+b.dataset.i),mgret:b=>{const i=+b.dataset.i,o=clone(Store.day(ymd())),d=ymd();retirer(i);App.shut();App.render();App.toast('Aliment retiré.',()=>Store.edit(d,D=>{for(const k in D)delete D[k];Object.assign(D,o)}))},
+  mgli:b=>fiche(+b.dataset.i),mgret:b=>{const f=retirer(+b.dataset.i);App.shut();App.render();App.toast('Aliment retiré.',f)},
   mged:()=>editer(produit(F.id)),mgneuf:()=>editer({id:'p'+Date.now(),n:F.q,r:RAYON[F.ray]?F.ray:'e',u:'g',k:null,p:null,s:null,f:null,m:[['Portion',100]]}),
   // 10 g comptés pour 1 cl, dans les deux sens.
   mgu:b=>{const e=lire(),u=b.dataset.k,x=(u==='cl')-(e.u==='cl');e.m=e.m.map(([n,q])=>[n,x>0?q/10:x<0?q*10:q]);e.u=u;App.render()},

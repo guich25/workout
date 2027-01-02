@@ -46,6 +46,18 @@ test('ajouter un aliment coche son repas, compte une fois, et tout s’annule', 
   assert.equal(a.json('Store.day(ymd()).food').length, 1); a.x('Manger.ACT.mgret({ dataset: { i: 0 } })'); assert.equal(f1(), null);
 });
 
+test('annuler un ajout ou un retrait : seul l’aliment bouge, ce qui est coché entre-temps reste', () => {
+  const a = pret('2026-12-28T12:40:00'), j = () => a.json('Store.day(ymd())'), annule = () => a.c.document.querySelector('#toast').querySelector('button').onclick();
+  const eau = id => a.x(`Store.edit(ymd(), D => { D.done.${id} = { at: Date.now() }; })`), noms = () => (j().food || []).map(f => f.n);
+  a.x("Store.edit(ymd(), D => { D.skip = { f1: 1 }; }); Manger.ACT.mgrep({ dataset: { r: 'f1' } }); Manger.ACT.mgplus({ dataset: { k: 'c36018' } })"); eau('w0'); annule();
+  assert.deepEqual([noms(), !!j().done.w0, !!j().done.f1, j().skip], [[], true, false, { f1: 1 }]);
+  a.x("Store.edit(ymd(), D => { D.done.f1 = { at: 1, g: 30 }; }); globalThis.undo = Manger.ajouter([{ n: 'Riz', g: 5, k: 200 }], 'f1')"); eau('w1'); a.x('undo()');
+  assert.deepEqual([noms(), !!j().done.w1, j().done.f1], [[], true, { at: 1, g: 30 }]);
+  a.x("Store.edit(ymd(), D => { D.done = {}; }); Manger.ajouter([{ n: 'Riz', g: 5, k: 200 }], 'f1')"); a.avancer('2026-12-28T12:41:00'); a.x("Manger.ajouter([{ n: 'Skyr', g: 15, k: 90 }], 'f2')"); a.avancer('2026-12-28T12:42:00'); a.x("Manger.ajouter([{ n: 'Thon', g: 26, k: 115 }], 'f3')");
+  const avant = j(); a.x('Manger.ACT.mgret({ dataset: { i: 1 } })'); assert.equal(j().done.f2, undefined); eau('w2'); annule();
+  assert.deepEqual([j().food, j().done.f2, !!j().done.w2], [avant.food, avant.done.f2, true]);
+});
+
 test('centilitres et pièces : la quantité devient la bonne valeur', () => {
   const a = pret(), f = () => a.json('Store.day(ymd()).food').pop();
   a.x("Manger.ACT.mgplus({ dataset: { k: 'c2070' } })"); assert.deepEqual([f().q, f().u, f().k], [20, 'cl', 91]);
