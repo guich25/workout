@@ -1,4 +1,5 @@
 // Règles qui peuvent faire perdre des données ou donner un mauvais conseil. Lancer : npm test
+import vm from 'node:vm';
 import { inflateSync } from 'node:zlib';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -1306,10 +1307,46 @@ test('tractions : la fiche donne la position des mains de la variante actuelle, 
   a.x("globalThis.perso = Exos.creer({ n: 'Tractions prise serrée', base: 'pullup', sets: 3, start: 5, rest: 90 }); Exos.poser()"); assert.doesNotMatch(fiche(a.x('perso')), /paumes vers|undefined/); assert.match(fiche(a.x('perso')), /prise serrée/);
 });
 
-// La démonstration et le texte doivent rester d'accord : x devant, paume (an) vers l'avant ou vers soi, a[2] écart du poignet au milieu du corps.
+// La démonstration et le texte doivent rester d'accord : x devant, paume (an, bn) vers l'avant ou vers soi, a[2] écart du poignet au milieu du corps.
 test('tractions : le texte suit la démonstration', () => {
-  const a = pret(), P = a.json('[P3.pullup, P3.pullupS].flatMap(p => [p.A, p.B]).map(f => [f.an[0], f.a[2]])');
-  assert.deepEqual(P.map(p => p[0]), [1, 1, -1, -1]); assert.ok(P[0][1] > P[2][1]);
+  const a = pret(), P = a.json('["pullup", "pullupS", "pullupA", "pullupL"].map(k => [P3[k].A, P3[k].B].map(f => [f.an[0], (f.bn || f.an)[0], f.a[2]]))');
+  assert.deepEqual(P.map(([A, B]) => [A[0], A[1], B[0], B[1]]), [[1, 1, 1, 1], [-1, -1, -1, -1], [1, -1, 1, -1], [1, 1, 1, 1]]);
+  const [pro, sup, alt, large] = P.map(([A]) => A[2]); assert.ok(pro > alt && pro > sup && large > pro * 1.3);
+});
+
+test('tractions : la fiche montre les quatre prises et leur consigne, sans changer les niveaux', () => {
+  const a = pret(); a.x("for (const p in P3) if (p !== 'corps') delete P3[p]; App.exo('pullup')");
+  const html = a.x("document.querySelector('#sheet').innerHTML"); for (const t of ['Pronation', 'Supination', 'Alternée', 'Large']) assert.ok(html.includes('>' + t + '</button>'), t);
+  const zone = a.c.document.getElementById('fiche'); let montre = 'pullup';
+  const vue = k => { a.ecoute.click[0]({ target: { closest: () => ({ dataset: { a: 'prise', x: montre, k } }) } }); montre = k; return zone.innerHTML; };
+  assert.match(vue('pullupA'), /data-k="pullupA" aria-pressed="true"[^]*une paume face à l’avant, l’autre face à toi/); assert.match(vue('pullupL'), /data-k="pullupL" aria-pressed="true"[^]*nettement plus écartées/); assert.match(vue('pullup'), LARGE);
+  assert.deepEqual(a.json('EXO.pullup.poses'), ['pullup', 'pullupS', 'pullup']); assert.equal(a.x("rx('pullup').pose"), 'pullup'); assert.equal(a.x("EXO.pullup.lvls.length"), 3);
+});
+
+// Le corps 3D réel, peau comprise : distance de chaque partie de la main à la surface de la barre, en millimètres.
+test('tractions : les mains entourent la barre, du bon côté et à la bonne largeur', () => {
+  const c = { window: {}, document: {}, atob }; vm.createContext(c);
+  vm.runInContext(['corps-data', 'poses', 'corps', 'erreurs'].map(f => readFileSync(new URL(`../www/${f}.js`, import.meta.url), 'utf8')).join('\n') + ';globalThis.r = { Corps, CORPS, P3 }', c);
+  const { Corps, CORPS, P3 } = c.r, os = CORPS.os, n = CORPS.n, b = Buffer.from(CORPS.b, 'base64'), J = b.subarray(n * 9), W = b.subarray(n * 14), ix = Object.fromEntries(os.map((o, i) => [o[0], i])), parts = {};
+  for (let i = 0; i < n; i++) { const k = [0, 1, 2, 3].reduce((m, j) => W[i * 4 + j] > W[i * 4 + m] ? j : m, 0), q = os[J[i * 4 + k]][0].match(/^(hand|index|middle|ring|pinky|thumb)(_0[123])?_([rl])$/); if (q) (parts[q[1] + (q[2] || '') + q[3]] ??= []).push(i); }
+  const tourne = (T, k, v) => [0, 1, 2].map(r => T.P[k][r] + [0, 1, 2].reduce((s, j) => s + T.W[k][j][r] * (v[j] - os[k][2 + j]), 0));
+  const peau = (T, i) => { const o = [0, 0, 0], v = [0, 1, 2].map(j => b.readInt16LE(i * 6 + j * 2) * CORPS.k); for (let j = 0; j < 4; j++) { const w = W[i * 4 + j] / 255; if (w) tourne(T, J[i * 4 + j], v).forEach((x, r) => o[r] += x * w); } return o; };
+  const Y = 2.285, R = .016, loin = (T, p) => 1000 * Math.min(...parts[p].map(i => { const q = peau(T, i); return Math.hypot(q[0], q[1] - Y) - R; }));
+  // sens des paumes (droite, gauche) et distance entre les mains rapportée à celle des épaules
+  const ATTENDU = { pullup: [1, 1, 1.3, 1.6], pullupS: [-1, -1, .9, 1.05], pullupA: [1, -1, .9, 1.1], pullupL: [1, 1, 1.9, 2.1] }, epaules = 2 * os[ix.upperarm_r][4];
+  for (const [nom, [d, g, min, max]] of Object.entries(ATTENDU)) for (const p of [nom, nom + '!']) for (const t of [0, .25, .5, .75, 1]) {
+    const T = Corps.solve(Corps.frame(p, t)), os_ = k => T.P[ix[k]], ou = `${p} ${t}`, large = (os_('middle_01_r')[2] - os_('middle_01_l')[2]) / epaules; assert.ok(large > min && large < max, `${ou} écart ${large}`);
+    for (const [s, sens] of [['r', d], ['l', g]]) {
+      const bout = f => tourne(T, ix[f + '_03_' + s], os[ix[f + '_03_' + s]].slice(5)), m = loin(T, 'hand' + s); assert.ok(m > -6 && m < 4, `${ou} ${s} paume ${m}`);
+      for (const f of ['index', 'middle', 'ring', 'pinky']) {
+        const l = [1, 2, 3].map(i => loin(T, `${f}_0${i}${s}`)); assert.ok(Math.min(...l) > -9 && Math.max(...l) < 4, `${ou} ${s} ${f} ${l}`);
+        assert.ok(os_(`${f}_01_${s}`)[0] * sens < -.016 && bout(f)[0] * sens > .016, `${ou} ${s} ${f} : d'un côté de la barre à l'autre`);
+      }
+      const l = Math.min(loin(T, 'thumb_02' + s), loin(T, 'thumb_03' + s)), q = bout('thumb'); assert.ok(l > -4 && l < 5, `${ou} ${s} pouce ${l}`); assert.ok(q[0] * sens > .03 && os_('thumb_02_' + s)[1] < Y - R, `${ou} ${s} pouce : il passe sous la barre et se referme devant`);
+      const poignet = os_('hand_' + s), coude = os_('lowerarm_' + s), v = (a, b) => a.map((x, i) => x - b[i]), u = v(poignet, coude), w = v(os_('middle_01_' + s), poignet), angle = Math.acos(u.reduce((x, y, i) => x + y * w[i], 0) / Math.hypot(...u) / Math.hypot(...w)) * 180 / Math.PI;
+      if (p === nom) assert.ok(angle < 40, `${ou} ${s} poignet plié de ${angle}°`);
+    }
+  }
 });
 
 test('voix du coach : la française naturelle d’abord, et le choix est gardé', async () => {

@@ -1,7 +1,7 @@
 // L'erreur la plus fréquente de chaque exercice, dessinée en 3D : écarts appliqués aux images clés de poses.js.
 // Une liste suit l'ordre des images ; un objet seul s'applique à toutes. z : zone montrée en rouge. Un exercice absent n'a pas d'erreur visible à l'œil.
 const FAUTE=(()=>{
-  const creux={c:-34,t:-74},GI={fe:[1,0,-.03]};
+  const creux={c:-34,t:-74},GI={fe:[1,0,-.03]},BAL={e:[{p:[.26,1.26],t:-22,F:[34,3,10]},{p:[-.30,1.55],t:4,F:[-26,3,50]}],z:['del'],d:'Le corps se balance'};
   return{
     pushup:{e:[{p:[.10,.30],t:64,c:-30,h:4},{p:[.13,.20],t:82,c:-26}],z:['lom'],d:'Le bassin s’affaisse'},
     pushupK:{e:[{p:[.15,.315],t:53,c:-26},{p:[.215,.215],t:79,c:-24}],z:['lom'],d:'Le bassin s’affaisse'},
@@ -13,8 +13,10 @@ const FAUTE=(()=>{
     swing:{e:[{p:[-.12,.56],t:26,h:-8,C:[.16,-.47,.045],ae:[-.4,-1,.6]},{p:[-.06,.74],t:14},{}],z:['qua','del'],d:'Un squat au lieu d’un mouvement de hanches',az:28},
     row:{e:[{},{tw:42,a:[.03,.86,.26]}],z:['lom','obl'],d:'Le buste tourne pour aider le bras'},
     press:{e:[{},{c:-30,t:-6,h:-6,p:[.05,.92]}],z:['lom'],d:'Le bas du dos se cambre',az:-18},
-    pullup:{e:[{p:[.26,1.26],t:-22,F:[34,3,10]},{p:[-.30,1.55],t:4,F:[-26,3,50]}],z:['del'],d:'Le corps se balance',az:-20},
-    pullupS:{e:[{p:[.26,1.26],t:-22,F:[34,3,10]},{p:[-.30,1.55],t:4,F:[-26,3,50]}],z:['del'],d:'Le corps se balance',az:14},
+    pullup:{...BAL,az:-20},
+    pullupS:{...BAL,az:14},
+    pullupA:{...BAL,az:14},
+    pullupL:{...BAL,az:-20},
     dips:{e:[{},{p:[-.13,.98],t:30}],z:['del'],d:'Descente trop basse, l’épaule force'},
     knee:{e:[{F:[-30,2,30],t:6},{t:-4,c:-6,F:[76,3,40]}],z:['lom'],d:'Les jambes se balancent',az:18},
     deadbug:{e:[{},{...creux,p:[0,.125],A:[148,4,2],F:[106,2,90],G:[27,1,4]}],z:['lom'],d:'Le dos se creuse',az:10},

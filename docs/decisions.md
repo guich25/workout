@@ -30,6 +30,19 @@ En semaine 12, l'écran du jour propose de refaire les tests, puis ouvre le bila
 
 `previ.js` donne toujours une fourchette. Le poids part de deux calculs publiés, puis la tendance des pesées prend le dessus. Les répétitions partent de gains moyens publiés (`GAIN`), réduits selon la part de blocs faits, puis se recentrent sur les tests. Une mesure sans étude trouvée attend deux tests. `programme()` rejoue les règles de progression jusqu'à la fin du cycle. Ne pas ajouter de gain sans source.
 
+## Prises de traction
+
+La fiche des tractions montre quatre prises. Les niveaux n'en utilisent que deux : les prises alternée et large se regardent, sans changer le niveau, la progression ni les données. Écartement mesuré entre les milieux des mains, rapporté à la distance entre les épaules :
+
+| Prise | Paumes | Écartement | Source |
+|---|---|---|---|
+| Pronation | vers l'avant | 1,45 | 1,5 dans [Snarr et al., 2017](https://pubmed.ncbi.nlm.nih.gov/28828073/) |
+| Supination | vers soi | 0,95 | largeur d'épaules environ dans [Prinold et Bull, 2016](https://pubmed.ncbi.nlm.nih.gov/26383875/) |
+| Alternée | une de chaque côté | 1 | sens : [weighttraining.guide](https://weighttraining.guide/exercises/mixed-grip-pull-up), qui demande aussi d'échanger les mains ; écartement : un choix |
+| Large | vers l'avant | 2 | 2, mais au tirage vertical, dans [Andersen et al., 2014](https://pubmed.ncbi.nlm.nih.gov/24662157/) |
+
+Le pouce fait le tour de la barre : c'est un choix, d'autres prises existent.
+
 ## Récupération, défis, photos et musique
 
 Un cycle cétogène fausse la balance : ses pesées et celles des 7 jours suivants sont retirées de la tendance, de la moyenne et de la preuve du mois (`Ceto.nets`). L'eau prévue vient d'une étude de 7 jours, puis des cycles passés. La graisse prévue reste celle du déficit, sans bonus.

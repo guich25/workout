@@ -101,7 +101,7 @@ const FIG={
   boxOf:n=>FIG.low.test(n)?'22 62 160 98':/hipflex|lunge|bulg|pike|calf|inch|march/.test(n)?'20 6 160 152':'20 -34 160 192',
   tag(name,t,cls=''){if((Rendu.ok||FIG.d3)&&Corps.has(name))return `<canvas class="fig c3 ${cls}" data-pose="${name}" data-t="${t}" aria-hidden="true"></canvas>`;return `<svg class="fig ${cls}" viewBox="${FIG.boxOf(name)}" data-pose="${name}" aria-hidden="true">${FIG.svg(name,t)}</svg>`},
 };
-POSE.closep=POSE.pushup;POSE.pullupS=POSE.pullup;
+POSE.closep=POSE.pushup;POSE.pullupS=POSE.pullupA=POSE.pullupL=POSE.pullup;
 // Sans 3D, un geste proche sert d'illustration.
 for(const[k,v]of Object.entries({squat:'jsquat',penche:'rdl',ouvre:'reach',isch:'inch',quad:'calf',fente:'lunge',genoux:'bridge',triceps:'reach',declin:'pushup',archer:'pushup',pistolc:'bulg',pistol:'bulg',pikeup:'pike',atr:'pike',hspu:'pike',lsitg:'knee',lsit:'knee',slunge:'lunge',skier:'high',popsquat:'goblet',sprint:'high',slrdl:'rdl',brow:'row',gcurl:'goblet',triext:'press',crushp:'pushup'}))POSE[k]=POSE[k]||POSE[v];
 POSE.lungec=POSE.slunge={...POSE.lunge,kb:null};POSE.popsquat={...POSE.goblet,kb:null};

@@ -17,6 +17,10 @@ const Corps=(()=>{
   const LIMB={};for(const s of['l','r']){LIMB['a'+s]=chain('upperarm_'+s,'lowerarm_'+s,'hand_'+s);LIMB['j'+s]=chain('thigh_'+s,'calf_'+s,'foot_'+s,[1,0,0]);
     const w=H0[ix['hand_'+s]],d=unit(sub(H0[ix['middle_01_'+s]],w)),k=sub(H0[ix['index_01_'+s]],H0[ix['pinky_01_'+s]]);let n=unit(cross(d,k));if(s==='r')n=mul(n,-1);LIMB['m'+s]={d,n:orth(n,d)}}
 
+  // Main fermée sur la barre de 32 mm (champ « barre » d'une pose), penchée de 6° vers le pouce : angles cherchés pour que chaque doigt et le pouce la touchent.
+  // Par doigt : écart qui le rend parallèle aux autres, puis ses trois flexions. Pouce : rotation de la base (doigts, paume, charnière), puis deux flexions.
+  const BARRE={index:[12.5,57,16,55],middle:[-1,57,38,42],ring:[-11.6,57,22,52],pinky:[-18.8,40,15,35],pouce:[-8,9,22,36,8]};
+
   const MIR=v=>v&&[v[0],v[1],-v[2]];
   // bras et jambes d'une image : complète le côté gauche par symétrie
   function full(f){const o={t:0,c:0,h:0,tw:0,hy:0,cu:.25,fp:0,gp:f.fp||0,...f};
@@ -76,7 +80,9 @@ const Corps=(()=>{
         // la moitié de la rotation du poignet part dans l'avant-bras
         const a=ap(fw,M.n),pa=orth(a,R.d2),pb=orth(ap(hw,M.n),R.d2),tw=Math.atan2(dot(cross(pa,pb),R.d2),dot(pa,pb))/D;fw=mm(rot(R.d2,clamp(tw,-150,150)*.55),fw)}
       put(lo,fw);put(ha,hw);
-      const cu=f['cu'+s]??f.cu;for(const n of['index','middle','ring','pinky']){let m=hw;const a0=unit(cross(M.d,M.n));for(let i=1;i<4;i++){m=mm(m,rot(a0,cu*(i===1?68:i===2?95:55)*(1)));put(`${n}_0${i}_${s}`,m)}}
+      const cu=f['cu'+s]??f.cu,a0=unit(cross(M.d,M.n)),ab=ap(rot(M.n,6*z),a0);for(const n of['index','middle','ring','pinky']){const B=f.barre&&BARRE[n],S=B?rot(M.n,B[0]*z):ID;let m=hw;for(let i=1;i<4;i++){m=mm(m,rot(B?ab:a0,B?B[i]:cu*(i===1?68:i===2?95:55)));put(`${n}_0${i}_${s}`,B?mm(m,S):m)}}
+      if(f.barre){const B=BARRE.pouce,h=i=>H0[ix[`thumb_0${i}_${s}`]],o=OS[ix['thumb_03_'+s]],ch=unit(cross(sub(h(3),h(2)),sub([o[5],o[6],o[7]],h(3)))),v=add(add(mul(M.d,B[0]*z),mul(M.n,B[1]*z)),mul(a0,B[2]));
+        let m=mm(hw,rot(v,len(v)));for(let i=1;i<4;i++){if(i>1)m=mm(m,rot(ch,B[i+1]));put(`thumb_0${i}_${s}`,m)}continue}
       // le pouce se referme vers le milieu des doigts
       const t0=unit(sub(H0[ix['thumb_03_'+s]],H0[ix['thumb_01_'+s]])),t1=unit(sub(add(H0[ix[ha]],add(mul(M.d,.10),mul(M.n,.045))),H0[ix['thumb_01_'+s]])),tx=unit(cross(t0,t1)),tg=Math.acos(clamp(dot(t0,t1),-1,1))/D;
       let m=hw;for(let i=1;i<4;i++){m=mm(m,rot(tx,cu*(i===1?tg*.9:i===2?30:40)));put(`thumb_0${i}_${s}`,m)}}

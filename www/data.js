@@ -31,8 +31,10 @@ const EXO = {
     ph:[['Pousse',1,0,1],['Tiens',.5,1,1],['Descends',2,1,0]],
     cue:['Serre les fessiers, côtes rentrées','Pousse vers le plafond, bras près de l’oreille','Contrôle la descente jusqu’à l’épaule'],err:'Cambrer le bas du dos pour finir le mouvement.'},
   pullup:{n:'Tractions',mus:'dos',kind:'reps',pose:'pullup',need:'bar',alt:'row',sets:4,lo:3,hi:12,start:3,rest:90,ecc:1,poses:['pullup','pullupS','pullup'],lvls:['Tractions négatives (monte avec un appui)','Tractions en supination','Tractions en pronation'],
-    // position des mains, selon la démonstration de la variante
-    mains:{pullup:'Mains un peu plus écartées que les épaules, paumes vers l’extérieur, face à l’avant',pullupS:'Mains à largeur d’épaules, paumes vers l’intérieur, face à toi'},
+    // position des mains, selon la démonstration de la variante ; prises : celles que la fiche montre, les niveaux n'en utilisent que deux
+    mains:{pullup:'Mains un peu plus écartées que les épaules, paumes vers l’extérieur, face à l’avant',pullupS:'Mains à largeur d’épaules, paumes vers l’intérieur, face à toi',
+      pullupA:'Mains à largeur d’épaules, une paume face à l’avant, l’autre face à toi. Échange les deux mains à la série suivante',pullupL:'Mains nettement plus écartées que les épaules, environ deux fois leur largeur, paumes vers l’extérieur, face à l’avant'},
+    prises:{pullup:'Pronation',pullupS:'Supination',pullupA:'Alternée',pullupL:'Large'},
     ph:[['Tire',1,0,1],['Descends',3,1,0]],
     cue:['Abaisse les épaules avant de tirer','Amène la poitrine vers la barre','Descends lentement, bras presque tendus'],err:'Se balancer pour passer le menton.'},
   row:{n:'Rowing kettlebell',mus:'dos',kind:'reps',pose:'row',kb:1,sets:3,lo:8,hi:20,start:10,rest:75,side:1,ecc:2,lvls:['Rowing à un bras'],
@@ -295,4 +297,6 @@ const SRC = [
   {k:'ceto',t:'Définition et repères',q:'Prise de position de l’ISSN : moins de 50 g de glucides par jour, ou au moins 0,5 mmol/L de cétones dans le sang.',u:'Repère affiché pour le plafond et les cétones.',c:'Leaf et al., Journal of the International Society of Sports Nutrition, 2024',l:'https://pmc.ncbi.nlm.nih.gov/articles/PMC11212571'},
   {k:'ceto',t:'Précautions du régime cétogène',q:'Synthèse des contre-indications et des interactions. Attention avec les traitements du diabète et de la tension, les maladies des reins, du foie et du pancréas, la grossesse. Fatigue, maux de tête et nausées possibles au début.',u:'Liste montrée avant de lancer un cycle.',c:'Dyńka et al., Annals of Medicine, 2026',l:'https://pmc.ncbi.nlm.nih.gov/articles/PMC12777878/'},
   {t:'Réponses individuelles',q:'585 personnes, même programme de 12 semaines sur un bras. Les gains de force vont de 0 à +250 %.',u:'Rappelle qu’une moyenne d’étude ne prédit pas ton résultat.',c:'Hubal et al., Medicine and Science in Sports and Exercise, 2005',l:'https://pubmed.ncbi.nlm.nih.gov/15947721/'},
+  {t:'Prises de traction',q:'11 pratiquants. Prises comparées : paumes vers l’avant et mains à largeur d’épaules environ, paumes vers l’avant et mains larges, paumes vers soi et mains à largeur d’épaules environ. Les prises large et vers soi donnent des mouvements de l’omoplate associés à plus de risque de conflit à l’épaule.',u:'Le sens des mains du mannequin suit ces prises. Pour la prise alternée, aucune étude trouvée : la largeur d’épaules est mon choix.',c:'Prinold et Bull, Journal of Science and Medicine in Sport, 2016',l:'https://pubmed.ncbi.nlm.nih.gov/26383875/'},
+  {t:'Écartement des mains',q:'15 hommes, au tirage vertical, paumes vers l’avant : mains à 1, 1,5 et 2 fois la largeur des épaules pour les prises étroite, moyenne et large.',u:'Le mannequin montre environ 1,5 fois en pronation, comme dans une étude sur les tractions (Snarr et al., 2017), et 2 fois en prise large.',c:'Andersen et al., Journal of Strength and Conditioning Research, 2014',l:'https://pubmed.ncbi.nlm.nih.gov/24662157/'},
 ];
