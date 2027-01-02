@@ -659,7 +659,7 @@ test('sauvegarde : aller-retour identique, fichier abîmé refusé, balises reti
 
 test('stockage : copie illisible mise de côté, mémoire pleine signalée', () => {
   const a = app(undefined, { memoire: { 'workout.v1': '{"state":{"po' } }); a.x(PROFIL);
-  assert.equal(a.disque['workout.v1.illisible'], '{"state":{"po');
+  assert.equal(a.disque['workout.v1.illisible'], '{"state":{"po'); assert.match(a.x("document.querySelector('#toast').innerHTML"), /illisibles\. Restaure ta dernière sauvegarde depuis Réglages, « Mes données »/);
   a.c.plein = true; a.x('Store.set(() => {})'); assert.equal(a.x('Store.plein'), true);
   a.c.plein = false; a.x('Store.set(() => {})'); assert.equal(a.x('Store.plein'), false);
 });
@@ -916,6 +916,13 @@ test('bilan de départ : aucun profil sans programme ni exercice impossible', ()
       assert.ok(W.length > 0 && W.length <= nb); for (const s of W) assert.ok(s.ok && !s.g && s.n > 0 && !(calme && s.b), JSON.stringify([kb, bar, calme, zone, nb, s]));
     }
   }
+});
+
+test('bilan de départ : la fin situe le test de niveau dans la page de Réglages où il est', () => {
+  const a = pret(); a.x("document.getElementById = () => null; App.open = h => { globalThis.vu = h; }; Bilan.open(); while (!vu.includes('Lancer mon programme')) Bilan.FORMS.fbil()");
+  const page = a.x('vu').match(/Le test de niveau, dans Réglages, « (.+?) », affinera/); assert.ok(page, a.x('vu').slice(-400));
+  a.x("location.hash = '#moi'; App.boot(); document.querySelector('#view').innerHTML = ''"); a.ecoute.click[0]({ target: { closest: () => ({ dataset: { a: 'page', k: 'toi' } }) } });
+  const v = a.x("document.querySelector('#view').innerHTML"); assert.ok(v.includes(page[1])); assert.match(v, /data-a="cal">Test de niveau/);
 });
 
 test('preuve du mois : la prévision notée ne bouge plus', () => {

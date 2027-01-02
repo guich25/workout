@@ -20,7 +20,7 @@ const newState=()=>({u:0,startAt:Date.now(),start:ymd(),cycles:[],
 const Store={
   state:newState(),days:{},mode:'local',synced:false,flou:[],col:null,dirty:new Set(),busy:false,timer:0,onChange(){},
   // Copie illisible : elle est mise de côté, sinon le premier enregistrement l'effacerait.
-  load(){let t;try{t=localStorage.getItem(KEY);const r=JSON.parse(t);if(r&&r.state){this.state={...newState(),...r.state};this.days=r.days||{};this.synced=!!r.synced;this.flou=r.flou||[];this.ancien(r.lu)}else this.local()}catch(e){if(t){try{localStorage.setItem(KEY+'.illisible',t)}catch(e){}Sauve.suspendre();this.alerte='Les données de cet appareil sont illisibles. Restaure ta dernière sauvegarde depuis Profil.'}}Exos.poser()},
+  load(){let t;try{t=localStorage.getItem(KEY);const r=JSON.parse(t);if(r&&r.state){this.state={...newState(),...r.state};this.days=r.days||{};this.synced=!!r.synced;this.flou=r.flou||[];this.ancien(r.lu)}else this.local()}catch(e){if(t){try{localStorage.setItem(KEY+'.illisible',t)}catch(e){}Sauve.suspendre();this.alerte='Les données de cet appareil sont illisibles. Restaure ta dernière sauvegarde depuis Réglages, « Mes données ».'}}Exos.poser()},
   local(){this.v=(this.v||0)+1;Exos.poser();try{localStorage.setItem(KEY,JSON.stringify({state:this.state,days:this.days,synced:this.synced,flou:this.flou}));this.plein=false}catch(e){this.plein=true}},
   day(d){return this.days[d]||{u:0,done:{}}},
   edit(d,fn){const x=clone(this.day(d));x.done=x.done||{};fn(x);x.quand=this.dater(this.day(d),x);x.u=Date.now();this.days[d]=x;this.mark('d-'+d)},
