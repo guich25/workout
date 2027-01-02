@@ -250,6 +250,14 @@ test('dips commencés avec une pause, avant la mise à jour : la séance reprend
   const b = couper(s, '2026-12-28T09:20:00'); b.a.x('Player.reprendre()'); const r = pas(b.a).r; assert.deepEqual([r.cle, r.reps, r.ph.length], ['pause', 4, 3]);
   b.finir(); ressenti(b, 'good'); assert.equal(jour(b.a).ry, 'pause');
 });
+test('burpees : 4 s par répétition dans la démonstration, même dose et même progression', () => {
+  const a = pret(); a.x("Store.set(s => { s.prog.burpee = { lvl: 1, reps: 0, slow: 0 }; })");
+  assert.equal(Math.round(a.x('EXO.burpee.ph.reduce((t, p) => t + p[1], 0)') * 10) / 10, 4);
+  const r = a.json("rx('burpee')"); assert.deepEqual([r.lvl, r.on, r.off], [1, 30, 30]); assert.deepEqual(a.json("prog('burpee')"), { lvl: 1, reps: 0, slow: 0 });
+  // Le mouvement passe toujours par les mêmes positions : les images calculées servent telles quelles.
+  assert.deepEqual(a.json('EXO.burpee.ph.map(p => [p[2], p[3]])'), [[1, 2], [2, 4], [4, 2], [2, 1], [1, 0], [0, 1]]);
+  assert.match(a.x('JSON.stringify(SRC)'), /31666896/);
+});
 test('application fermée en pleine séance : reprise le jour même, à la même étape et à la même dose', () => {
   const s = seance('pushup'); s.touche('next'); s.touche('fini'); s.touche('minus'); s.touche('next');
   const av = pas(s.a); s.a.x('Store.set(s => { s.prog.pushup = { lvl: 2, reps: 5, slow: 0 }; s.eq = { calme: true }; }); Store.edit(ymd(), D => { D.court = 1; D.som = 0; })');
