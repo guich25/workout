@@ -27,7 +27,7 @@ Rien n'est publié non plus si `versionName` est illisible ou plus ancien que la
 
 ## Après
 
-La release contient `workout.apk`, et le lien du README y mène. Un push sans changement de version ne crée rien dans la liste des releases ; l'APK non signé et les captures de l'émulateur restent dans les fichiers de l'exécution, 90 jours avec le réglage actuel de GitHub.
+La release contient `workout.apk`, et le lien du README y mène. Un push sans changement de version ne crée rien dans la liste des releases ; l'APK non signé et les captures de l'émulateur restent dans les fichiers de l'exécution, 7 jours.
 
 Le résumé de chaque exécution affiche le poids de l'APK et l'écart avec la dernière version (`scripts/poids.mjs`). Il avertit au-delà de 5 Mo de plus, sans bloquer.
 

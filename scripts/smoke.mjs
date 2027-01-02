@@ -1,17 +1,18 @@
-// Essai sur émulateur : pilote la WebView de l'application de débogage par le protocole DevTools et vérifie rappels et stockage.
+// Essai sur émulateur : pilote la WebView de l'application à publier par le protocole DevTools, ouvert sur les images d'émulateur même hors débogage, et vérifie rappels et stockage.
 import { execFileSync } from 'node:child_process';
 import { ADRESSE, juger } from './github.mjs';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { perdu } from './perdu.mjs';
 const PKG = 'com.guich25.workout', OUT = 'smoke', PARTIE = process.argv[2];   // « 1 », « 2 » ou « mise-a-jour » : android.yml les lance en même temps ; sans rien, 1 puis 2
-const APK = 'android/app/build/outputs/apk/debug/app-debug.apk', PRECEDENTE = 'precedente.apk';
+const APK = 'essai.apk', PRECEDENTE = 'precedente.apk';
 mkdirSync(OUT, { recursive: true });
 const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 1 << 26 });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const until = async (label, fn, tries = 40) => { for (let i = 0; i < tries * 5; i++) { try { const v = await fn(); if (v) return v; } catch {} await sleep(300); } throw new Error('Délai dépassé : ' + label); };
 // Attend un état au plus « tries » fois 1,5 s, puis laisse le contrôle qui suit conclure.
 const voir = (fn, tries = 10) => until('', fn, tries).catch(() => false);
-const check = (label, ok, info = '') => { console.log(`${ok ? 'OK ' : 'KO '} ${label} ${info}`); if (!ok) process.exitCode = 1; };
+const check = (label, ok, info = '') => { console.log(`${ok ? 'OK ' : 'KO '} ${label} ${info}`); if (!ok) { process.exitCode = 1; console.log(`::error title=Émulateur::${label}`); } };
+process.on('uncaughtException', e => { console.log(`::error title=Émulateur::${String(e.message).split('\n')[0]}`); console.error(e); process.exit(1); });
 // Écran d'Android ou d'une autre application : photo immédiate. Écran de la page : photo une fois la page au repos.
 const photo = n => console.log('photo', n) || writeFileSync(`${OUT}/${n}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26 }));
 const shot = async n => { const t = await calme(); if (t > 4000) console.log(`${n} : page au repos après ${t} ms`); photo(n); };
@@ -26,6 +27,7 @@ async function attach() {
   await until('application', () => js('typeof Native === "object" && !!Native.LN').catch(() => false));
 }
 const js = async expression => {
+  if (ws.readyState !== WebSocket.OPEN) throw new Error('Application fermée');   // plantage : ne pas attendre une minute par question
   const id = ++seq, r = await new Promise((res, rej) => { wait.set(id, res); setTimeout(() => { if (!wait.has(id)) return; console.log('sans réponse :', expression.slice(0, 160)); console.log(adb('logcat', '-d').split('\n').filter(l => /lowmemorykiller|am_kill|Killing|freez|chromium|Renderer|RenderProcess|ANR|FATAL|AndroidRuntime|OutOfMemory/i.test(l)).slice(-60).join('\n')); console.log(adb('shell', 'dumpsys meminfo ' + PKG + ' | head -40; free -m')); rej(new Error('DevTools muet')); }, 60000); ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } })); });
   if (r.result.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description || 'Erreur JS');
   return r.result.result.value;

@@ -40,17 +40,17 @@ N'accepter un écart qu'après avoir regardé les images. Un écran qui ne s'ouv
 
 ## Essai sur émulateur
 
-`.github/workflows/android.yml` lance trois émulateurs en parallèle, environ 6 minutes en tout :
+`.github/workflows/android.yml` lance trois émulateurs en parallèle, sur le fichier qui sera publié, compilé une seule fois et signé avec une clé d'essai. Moins de 8 minutes en tout :
 
 | Partie | Contenu |
 |---|---|
-| `1` et `2` | `scripts/smoke.mjs` pilote l'application de débogage, compressée par R8 comme la version publiée : écrans, rappels, widget, séance, sortie GPS, sauvegarde… |
+| `1` et `2` | `scripts/smoke.mjs` pilote l'application : écrans, rappels, widget, séance, sortie GPS, sauvegarde… |
 | `mise-a-jour` | La dernière version publiée est installée avec des données fictives, puis la nouvelle par-dessus. Toute donnée ou tout rappel perdu fait échouer l'essai |
 
 - **L'essai suit les écrans.** Si un bouton ou un parcours change, chercher son sélecteur (`data-a`, `data-t`…) dans `scripts/smoke.mjs` et l'adapter dans le même commit.
-- **Un essai rouge bloque la publication.** Lire le journal avant de relancer : les lignes qui commencent par `KO` disent quel contrôle a échoué. Sans ligne `KO`, chercher « Délai dépassé » ou l'erreur de la page à la fin du journal. Les captures sont dans les artefacts `smoke-1`, `smoke-2` et `smoke-mise-a-jour`.
+- **Un essai rouge bloque la publication.** La page de l'exécution nomme le contrôle en échec ; le journal donne le détail, sur les lignes qui commencent par `KO`. « Re-run failed jobs » relance seulement la partie en échec. Les captures sont dans les artefacts `smoke-1`, `smoke-2` et `smoke-mise-a-jour`.
 - **Une panne de GitHub** vue depuis l'émulateur avertit sans bloquer (`scripts/github.mjs`) ; un défaut de l'application fait échouer.
 - Attendre un état avec `until` ou `voir`, pas avec une durée fixe.
-- Sur `main`, une seule exécution attend à la fois : un push rapide annule celle qui attendait. Vérifier celle du dernier commit.
+- Sur `main`, chaque commit est vérifié en entier, même quand plusieurs arrivent à la suite. Sur une branche, un nouveau push annule l'exécution précédente.
 
 L'émulateur ne remplace pas un vrai téléphone : les positions GPS et les capteurs y sont simulés, et aucun espace en ligne n'y est essayé. Le lecteur de codes-barres de Google y répond « indisponible » : l'essai vérifie seulement que l'application reste ouverte.
