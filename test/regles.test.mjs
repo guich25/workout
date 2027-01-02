@@ -269,6 +269,10 @@ test('relevés de genoux, relevés de jambes et superman : jamais en dynamique, 
   for (const x of ['deadbug', 'pushup']) assert.equal(auRythme(a, x, 'dynamique').cle, 'dynamique');
   assert.deepEqual(a.json('S().prog'), prog); assert.match(a.x('JSON.stringify(SRC)'), /25111163/);
 });
+test('chaise et gainage : la fiche prévient que la tension monte, avec sa source', () => {
+  const a = pret(); for (const x of ['wallsit', 'plank']) assert.match(a.x(`EXO.${x}.err`), /fait monter la tension.*avis médical/, x);
+  assert.match(a.x('JSON.stringify(SRC)'), /41252651/); assert.deepEqual(a.json("['wallsit', 'plank'].map(x => [EXO[x].lo, EXO[x].hi, EXO[x].start])"), [[20, 90, 30], [20, 75, 30]]);
+});
 test('application fermée en pleine séance : reprise le jour même, à la même étape et à la même dose', () => {
   const s = seance('pushup'); s.touche('next'); s.touche('fini'); s.touche('minus'); s.touche('next');
   const av = pas(s.a); s.a.x('Store.set(s => { s.prog.pushup = { lvl: 2, reps: 5, slow: 0 }; s.eq = { calme: true }; }); Store.edit(ymd(), D => { D.court = 1; D.som = 0; })');
