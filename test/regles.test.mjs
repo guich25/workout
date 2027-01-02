@@ -258,6 +258,17 @@ test('burpees : 4 s par répétition dans la démonstration, même dose et même
   assert.deepEqual(a.json('EXO.burpee.ph.map(p => [p[2], p[3]])'), [[1, 2], [2, 4], [4, 2], [2, 1], [1, 0], [0, 1]]);
   assert.match(a.x('JSON.stringify(SRC)'), /31666896/);
 });
+test('relevés de genoux, relevés de jambes et superman : jamais en dynamique, à répétitions égales', () => {
+  const a = pret(), prog = a.json('S().prog');
+  for (const x of ['knee', 'legraise', 'superman']) {
+    const v = auRythme(a, x, 'dynamique'), r = auRythme(a, x, 'regulier'); assert.equal(v.cle, 'regulier', x); assert.deepEqual([v.ph, v.reps, v.rest], [r.ph, r.reps, r.rest], x);
+    assert.ok(auRythme(a, x, 'pause').ph.some(p => p[2] === p[3] && p[1] === 2), x + ' garde sa pause');
+    assert.deepEqual(a.json(`Array.from({ length: 84 }, (_, i) => rx('${x}', addD(S().start, i)).cle)`).filter(c => c === 'dynamique'), []);
+    assert.match(a.x("Coach.recap('2026-12-28', '2027-01-04')"), new RegExp(`- ${x} : .*sans le rythme dynamique`));
+  }
+  for (const x of ['deadbug', 'pushup']) assert.equal(auRythme(a, x, 'dynamique').cle, 'dynamique');
+  assert.deepEqual(a.json('S().prog'), prog); assert.match(a.x('JSON.stringify(SRC)'), /25111163/);
+});
 test('application fermée en pleine séance : reprise le jour même, à la même étape et à la même dose', () => {
   const s = seance('pushup'); s.touche('next'); s.touche('fini'); s.touche('minus'); s.touche('next');
   const av = pas(s.a); s.a.x('Store.set(s => { s.prog.pushup = { lvl: 2, reps: 5, slow: 0 }; s.eq = { calme: true }; }); Store.edit(ymd(), D => { D.court = 1; D.som = 0; })');
