@@ -1,0 +1,61 @@
+# Décisions prises
+
+Ce que l'application fait, et pourquoi. Relire la partie concernée avant de changer une règle.
+
+## Principes
+
+- **Sans source, pas de chiffre.** Une valeur tirée d'une étude la cite (`SRC`, `www/data.js`). Une valeur choisie est présentée comme un choix. Une valeur inconnue reste « Inconnu ».
+- **Le passé ne change pas.** Un nouveau réglage, un nouveau cycle ou un nouvel exercice ne réécrit ni les jours passés ni un programme en place.
+- **Rien ne sort de l'appareil sans une action de l'utilisateur**, sauf la synchronisation privée sur claude.ai.
+- **Un avertissement n'est pas un avis médical.**
+
+## Programme de la semaine avec une IA
+
+L'application n'appelle aucune API. Elle copie un récap de la semaine et le format de réponse attendu (`workout-semaine-1`). La réponse collée est contrôlée : exercices connus, bornes, semaine, nombre de blocs. Les changements s'affichent avant d'être appliqués.
+
+## Rythme
+
+`RYTHMES` et `PHASES` (`www/data.js`) fixent le tempo des répétitions. Chaque phase alterne deux rythmes d'une séance à l'autre et la semaine allégée revient au rythme contrôlé. `program.js` en tire les durées de descente, de tenue et d'effort, les répétitions et le repos ; le lecteur cale l'animation et les bips dessus. Pour le cardio, c'est la cadence qui change. Une répétition ne dépasse pas 8 secondes. Les durées exactes et l'ordre des phases sont un choix de conception, pas le résultat d'une étude. Un exercice peut refuser un rythme (`sans`, dans `EXO`) : le régulier le remplace. L'avis exercice par exercice et ses sources sont dans [audit-durees.md](audit-durees.md).
+
+## Cycle de 12 semaines
+
+En semaine 12, l'écran du jour propose de refaire les tests, puis ouvre le bilan du cycle : départ et arrivée de chaque test et du poids (`Preuve.cycle`). Une mesure absente reste « Inconnu ». À partir de la semaine 13, ce bilan permet de commencer un nouveau cycle le jour même ; sinon le programme continue en phase Intensité. Les débuts de cycle s'ajoutent à `cycles`, et `start` reste le début du programme : `debutCycle(d)` donne le cycle d'un jour, donc les semaines passées ne changent pas.
+
+## Dépense en kcal par minute
+
+`MET` (`www/data.js`) contient les valeurs publiées par exercice ; `depense()` (`www/program.js`) les multiplie par le dernier poids connu, divisé par 60. Quand le geste n'est pas cité par la source, la catégorie utilisée est écrite sur la fiche. Un exercice absent de la table n'affiche aucun chiffre : ne pas en ajouter sans source. Seule la descente lente a un effet chiffré sur la dépense par minute, mesuré au développé couché ; la corde suit des paliers de cadence.
+
+## Prévisions
+
+`previ.js` donne toujours une fourchette. Le poids part de deux calculs publiés, puis la tendance des pesées prend le dessus. Les répétitions partent de gains moyens publiés (`GAIN`), réduits selon la part de blocs faits, puis se recentrent sur les tests. Une mesure sans étude trouvée attend deux tests. `programme()` rejoue les règles de progression jusqu'à la fin du cycle. Ne pas ajouter de gain sans source.
+
+## Récupération, défis, photos et musique
+
+Un cycle cétogène fausse la balance : ses pesées et celles des 7 jours suivants sont retirées de la tendance, de la moyenne et de la preuve du mois (`Ceto.nets`). L'eau prévue vient d'une étude de 7 jours, puis des cycles passés. La graisse prévue reste celle du déficit, sans bonus.
+
+La carte de récupération est une estimation d'après le temps passé, les séries et le ressenti. Un défi remplace les séries de son exercice par trois séances en boucle, calculées sur le dernier test. Les photos sont dans IndexedDB, réduites et sans données cachées ; elles ne vont ni dans la sauvegarde ni sur claude.ai. La musique est produite par le téléphone, sans fichier audio.
+
+## Aliments et recettes
+
+Les valeurs des aliments viennent de USDA FoodData Central, SR Legacy (domaine public), reprises du jeu de données TempoLife (tempolife.app, CC BY 4.0). Les recettes sont écrites pour ce projet.
+
+## Séances
+
+- **Remplacements** : `real()` choisit un exercice possible selon le lieu du jour (`Lieu`), le matériel et les exclusions. `Adapte` ne change que la journée en cours.
+- **Échauffement** : trois gestes de 30 s (`CHAUFFE`) si aucun bloc n'a été fait depuis 90 minutes. Il se désactive dans Réglages, « Séance et voix ».
+- **Ressenti** : « Facile » et « Juste bien » font progresser, « Difficile, mais terminé » garde la dose, « Pas terminé » l'allège après correction des séries. Les anciennes réponses « Trop dur » restent dans l'historique.
+- **Évolution** : dans Progrès, « Défis et records », toucher un record montre la meilleure série de chaque séance et les changements de variante.
+- **Pause entre deux blocs** (`pauseEntre`) : dans une séance à plusieurs blocs, le repos du bloc fini quand le même muscle principal revient, une minute après du cardio, rien avant la mobilité. La durée annoncée la compte.
+- **Séance interrompue** (`Player`, clé locale `workout.seance`) : la séance en cours est gardée sur l'appareil, hors de la sauvegarde et de la synchronisation. Elle se reprend le jour même. Enregistrer seulement les séries faites coche le bloc, sans ressenti : la prochaine dose ne change pas.
+- **Exercices à choisir** : ceux marqués `choix` (pas de corde, gestes rapides, kettlebell) ne remplacent jamais d'office un exercice. Un programme déjà en place ne change donc pas quand la banque grandit.
+- **Parcours** (`PARCOURS`) : autre répartition des blocs, à partir de la date du choix. Les jours passés ne changent pas.
+- **Figures** (`FIGURES`) : une étape est validée par trois séries propres. Les exercices marqués `avance` ne sont jamais proposés au hasard.
+- **Au temps** (`AuTemps`, `Guide`) : séances créées avec un travail, un repos, un repos après chaque bloc et des tours, gardées dans `state.perso` avec leurs blocs (`b`). Le repos d'après un bloc remplace celui d'entre deux exercices, et le dernier repos ne compte pas. Un exercice impossible est signalé, jamais remplacé. Les secondes faites vont dans `tps` ; `sets` reste vide pour un exercice compté en répétitions, qui ne gagne donc ni record ni progression.
+- **Contre la montre** (`CIRCUITS`, `Chrono`) : quantités fixes, meilleur temps gardé dans `state.chrono`.
+
+Les répartitions, seuils et gestes d'échauffement sont des choix de l'application, pas des résultats d'étude.
+
+## Organisation du code
+
+- **`www/` reste à plat.** Classer les fichiers dans des sous-dossiers a été examiné le 2 janvier 2027 et écarté : il faudrait changer `index.html`, les scripts de rendu et les tests, et la comparaison des écrans avec les anciens commits, sans rendre le code plus facile à trouver. Le tableau « Où modifier » d'[architecture](architecture.md) répond à ce besoin.
+- **Pas de framework, pas d'étape de construction, peu de dépendances.** La page s'ouvre telle quelle, et l'application marche hors connexion.

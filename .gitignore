@@ -5,3 +5,4 @@ smoke/
 *.keystore
 __pycache__/
 /ecrans/
+.claude/settings.local.json

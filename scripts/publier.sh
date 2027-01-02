@@ -42,7 +42,7 @@ if [[ $1 == verifier ]]; then
 fi
 
 if [[ -z $SIGNATURE_CLE$SIGNATURE_MOT_DE_PASSE ]]; then
-  echo "::warning::Version $nom non publiée : les secrets de signature ne sont pas enregistrés. Voir « Publier une version » dans le README."
+  echo "::warning::Version $nom non publiée : les secrets de signature ne sont pas enregistrés. Voir docs/publication.md."
   exit 0
 fi
 [[ $SIGNATURE_CLE && $SIGNATURE_MOT_DE_PASSE ]] || erreur "Il manque SIGNATURE_CLE ou SIGNATURE_MOT_DE_PASSE."
