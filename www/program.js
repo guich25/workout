@@ -122,7 +122,8 @@ function dateDe(d,id,at=Date.now()){const s=d<ymd(new Date(at))&&plan(d).find(z=
 const score=d=>{const p=plan(d).filter(s=>!s.pre&&!s.skip),n=p.filter(s=>s.done).length;return{n,of:p.length,r:p.length?n/p.length:0}};
 function totals(d){const D=Store.day(d);let eau=0,prot=0,kcal=0;
   for(const v of D.eau||[])eau+=v.v;for(const f of D.food||[]){prot+=f.g||0;kcal+=f.k||0}
-  for(const id in D.done){const x=D.done[id];if(id[0]==='w'&&id!=='walk')eau+=500;if(id[0]==='f'){prot+=x.g||0;kcal+=x.k||0}}
+  const detail=new Set((D.food||[]).map(f=>f.r)); // un repas dont les aliments sont notés compte par eux, pas deux fois
+  for(const id in D.done){const x=D.done[id];if(id[0]==='w'&&id!=='walk')eau+=500;if(id[0]==='f'&&!detail.has(id)){prot+=x.g||0;kcal+=x.k||0}}
   return{eau,prot:Math.round(prot),kcal:Math.round(kcal),crea:!!D.done.crea}}
 
 // Progression : le ressenti et les répétitions faites décident de la prochaine séance.

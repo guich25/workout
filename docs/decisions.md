@@ -40,6 +40,16 @@ La carte de récupération est une estimation d'après le temps passé, les sér
 
 Les valeurs des aliments viennent de USDA FoodData Central, SR Legacy (domaine public), reprises du jeu de données TempoLife (tempolife.app, CC BY 4.0). Les recettes sont écrites pour ce projet.
 
+Ces valeurs servent aux recettes. Les produits de l'onglet Manger viennent de la table Ciqual ([données](donnees.md#table-ciqual)), sauf le skyr et la whey, absents de la table : valeurs approchées. Le poids des portions courantes est un choix, modifiable produit par produit. Un centilitre compte pour 10 g, comme la table donne les boissons pour 100 g.
+
+## Note des produits et déficit
+
+- **Pas le Nutri-Score** : il compare des produits entre eux pour la santé en général. La note de A à E (`Manger.note`) répond à « est-ce que ça m'aide pour mon objectif ? ». Aucune étude ne valide une note par aliment ni ses seuils : les critères viennent d'études, les points sont un choix.
+- **Perdre du gras** : densité des aliments solides et protéines d'abord. Une boisson sucrée perd trois points, un jus un seul, car les essais ne montrent pas de prise de poids avec le jus pur. Les fibres ne valent qu'un point, leur effet est petit.
+- **Prendre du muscle** : les protéines. Les calories n'ajoutent ni n'enlèvent rien : aucun essai trouvé ne montre qu'un aliment dense aide.
+- **Aucune note** avant 18 ans, pendant une grossesse, ou s'il manque une valeur nécessaire.
+- **Déficit tenu** : la balance garde une fourchette d'au moins ± 350 kcal par jour, l'incertitude publiée pour 28 pesées quotidiennes. Un jour compte si les trois repas principaux sont notés avec leurs calories, ou passés.
+
 ## Séances
 
 - **Remplacements** : `real()` choisit un exercice possible selon le lieu du jour (`Lieu`), le matériel et les exclusions. `Adapte` ne change que la journée en cours.

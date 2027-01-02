@@ -28,7 +28,7 @@ npm run ecrans              # compare avec la dernière version acceptée
 npm run ecrans -- a1b2c3d   # ou avec un autre commit
 ```
 
-`scripts/ecrans.mjs` capture huit écrans, en clair et en sombre, à 360 × 640 et 400 × 800, avec une personne fictive et une heure figée. La référence est recapturée à chaque fois depuis git, par le même Chrome : aucune image n'est dans le dépôt. Chaque écart donne une image avant, après et différence dans `ecrans/`. Il faut Chrome (`CHROME=/chemin` s'il n'est pas trouvé).
+`scripts/ecrans.mjs` capture douze écrans, en clair et en sombre, à 360 × 640 et 400 × 800, avec une personne fictive et une heure figée. La référence est recapturée à chaque fois depuis git, par le même Chrome : aucune image n'est dans le dépôt. Chaque écart donne une image avant, après et différence dans `ecrans/`. Il faut Chrome (`CHROME=/chemin` s'il n'est pas trouvé).
 
 GitHub Actions fait la même chose à chaque push (`ecrans.yml`) : la liste est dans le résumé, les images dans l'artefact `ecrans`. Un écart met cette vérification en rouge, sans bloquer la publication, jusqu'à ce qu'un commit l'accepte. Ce commit contient une ligne qui commence par « Écrans acceptés » et vaut pour tout ce qui le précède :
 

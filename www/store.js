@@ -15,7 +15,7 @@ const newState=()=>({u:0,startAt:Date.now(),start:ymd(),cycles:[],
   p:{sexe:P0.sexe||'h',age:P0.age||null,taille:P0.taille||null,poids:P0.poids||null,cible:P0.cible||null},
   t:{prot:1.8,eau:2500,crea:5,deficit:300,act:1.5},
   h:{start:540,lunch:750,end:1080},types:['tele','tele','tele','tele','tele','leger','repos'],
-  eq:{bar:true,dipbars:true,armrest:true},nt:{b:true,w:true,c:true,f:false,h:false,r:true,s:true},pause:60,son:true,voix:true,fav:[],prog:{},sem:{},notes:{},cal:null,tests:[],defi:null,mus:false,hors:[],lieux:[],parc:[],fig:null,perso:[],chrono:[],chauf:true,mens:[],exos:[],courses:[],menu:null,ton:'sobre',
+  eq:{bar:true,dipbars:true,armrest:true},nt:{b:true,w:true,c:true,f:false,h:false,r:true,s:true},pause:60,son:true,voix:true,fav:[],prods:{},prog:{},sem:{},notes:{},cal:null,tests:[],defi:null,mus:false,hors:[],lieux:[],parc:[],fig:null,perso:[],chrono:[],chauf:true,mens:[],exos:[],courses:[],menu:null,ton:'sobre',
   poids:P0.poids?[{d:ymd(),v:P0.poids}]:[],tour:[]});
 const Store={
   state:newState(),days:{},mode:'local',synced:false,flou:[],col:null,dirty:new Set(),busy:false,timer:0,onChange(){},
@@ -47,13 +47,13 @@ const Store={
   dater(a,x,t=Date.now()){const A=this.valeurs(a),X=this.valeurs(x),q={...(a.quand||{_:a.u||0})};
     for(const k of Object.keys({...A,...X}))if(this.texte(A[k])!==this.texte(X[k]))q[k]=Math.max(t,(q[k]||0)+1);
     return q},
-  // Réunis dans l'état : mesures, tests de niveau et progression de chaque exercice. Le reste des réglages suit la version la plus récente, avec son passé.
-  PARTS:['poids','tour','mens','tests','cal','prog'],
-  vue(s){const o={u:s.u,quand:s.quand,cal:s.cal||{},prog:s.prog||{}};
+  // Réunis dans l'état : mesures, tests de niveau, progression de chaque exercice et produits à manger. Le reste des réglages suit la version la plus récente, avec son passé.
+  PARTS:['poids','tour','mens','tests','cal','prog','prods'],
+  vue(s){const o={u:s.u,quand:s.quand,cal:s.cal||{},prog:s.prog||{},prods:s.prods||{}};
     for(const f of['poids','tour'])o[f]=Object.fromEntries((s[f]||[]).map(z=>[z.d,z]));
     for(const f of['mens','tests'])o[f]=Object.fromEntries((s[f]||[]).flatMap(({d,...v})=>Object.keys(v).map(c=>[d+' '+c,v[c]])));
     return o},
-  etat(s,o){const x={...s,quand:o.quand,prog:o.prog,cal:Object.keys(o.cal).length?o.cal:null};
+  etat(s,o){const x={...s,quand:o.quand,prog:o.prog,prods:o.prods||{},cal:Object.keys(o.cal).length?o.cal:null};
     for(const f of['poids','tour'])x[f]=Object.values(o[f]);
     for(const f of['mens','tests']){const e={};for(const k in o[f]){const[d,c]=k.split(' ');(e[d]=e[d]||{d})[c]=o[f][k]}x[f]=Object.values(e)}
     return x},

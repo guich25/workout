@@ -31,7 +31,7 @@ Passer toujours par `Store.edit` et `Store.set` : modifier `Store.state` directe
 
 | Fichier | Rôle |
 |---|---|
-| `www/data.js` | Exercices, semaine type, phases, aliments, sources |
+| `www/data.js` | Exercices, semaine type, phases, sources |
 | `www/program.js` | Planning du jour, prescription, progression, totaux |
 | `www/plus.js` | Journée chargée, « J'ai 5 minutes », sommeil, gênes, pauses debout, sauvegarde, voix |
 | `www/previ.js` | Prévisions de poids, de répétitions et d'endurance |
@@ -40,7 +40,9 @@ Passer toujours par `Store.edit` et `Store.set` : modifier `Store.state` directe
 | `www/seances.js` | Journée adaptée, lieux, charges, exclusions, parcours, figures, séances créées, au temps et contre la montre |
 | `www/carnet.js` | Mensurations, activités, pas, bilan du mois, exercices personnels, ton du coach |
 | `www/dehors.js` | Sorties par GPS, respiration guidée |
-| `www/recettes.js` | Aliments, recettes, menu de la semaine, courses |
+| `www/recettes.js` | Ingrédients, recettes, menu de la semaine, courses |
+| `www/manger.js` | Onglet Manger : produits, note selon l'objectif, repas du jour, déficit tenu |
+| `www/ciqual.js` | Table d'aliments générée par `scripts/ciqual.py`. 3 200 lignes : ne pas l'ouvrir en entier |
 | `www/sante.js` | Échange avec Santé Connect |
 | `www/ecrans.js` | Écrans du carnet, des sorties, de la respiration, des recettes et des exercices personnels |
 | `www/bilan.js` | Bilan de départ guidé et programme qui en découle |

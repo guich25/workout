@@ -26,10 +26,11 @@ const Produit={cle:'workout-produits',
   get memo(){try{return JSON.parse(localStorage.getItem(this.cle))||{}}catch(e){return{}}},
   // Chiffre de contrôle : évite de chercher un numéro mal lu ou mal recopié.
   valide(c){if(!/^(\d{8}|\d{12,14})$/.test(c))return false;const l=[...c].map(Number),k=l.pop();return(10-l.reverse().reduce((a,n,i)=>a+n*(i%2?1:3),0)%10)%10===k},
-  async chercher(code){const m=this.memo[code];if(m)return m;
-    const r=await Native.ProduitP.lire({code}),p=r.product;if(!p||r.status===0)throw{code:'INCONNU'};
+  async chercher(code){const m=this.memo[code];if(m&&'f'in m)return m;
+    let r;try{r=await Native.ProduitP.lire({code})}catch(e){if(m)return m;throw e} // gardé par une version précédente, sans sucres ni fibres
+    const p=r.product;if(!p||r.status===0)throw{code:'INCONNU'};
     const n=p.nutriments||{},v=(k,max)=>{const x=parseFloat(n[k]);return isFinite(x)&&x>=0&&x<=max?Math.round(x*10)/10:null},kj=v('energy_100g',3800);
-    const o={code,n:String(p.product_name_fr||p.product_name||'').slice(0,60),m:String(p.brands||'').split(',')[0].slice(0,40),g:v('proteins_100g',100),k:v('energy-kcal_100g',900)??(kj==null?null:Math.round(kj/4.184)),q:+p.serving_quantity>0&&+p.serving_quantity<=1500?+p.serving_quantity:null};
+    const o={code,n:String(p.product_name_fr||p.product_name||'').slice(0,60),m:String(p.brands||'').split(',')[0].slice(0,40),g:v('proteins_100g',100),k:v('energy-kcal_100g',900)??(kj==null?null:Math.round(kj/4.184)),s:v('sugars_100g',100),f:v('fiber_100g',100),u:/\d\s*(ml|cl|l)\b/i.test(p.quantity||'')?'cl':'g',q:+p.serving_quantity>0&&+p.serving_quantity<=1500?+p.serving_quantity:null};
     this.garder(o);return o},
   garder(o){const m=this.memo;delete m[o.code];m[o.code]=o;for(const c of Object.keys(m).slice(0,-80))delete m[c];try{localStorage.setItem(this.cle,JSON.stringify(m))}catch(e){}},
 };

@@ -96,7 +96,7 @@ const ACT={
   mens:()=>mensSheet(),mensdel:b=>{const o=S().mens.find(m=>m.d===b.dataset.d);Store.set(s=>{s.mens=s.mens.filter(m=>m.d!==b.dataset.d)});mensSheet();App.render();App.toast('Mesures supprimées.',()=>Mesures.noter(o.d,o))},
   mois:b=>moisSheet(b.dataset.m||ymd().slice(0,7)),
   recs:()=>recsSheet(),recf:b=>{Cuisine.F.t=b.dataset.k;recsSheet()},recv:b=>{Cuisine.F[b.dataset.k]=!Cuisine.F[b.dataset.k];recsSheet()},rec:b=>{RP=1;recSheet(b.dataset.k)},recp:b=>{RP=+b.dataset.k;recSheet(b.dataset.r)},
-  recnote:b=>{const k=b.dataset.k,v=Cuisine.val(k),d=ymd();App.shut();plus(d,()=>Store.edit(d,D=>{(D.food=D.food||[]).push({n:RECETTES[k].n,g:v.g,k:v.k,at:Date.now()})}),`${RECETTES[k].n} : ${v.g} g de protéines.`)},
+  recnote:b=>{const k=b.dataset.k,v=Cuisine.val(k),f=Manger.ajouter([{n:RECETTES[k].n,g:v.g,k:v.k}],Manger.repas());App.shut();App.render();App.toast(`${RECETTES[k].n} : ${v.g} g de protéines.`,f)},
   reccou:b=>{const o=clone(S().courses||[]);Cuisine.ajouter(Cuisine.besoins([b.dataset.k],RP));App.render();App.toast('Ingrédients ajoutés aux courses.',()=>Store.set(s=>{s.courses=o}))},
   menu:()=>menuSheet(),menut:()=>{Store.set(s=>{const m=s.menu;m.tour=(m.tour||0)+1;m.l=Cuisine.proposer(m.tour,m.v)});menuSheet()},menuv:()=>{Store.set(s=>{const m=s.menu;m.v=!m.v;m.l=Cuisine.proposer(m.tour||0,m.v)});menuSheet()},
   menuc:()=>{const m=S().menu,o=clone(S().courses||[]);Cuisine.ajouter(Cuisine.besoins(m.l.flat(),m.n||1));App.render();coursesSheet();App.toast('Menu ajouté aux courses.',()=>{Store.set(s=>{s.courses=o});App.shut()})},menux:()=>{const o=clone(S().menu);Store.set(s=>{s.menu=null});App.shut();App.render();App.toast('Menu effacé.',()=>Store.set(s=>{s.menu=o}))},
@@ -124,5 +124,5 @@ function change(t){
 const input=t=>{if(t.id==='acm'||t.id==='acd')kcalLive()};
 // Raccourcis de l'icône Android.
 function raccourci(a){if(a==='eau')App.eau();else if(a==='eclair')App.eclair();else if(a==='sortie')ACT.sortie();else if(a==='souffle')souffleSheet()}
-Object.assign(ACT,Bilan.ACT,Ceto.ACT);Object.assign(FORMS,Bilan.FORMS,Ceto.FORMS);
+Object.assign(ACT,Bilan.ACT,Ceto.ACT,Manger.ACT);Object.assign(FORMS,Bilan.FORMS,Ceto.FORMS,Manger.FORMS);
 return{bouger,mensCard,actCard,recCard,ACT,FORMS,change,input,raccourci}})();

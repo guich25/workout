@@ -48,7 +48,7 @@ public class ProduitPlugin extends Plugin {
             HttpURLConnection h = null;
             try {
                 h = (HttpURLConnection) new URL(
-                    "https://world.openfoodfacts.org/api/v2/product/" + code + ".json?fields=product_name,product_name_fr,brands,nutriments,serving_quantity"
+                    "https://world.openfoodfacts.org/api/v2/product/" + code + ".json?fields=product_name,product_name_fr,brands,nutriments,serving_quantity,quantity"
                 ).openConnection();
                 h.setRequestProperty("User-Agent", "WorkoutFractionne/" + BuildConfig.VERSION_NAME + " (Android)");
                 h.setConnectTimeout(10000);

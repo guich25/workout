@@ -26,7 +26,8 @@ function memoire() {
     const d = jour(n), fait = (x, h, reps) => ({ at: at(d, h), x, sets: [reps, reps, reps - 1], lvl: 0, side: 1, feel: 'good', sec: 240 });
     if (n % 3 === 0) poids.push({ d, v: 78 + Math.round(n + 4 * Math.sin(n)) / 20 });
     if (n % 7 === 5) continue; // un jour manqué par semaine
-    days[d] = { u: 1, done: { b0: fait('pushup', '09:05', 12), b1: fait('goblet', '10:20', 10), w0: { at: at(d, '08:30') }, w1: { at: at(d, '10:45') }, crea: { at: at(d, '08:30') }, f0: { at: at(d, '08:40'), g: 28 }, f1: { at: at(d, '12:45'), g: 42 } }, eau: [{ v: 250, at: at(d, '13:30') }], food: [{ n: 'Skyr', g: 15, k: 95, at: at(d, '13:45') }] };
+    days[d] = { u: 1, done: { b0: fait('pushup', '09:05', 12), b1: fait('goblet', '10:20', 10), w0: { at: at(d, '08:30') }, w1: { at: at(d, '10:45') }, crea: { at: at(d, '08:30') }, f0: { at: at(d, '08:40'), g: 28, k: 380 }, f1: { at: at(d, '12:45'), g: 42, k: 760 }, ...(n ? { f3: { at: at(d, '19:45'), g: 40, k: 700 + n % 5 * 90 } } : {}) }, eau: [{ v: 250, at: at(d, '13:30') }],
+      food: [{ n: 'Skyr', g: 15, k: 95, at: at(d, '13:45') }, ...(n ? [] : [{ n: 'Lentilles cuites', id: 'c20587', q: 200, u: 'g', g: 20.2, k: 250, r: 'f1', at: at(d, '12:50') }, { n: 'Huile d’olive', id: 'c17270', q: 10, u: 'g', g: 0, k: 90, r: 'f1', at: at(d, '12:51') }])] };
   }
   return { synced: false, state: { u: 1, start: jour(30), startAt: at(jour(30), '00:00'), p: { sexe: 'h', age: 40, taille: 175, poids: 79.5, cible: 75 }, bilan: { d: jour(30) }, poids,
     tour: [{ d: jour(30), v: 92 }, { d: jour(2), v: 90 }], tests: [{ d: jour(30), pushup: 15, plank: 45 }, { d: jour(2), pushup: 20, plank: 60 }], son: false, voix: false, chauf: false }, days };
@@ -41,6 +42,10 @@ const figer = `{
 const onglet = t => `location.hash = '${t}'`, suite = `document.querySelector('#player footer .go').click()`;
 const ECRANS = [
   ['jour', `App.tab === 'jour'`, ''], ['semaine', `App.tab === 'plan'`, onglet('plan')], ['manger', `App.tab === 'nutri'`, onglet('nutri')],
+  ['produits', `!!document.querySelector('#mgl')`, `document.querySelector('[data-a=mgrep][data-r=f2]')?.click()`],
+  ['produit', `!!document.querySelector('.fip')`, `document.querySelector('[data-a=mgvoir][data-k=c2070]')?.click()`],
+  ['etiquette', `!!document.querySelector('#fmg')`, `document.querySelector('[data-a=mged]')?.click()`],
+  ['deficit', `!!document.querySelector('.grf')`, `App.page?.('deficit')`],
   ['progres', `App.tab === 'prog'`, onglet('prog')], ['reglages', `App.tab === 'moi'`, onglet('moi')],
   ['preparation', `!!document.querySelector('#player.pl-prep')`, `Player.open(ymd(), 'essai', 'pushup')`],
   ['repos', `!!document.querySelector('#player.pl-rest')`, `${suite}; ${suite}`],
@@ -97,7 +102,7 @@ async function stable({ envoyer, js }) {
   }
   throw Error('l’écran bouge encore');
 }
-// Les huit écrans d'une version, dans une taille et un thème. Un écran impossible à ouvrir vaut son erreur.
+// Les écrans d'une version, dans une taille et un thème. Un écran impossible à ouvrir vaut son erreur.
 async function capturer(nav, url, [width, height], theme) {
   const p = await nav.page(), vues = {};
   await p.envoyer('Page.enable');
